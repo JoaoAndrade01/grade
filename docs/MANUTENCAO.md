@@ -161,7 +161,8 @@ nenhuma versão é recusada por causa dela, e o limite de complexidade 10 (padr�
 
 - **Ferramenta:** ESLint em **versão fixa** (`9.39.5`), rodado numa **cópia fora do repositório** e **sem
   `package.json`** no projeto. Trocar a versão ou a configuração muda os números: exige nova linha de base.
-- **Arquivos medidos:** `js/app.js`, `js/siga.js`, `js/eci.js` e `js/tema.js`. Ficam de fora as bibliotecas (`js/vendor/`),
+- **Arquivos medidos:** `js/app.js`, `js/siga.js`, `js/eci.js`, `js/tema.js`, `js/progresso.js` e `js/conquistas.js`
+  (os dois últimos entraram na v2.0.0 e foram medidos a partir da v2.1.0). Ficam de fora as bibliotecas (`js/vendor/`),
   os dados (`js/database.js`, `js/optativas.js`, `js/horarios.js`, `js/guia.js`, `js/icones.js`, `js/demo-pdf.js`) e o
   código em Python.
 - **Métricas:** linhas de código (sem brancos e comentários), número de funções (inclui funções anônimas),
@@ -173,7 +174,7 @@ nenhuma versão é recusada por causa dela, e o limite de complexidade 10 (padr�
 $hash = '<hash completo medido>'
 $medida = Join-Path $env:TEMP ("grade-metricas-" + [guid]::NewGuid())
 New-Item -ItemType Directory $medida | Out-Null
-git archive --format=zip --output "$medida\codigo.zip" $hash js/app.js js/siga.js js/eci.js js/tema.js
+git archive --format=zip --output "$medida\codigo.zip" $hash js/app.js js/siga.js js/eci.js js/tema.js js/progresso.js js/conquistas.js
 Expand-Archive -LiteralPath "$medida\codigo.zip" -DestinationPath "$medida\codigo"
 @'
 export default [{
@@ -209,16 +210,30 @@ Remove-Item -Recurse -Force $medida
 ```
 
 **Vínculo com o código publicado.** Registre abaixo o hash medido. Antes de publicar, confirme que os arquivos medidos
-são **idênticos** aos do hash final: `git diff --exit-code <hash medido> <hash final> -- js/app.js js/siga.js js/eci.js js/tema.js`
+são **idênticos** aos do hash final: `git diff --exit-code <hash medido> <hash final> -- js/app.js js/siga.js js/eci.js js/tema.js js/progresso.js js/conquistas.js`
 termina com código 0. Se algum diferir, meça de novo.
 
-**Linha de base.**
+**Linha de base vigente (v2.1.0).**
 
 | Campo | Valor |
 | --- | --- |
-| Hash medido | `da95b6aa9463312c692446c63c6d4ea8e7affd2f` (2026-11-26; os quatro arquivos são idênticos aos do hash final do candidato: ver [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato)) |
+| Hash medido | `f3c78f5ff3b0683b79b0e06bb08353d3437817d9` (tag `v2.1.0`; medido em 2026-11-28). É o próprio hash verificado da v2.1.0: ver [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato) |
 | ESLint | `9.39.5` (versão fixa; o npm avisa que a série 9 não tem mais suporte, e trocar de série exige nova linha de base) |
 | Node | `26.13.1` |
+
+| Arquivo | Linhas | Funções | Complexidade máxima | Funções com complexidade > 10 | Maior função (linhas) |
+| --- | --- | --- | --- | --- | --- |
+| `js/app.js` | 3532 | 948 | 69 | 43 | 585 |
+| `js/siga.js` | 345 | 79 | 42 | 6 | 342 |
+| `js/eci.js` | 461 | 107 | 21 | 5 | 67 |
+| `js/tema.js` | 85 | 17 | 12 | 1 | 13 |
+| `js/progresso.js` | 377 | 148 | 19 | 8 | 374 |
+| `js/conquistas.js` | 182 | 126 | 13 | 2 | 179 |
+
+**Medida anterior**, em `da95b6aa9463312c692446c63c6d4ea8e7affd2f` (2026-11-26), só com os quatro primeiros arquivos.
+Este registro dizia que os quatro eram idênticos aos do hash final do candidato da v2.0.0. Não eram: `js/app.js` e
+`js/siga.js` mudaram entre `da95b6a` e `ad60477`, e de novo até a tag `v2.0.0`. Os números abaixo valem só para
+`da95b6a` (a medida repetida com o mesmo método dá os mesmos valores); a v2.0.0 publicada não foi medida.
 
 | Arquivo | Linhas | Funções | Complexidade máxima | Funções com complexidade > 10 | Maior função (linhas) |
 | --- | --- | --- | --- | --- | --- |
@@ -245,11 +260,13 @@ Como desfazer uma publicação ruim sem reescrever o histórico. O procedimento 
 repositório segue este plano.
 
 **Último hash validado.** Anote a cada publicação o hash completo que passou pela lista de verificação. Só um hash desta
-tabela serve de ponto de volta. Para os dados de referência, só serve um par que passou pelo validador.
+tabela serve de ponto de volta. Para os dados de referência, só serve um par que passou pelo validador. O **ponto de
+volta validado vigente é a v2.1.0**, na primeira linha.
 
 | Hash completo | Data | Resultado da verificação |
 | --- | --- | --- |
-| `ad60477607747f4e835776110aaf869bf5e00c22` | 2026-11-26 | Candidato da v2.0.0 verificado: resultado em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato). A aprovação para publicar e a data da publicação entram aqui no dia em que a v2.0.0 for publicada |
+| `f3c78f5ff3b0683b79b0e06bb08353d3437817d9` | 2026-11-27 | **Vigente.** Candidato da v2.1.0 verificado e publicado com a tag `v2.1.0` no mesmo hash: resultado em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato) |
+| `ad60477607747f4e835776110aaf869bf5e00c22` | 2026-11-26 | Candidato da v2.0.0 verificado. A tag `v2.0.0` foi para `26403e7bbf22e6ea11a586e192bf201db52ae5d2`, que difere deste hash no app, no importador e no kit, sem verificação registrada naquele hash ([PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato)). Não use como ponto de volta para a v2.0.0 publicada |
 
 **Como agir** (sempre por commit novo; **nunca** reescreva a `master` com `git push --force`):
 
@@ -261,7 +278,7 @@ tabela serve de ponto de volta. Para os dados de referência, só serve um par q
    importador; o validador se mexeu nos dados; a conferência de privacidade). Anote o **hash completo** aprovado.
 4. **Publicar:** siga os passos 3 a 6 de [PUBLICAR.md](PUBLICAR.md) com esse hash e confira o GitHub Pages no mesmo hash.
 5. **Registrar:** abra uma Issue pública descrevendo o problema **sem dados pessoais**, acrescente a nota em
-   [MUDANCAS.md](MUDANCAS.md) (uma versão `v2.0.x`, se houver) e atualize a tabela do último hash validado.
+   [MUDANCAS.md](MUDANCAS.md) (uma versão `v2.1.x`, se houver) e atualize a tabela do último hash validado.
 
 **Verificação depois de agir.** Abra o site em janela anônima, por HTTPS; confirme a versão no rodapé, que não há erro
 404 nem aviso de política de segurança no console, e repita o caso que motivou a reversão.
