@@ -131,7 +131,7 @@ parte dele) ou *sem teste* (conferir na integração).
 | H3 | RF-01 | 01b | `t_pc02_manual_credito` | `tagDe`, `statusDe` | direta |
 | H8 | RF-01 | 01c–01e | `t_cr03_historico` | `totais` (identidade por período) | direta |
 | H8 | RF-01 | 01f | `t_cr03_lista` | `totais` | direta |
-| H8 | RF-01 | 01g | versão seguinte (sem teste na v2.0.0) | — | — |
+| H8 | RF-01 | 01g | versão seguinte (sem teste na v2.1.0) | — | — |
 | H3 | RF-01 | 01h | `t_barra_quatro_trechos` | `renderBarraGeral`, `normalizaTags` | direta |
 | H1, H4 | [RF-02](REQUISITOS.md#rf-02--requisitos-e-co-requisitos-ra-03-ra-04) | 02a–02d, 02i | `t_cr01_pre`, `t_mac` | `avisos`, `requisitoCumprido` | direta |
 | H4 | RF-02 | 02e–02f | `t_cr01_sugestoes` | `candidatos` | direta |
@@ -275,7 +275,32 @@ candidato; um item que falha volta a verificação ao começo com um novo hash.
 
 ## 8. Resultado por candidato
 
-Um registro curto por candidato; a lista da seção 7 consulta este registro.
+Um registro curto por candidato; a lista da seção 7 consulta este registro. O mais recente vem primeiro.
+
+### Candidato da v2.1.0
+
+**Hash verificado: `f3c78f5ff3b0683b79b0e06bb08353d3437817d9`**, o mesmo da tag `v2.1.0`. Verificado em 2026-11-27.
+É o **ponto de volta validado vigente** ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)).
+
+| Campo | Valor |
+| --- | --- |
+| Hash do app | `f3c78f5ff3b0683b79b0e06bb08353d3437817d9` (tag `v2.1.0`) |
+| SHA-256 da suíte e das fixtures | não registrado |
+| Versões dos motores, do Playwright, do Python e do Node | não registrado |
+| Matriz (seis pares) | Chromium, Firefox e WebKit: `file://` 157/157 e HTTP 158/158 em cada motor |
+| Ensaio de publicação sob `/grade/` | ok |
+| Paridade e oráculos | Paridade do importador: 6/6. Oráculos (`importador.py`): 27/27 |
+| Validador RF-17 | `referencia_casos.py` 80/80 |
+| Regras do cálculo (Node) | `node testes/progresso.js` 44/44 |
+| Acessibilidade (axe) | `t_axe_recorte`: 8/8 estados sem ocorrência grave ou crítica |
+| CSP | Igual à da v2.0.0 |
+| Site publicado | Conferido nos três motores: nenhuma requisição externa, nenhum erro 4xx ou 5xx, nenhum erro de JavaScript |
+| Aceite | Candidato **verificado** e publicado como `v2.1.0` |
+
+**Limitações conhecidas do candidato.** As do registro da v2.0.0 (abaixo) continuam valendo: leitor de tela real,
+Safari no Mac e iPhone real sem verificação, sentinelas e desempenho só por sonda avulsa, casos sem teste e o Tab do
+WebKit no Windows. As versões do ambiente e o SHA-256 da suíte não foram registrados nesta execução, ao contrário do que
+pede a seção 2. As limitações da versão estão em [MUDANCAS.md](MUDANCAS.md#limitações-conhecidas).
 
 ### Candidato da v2.0.0
 
@@ -323,9 +348,18 @@ falha. Em desenvolvimento, cinco ocorrências intermitentes foram investigadas:
 O Firefox por `file://` registra avisos de console do carregamento do `perfil/perfil.js` ausente, e por HTTP avisos de
 reordenação de microtarefas; nenhum é erro de página nem evento inesperado.
 
-**Hash final.** O commit a publicar contém este registro e difere de `ad60477607747f4e835776110aaf869bf5e00c22` só em arquivos de documentação. Antes de
-publicar, confirme com `git diff --stat ad60477607747f4e835776110aaf869bf5e00c22 <hash a publicar>` e repita a lista da seção 7 se algo além de documentação
-tiver mudado.
+**Hash final.** Este registro previa publicar um commit que diferisse de `ad60477607747f4e835776110aaf869bf5e00c22` só
+em documentação. Não foi o que aconteceu. A tag `v2.0.0` aponta para `26403e7bbf22e6ea11a586e192bf201db52ae5d2`, 86
+commits depois, e entre os dois mudaram 18 arquivos fora de `docs/`: o app (`index.html`, `static/app.css` e `js/`, com
+`js/progresso.js` e `js/conquistas.js` novos), o importador (`js/siga.js` e `ferramentas/gerar_perfil.py`), o kit de
+testes e as fixtures. Confira com:
+
+```sh
+git diff --stat ad60477607747f4e835776110aaf869bf5e00c22 26403e7bbf22e6ea11a586e192bf201db52ae5d2 -- . ':!docs' ':!*.md'
+```
+
+A verificação desta seção vale para `ad60477`. Não há registro dela repetida sobre `26403e7` neste documento. Por isso
+`ad60477` não é o código da v2.0.0 publicada. O ponto de volta validado vigente é a v2.1.0 (registro acima).
 
 **Limitações conhecidas do candidato.** As cinco exceções do validador foram conferidas no Notion em 2026-11-26
 (ver [MANUTENCAO.md](MANUTENCAO.md)); leitor de tela real, Safari no Mac e iPhone real não foram verificados; as
