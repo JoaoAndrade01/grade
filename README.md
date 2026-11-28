@@ -8,6 +8,8 @@ próprio caminho.
 **[Abrir a Grade](https://joaoandrade01.github.io/grade/)** · sem cadastro · sem instalar nada · os seus dados ficam
 no seu navegador
 
+**[Ver as funcionalidades em vídeos curtos](https://joaoandrade01.github.io/grade/funcionalidades.html)**
+
 > **A Grade orienta, não confirma.** Ela não substitui o SIGA, o BOA nem a coordenação. Estimativas e marcações
 > manuais aparecem como tais, com uma nota.
 
@@ -42,6 +44,8 @@ A Grade tem dois modos, trocados pelo seletor **Clássico | Planejador** no topo
 | **Configurações** | Tema, Aparência (Ícone + texto, Só ícones, Minimalista), modo e atalhos; **Perfil e dados** (criar, baixar, carregar e descartar o perfil); Privacidade; Referências; Sobre |
 | **A ECI por trás da Grade** | Experiências curtas, com dados fictícios, que mostram como disciplinas do curso aparecem no próprio site |
 
+As principais funções aparecem em clipes curtos, com dados fictícios, na página de
+[funcionalidades](https://joaoandrade01.github.io/grade/funcionalidades.html) ([`funcionalidades.html`](funcionalidades.html)).
 Os critérios de cada função, por história de uso, estão em [`docs/REQUISITOS.md`](docs/REQUISITOS.md). O que mudou na
 versão atual está em [`docs/MUDANCAS.md`](docs/MUDANCAS.md).
 

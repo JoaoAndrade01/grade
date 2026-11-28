@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!--
+    Mesma garantia do index.html: só arquivos deste site e nenhuma conexão com outro endereço.
+    Esta página não lê dados nem guarda nada no navegador. Os clipes e os quadros parados estão em static/funcionalidades/.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="O que dá para fazer na Grade ECI, em clipes curtos com dados fictícios.">
+  <title>Funcionalidades · Grade ECI</title>
+  <link rel="icon" type="image/png" href="static/logo-gremio-eci.png">
+  <link rel="stylesheet" href="static/funcionalidades/pagina.css">
+  <!-- Controle dos clipes (movimento reduzido, pausa fora da tela). Síncrono, antes dos vídeos. -->
+  <script src="static/funcionalidades/pagina.js"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para as funcionalidades</a>
+
+  <header class="topo">
+    <div class="largura">
+      <a class="marca" href="index.html">
+        <img src="static/logo-gremio-eci.png" width="200" height="200" alt="">
+        <span><b>Grade ECI</b><span>Engenharia de Computação e Informação · UFRJ</span></span>
+      </a>
+      <a class="btn-abrir" href="index.html">Abrir a Grade</a>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <div class="largura">
+      <section class="abertura" aria-labelledby="titulo">
+        <h1 id="titulo">O que dá para fazer na Grade ECI</h1>
+        <p class="lead">Planeje o curso num só lugar: o que você já cumpriu, o que falta e os próximos períodos. Cada
+          funcionalidade abaixo tem um clipe curto.</p>
+        <p class="aviso" role="note"><strong>A Grade orienta, não confirma.</strong> Ela não substitui o SIGA, o BOA nem a
+          coordenação. Os clipes usam dados fictícios.</p>
+        <nav class="indice" aria-label="Funcionalidades">
+          <ol>
+            <li><a href="#classico">Clássico</a></li>
+            <li><a href="#importar">Importar do SIGA</a></li>
+            <li><a href="#linha-do-tempo">Linha do tempo e Foco</a></li>
+            <li><a href="#trilha">Trilha</a></li>
+            <li><a href="#conquistas">Conquistas</a></li>
+            <li><a href="#cronograma">Cronograma</a></li>
+            <li><a href="#equivalencias">Equivalências e ACE</a></li>
+            <li><a href="#configuracoes">Configurações</a></li>
+          </ol>
+        </nav>
+      </section>
+
+      <section class="func" id="classico" aria-labelledby="t-classico">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">1</span><h2 id="t-classico">Clássico: pinte a grade</h2></div>
+        <div class="func-texto">
+          <p>Escolha Cursada, Cursando ou Planejada na paleta e clique nas disciplinas. Funciona sem perfil e sem cadastro.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/01-classico.webm" poster="static/funcionalidades/01-classico.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: pintar a grade no modo Clássico" aria-describedby="d-classico"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-classico" class="descricao">No clipe: com Cursada, Cursando e Planejada, três disciplinas ganham cor. Com
+              Limpar, a grade volta ao começo.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Clássico</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="importar" aria-labelledby="t-importar">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">2</span><h2 id="t-importar">Importar do SIGA</h2></div>
+        <div class="func-texto">
+          <p>Escolha o Histórico e o BOA em PDF. Os arquivos são lidos no seu navegador, e você confere a prévia antes de
+            usar o perfil.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/02-importar.webm" poster="static/funcionalidades/02-importar.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: importar os PDFs do SIGA e ver a prévia" aria-describedby="d-importar"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-importar" class="descricao">No clipe: um Histórico e um BOA fictícios são escolhidos e a prévia mostra o
+              resumo. Descartar prévia não muda nada.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Importar do SIGA</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="linha-do-tempo" aria-labelledby="t-linha">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">3</span><h2 id="t-linha">Linha do tempo e Foco</h2></div>
+        <div class="func-texto">
+          <p>A Linha do tempo mostra os seus períodos, as notas e o que falta alocar. O Foco esconde o que já foi
+            concluído e deixa à vista só o que falta.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/03-linha-do-tempo-foco.webm" poster="static/funcionalidades/03-linha-do-tempo-foco.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: Linha do tempo com o Foco ligado e desligado" aria-describedby="d-linha"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-linha" class="descricao">No clipe: com o Foco ligado, os períodos concluídos saem da Linha do tempo e ficam
+              o período atual e as disciplinas a alocar. Desligado, tudo volta.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Linha do tempo e Foco</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="trilha" aria-labelledby="t-trilha">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">4</span><h2 id="t-trilha">Trilha dos requisitos</h2></div>
+        <div class="func-texto">
+          <p>Segure uma disciplina para ver os pré-requisitos dela e o que ela libera. Ao soltar, a grade volta ao normal.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/04-trilha.webm" poster="static/funcionalidades/04-trilha.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: segurar uma disciplina para ver a Trilha" aria-describedby="d-trilha"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-trilha" class="descricao">No clipe: segurando Cálculo II e depois Estruturas de Dados, os pré-requisitos
+              ganham contorno e o que cada uma libera recebe a etiqueta "libera".</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Trilha</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="conquistas" aria-labelledby="t-conquistas">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">5</span><h2 id="t-conquistas">Conquistas</h2></div>
+        <div class="func-texto">
+          <p>No Foco, a aba Conquistas mostra a fase do curso, o próximo marco e os selos. Filtre por Todas, Obtidas e
+            Faltam.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/05-conquistas.webm" poster="static/funcionalidades/05-conquistas.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: aba Conquistas e os filtros Todas, Obtidas e Faltam" aria-describedby="d-conquistas"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-conquistas" class="descricao">No clipe: à esquerda, a situação do curso. À direita, os filtros Obtidas,
+              Faltam e Todas trocam os selos da estante.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Conquistas</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="cronograma" aria-labelledby="t-cronograma">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">6</span><h2 id="t-cronograma">Cronograma e choques de horário</h2></div>
+        <div class="func-texto">
+          <p>Monte a semana de cada período com os horários de referência. A Grade avisa quando duas disciplinas se
+            chocam.</p>
+          <p>Os horários vêm de uma página mantida por alunos. Confira no SIGA antes da inscrição.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/06-cronograma.webm" poster="static/funcionalidades/06-cronograma.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: Cronograma com aviso de choque de horário" aria-describedby="d-cronograma"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-cronograma" class="descricao">No clipe: dois horários de referência entram na semana e aparece o aviso de
+              choque entre Teoria dos Grafos e Cálculo II. Descartar edições volta ao começo.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Cronograma</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="equivalencias" aria-labelledby="t-equivalencias">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">7</span><h2 id="t-equivalencias">Equivalências e extensão (ACE)</h2></div>
+        <div class="func-texto">
+          <p>Acompanhe os créditos de cada grupo, os pedidos de equivalência e as horas de extensão. A carga horária é só
+            orientação: quem decide o pedido é a coordenação.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/07-equivalencias-ace.webm" poster="static/funcionalidades/07-equivalencias-ace.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: contas automáticas, pedidos de equivalência e horas de ACE" aria-describedby="d-equivalencias"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-equivalencias" class="descricao">No clipe: as contas automáticas por grupo, o campo de pedido de
+              equivalência e as horas de extensão que vieram da importação fictícia.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Equivalências e ACE</span></button>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="func" id="configuracoes" aria-labelledby="t-configuracoes">
+        <div class="func-cabeca"><span class="num" aria-hidden="true">8</span><h2 id="t-configuracoes">Configurações: perfil, dados e tema</h2></div>
+        <div class="func-texto">
+          <p>Em Perfil e dados, baixe, carregue ou descarte o seu perfil. Escolha também o tema, a aparência e o modo.
+            Tudo fica só neste navegador.</p>
+        </div>
+        <figure class="clipe">
+          <video src="static/funcionalidades/08-configuracoes.webm" poster="static/funcionalidades/08-configuracoes.png"
+            width="960" height="600" autoplay muted loop playsinline preload="metadata"
+            aria-label="Clipe: Configurações, com Perfil e dados e a troca de tema" aria-describedby="d-configuracoes"></video>
+          <figcaption class="clipe-pe">
+            <span id="d-configuracoes" class="descricao">No clipe: Configurações abre em Perfil e dados. O tema muda para Escuro e
+              volta para Igual ao sistema.</span>
+            <button type="button" class="clipe-botao" hidden><span class="rotulo">Pausar</span><span class="so-leitor"> o clipe: Configurações</span></button>
+          </figcaption>
+        </figure>
+      </section>
+    </div>
+  </main>
+
+  <footer class="fim">
+    <div class="largura">
+      <div>
+        <p class="rodape-aviso">Feita por alunos de ECI. Não substitui o SIGA, o BOA nem a coordenação.</p>
+        <p>Clipes da versão 2.1.0, com dados fictícios. Seus dados ficam só no seu navegador.</p>
+      </div>
+      <a class="btn-abrir" href="index.html">Abrir a Grade</a>
+    </div>
+  </footer>
+</body>
+</html>
