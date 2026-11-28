@@ -21,7 +21,7 @@ enviados ao GitHub.”*
 | O quê | Onde fica | Quem pode ver |
 | --- | --- | --- |
 | **PDFs do SIGA** (Histórico e BOA) | São lidos na memória da página (`File.arrayBuffer()` e pdf.js, ou pypdf no terminal). Não são gravados nem enviados | Só você |
-| **Dados acadêmicos extraídos** (períodos, notas, pedidos, extensão) | No `localStorage` deste navegador, neste site (origem). Outro navegador, outro perfil do navegador, outra pessoa ou outro endereço do site não os enxergam | Quem usa este navegador |
+| **Dados acadêmicos extraídos** (períodos, notas, pedidos, extensão) | No `localStorage` deste navegador, na origem do site (protocolo, domínio e porta). Outro navegador, outro perfil do navegador ou outro aparelho não os enxergam. A separação é por origem, não por caminho: ver [Limitação conhecida](#limitação-conhecida-armazenamento-por-origem) | Quem usa este navegador e o código publicado na mesma origem |
 | **Nome** | Vem de **Criar/Editar perfil** ou de um perfil que você carregou. O importador não lê o nome dos PDFs | Quem usa este navegador e quem receber o arquivo exportado |
 | **Arquivo exportado** (`perfil.js`) | Onde você salvar. Contém os dados acadêmicos do perfil e o nome, se você o informou | Quem tiver acesso ao arquivo |
 | **Visita ao site hospedado** | O GitHub Pages registra o endereço IP de quem acessa, por segurança ([política do GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)). A Grade não adiciona rastreadores, análise de uso nem cookies | GitHub |
@@ -62,6 +62,25 @@ lugar, e não controla o que o GitHub registra quando você visita o site hosped
 | `avisoImportadoVisto` | O aviso do perfil salvo já foi fechado ("OK, entendi") para este perfil. Guarda só a identidade local opaca (`perfilId`), nunca um dado do aluno; outro perfil importado ou carregado, Limpar ou Descartar trazem o aviso de volta |
 | `perfilId`, `selosAvisados` | Identidade local aleatória do perfil e a lista de conquistas já anunciadas para ela. Não usa nome, matrícula nem outro dado do aluno; carregar outro perfil, Limpar ou Descartar recomeçam a lista. As conquistas em si não são guardadas: são recalculadas do perfil |
 
+## Limitação conhecida: armazenamento por origem
+
+O navegador separa o `localStorage` por **origem** (protocolo, domínio e porta), não pelo caminho do endereço. No
+GitHub Pages, os sites publicados por uma mesma conta ficam no mesmo domínio `<conta>.github.io`, cada um num caminho
+(`/grade/`, `/outro-projeto/`). Eles têm a mesma origem e, por isso, o mesmo armazenamento. Uma página de outro projeto
+publicada nesse domínio conseguiria ler, alterar ou apagar as chaves `gradeECI.v2.…`, se o código dela fizesse isso.
+
+O que isso quer dizer na prática:
+
+- Só o código publicado nessa mesma origem tem esse acesso, e quem publica nela é a mesma conta que publica a Grade.
+  Sites de outras contas e de outros domínios não têm.
+- Nada sai do seu navegador por causa disso. O armazenamento guarda o perfil extraído (dados acadêmicos e o nome, se
+  você o informou), nunca os PDFs.
+- A Grade não lê chaves de outros sites. A página de funcionalidades da Grade, na mesma origem, não usa o
+  armazenamento.
+
+Se você não quer deixar o perfil no navegador, exporte-o e use **Configurações → Privacidade → Apagar tudo deste
+navegador** ao terminar.
+
 ## Como conferir você mesmo
 
 1. **No app:** abra **Configurações → Privacidade** (ou fixe Privacidade na barra). O painel mostra quantos recursos
@@ -84,7 +103,7 @@ lugar, e não controla o que o GitHub registra quando você visita o site hosped
 ## Exportar e apagar
 
 **Exportar** (antes de limpar os dados ou de trocar de navegador): **Exportar perfil.js** (Cronograma ou
-Equivalências) ou **Baixar perfil.js** no aviso do topo. Para recuperar, use **Importar do SIGA → Ou carregar um
+Equivalências) ou **Configurações → Perfil e dados → Baixar perfil.js**. Para recuperar, use **Importar do SIGA → Ou carregar um
 perfil pronto**. Trate o arquivo como um documento acadêmico seu.
 
 **Apagar:**
