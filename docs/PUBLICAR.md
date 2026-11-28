@@ -88,12 +88,14 @@ houver dados pessoais no histórico a enviar, pare e revise a entrega.
 Antes do push, abra a [cópia pública por HTTP](#abrir-a-cópia-pública-por-http), criada a partir do commit aprovado.
 Confira:
 
-- a Grade abre no modo Clássico, com o seletor "Clássico | Planejador" e a engrenagem no topo e o aviso no rodapé;
-- o rodapé mostra `v2.0.0` e a data de conferência do currículo;
+- a Grade abre no modo Clássico, só com o seletor "Clássico | Planejador" e o botão de tema no topo, e o aviso no
+  rodapé; a engrenagem de Configurações aparece no Planejador;
+- o rodapé mostra a versão a publicar (hoje, `v2.1.0`) e a data de conferência do currículo;
 - em **F12 → Rede**, o app carrega os recursos do próprio site, sem buscar `perfil/perfil.js` e sem erro 404;
-- **Configurações → Referências** abre os links certos;
+- no Planejador, **Configurações → Referências** abre os links certos;
 - **A ECI por trás da Grade** funciona sem perfil;
-- com PDFs fictícios, a prévia do SIGA abre e permite aplicar e baixar o perfil.
+- com PDFs fictícios, a prévia do SIGA abre (no Planejador) e permite aplicar e baixar o perfil;
+- a página `funcionalidades.html` abre e toca os clipes, sem recurso de outro domínio.
 
 Com as verificações concluídas e o checkout limpo, confirme novamente o hash e envie a `master` para o fork:
 
@@ -144,18 +146,23 @@ que essa é a origem configurada.
 
 ## 7. Tag e release
 
-Com a publicação conferida, registre a versão: uma **tag anotada** `v2.0.0` no hash aprovado e uma **release** no
-GitHub com as notas de [MUDANCAS.md](MUDANCAS.md#v200--primeira-versão-pública).
+Com a publicação conferida, registre a versão: uma **tag anotada** no hash aprovado e uma **release** no GitHub com as
+notas de [MUDANCAS.md](MUDANCAS.md). A versão vigente é a `v2.1.0`, já publicada com a tag no hash verificado
+`f3c78f5ff3b0683b79b0e06bb08353d3437817d9` ([registro](PLANO-DE-TESTE.md#candidato-da-v210)). Para a próxima, troque
+`<versão>` pelo número novo, o mesmo que o rodapé mostra:
 
 ```powershell
-git tag -a v2.0.0 $shaAprovado -m "Grade ECI v2.0.0"
-git push origin v2.0.0
+$versao = '<versão>'   # por exemplo, v2.1.1
+git tag -a $versao $shaAprovado -m "Grade ECI $versao"
+git push origin $versao
 ```
 
-Em **Releases → Draft a new release**, escolha a tag `v2.0.0`, dê o título "Grade ECI v2.0.0" e cole as notas da seção
-"v2.0.0" de `docs/MUDANCAS.md` (do texto "O que mudou" até "Limitações conhecidas"). Com o GitHub CLI, salve as notas em
-um arquivo temporário e use `gh release create v2.0.0 --title "Grade ECI v2.0.0" --notes-file <arquivo>`. Remova o
-arquivo temporário depois.
+Em **Releases → Draft a new release**, escolha a tag, dê o título "Grade ECI <versão>" e cole as notas da seção da versão
+em `docs/MUDANCAS.md` (do texto "O que mudou" até "Limitações conhecidas"). Com o GitHub CLI, salve as notas em um
+arquivo temporário e use `gh release create $versao --title "Grade ECI $versao" --notes-file <arquivo>`. Remova o
+arquivo temporário depois. Depois de publicar, registre o hash no
+[plano de reversão](MANUTENCAO.md#plano-de-reversão) e o resultado em
+[PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato).
 
 ## 8. Se algo der errado
 
@@ -177,7 +184,7 @@ nem os PDFs.
 
 ```powershell
 $gradePublica = Join-Path $env:TEMP ("grade-eci-" + [guid]::NewGuid())
-git archive --format=zip --output "$gradePublica.zip" HEAD index.html classico.html js static docs perfil/perfil.exemplo.js
+git archive --format=zip --output "$gradePublica.zip" HEAD index.html classico.html funcionalidades.html js static docs perfil/perfil.exemplo.js
 Expand-Archive -LiteralPath "$gradePublica.zip" -DestinationPath $gradePublica
 python -m http.server --bind 127.0.0.1 --directory "$gradePublica" 8000
 ```
