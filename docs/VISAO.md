@@ -52,7 +52,7 @@ vivo de EEL873.
 | **Por quê** | Planejar exigia vários lugares, com perda de documentos e sem meta clara; e consolidar engenharia e qualidade de software num exemplo útil |
 | **Quem** | Alunos de ECI usam e podem contribuir. Quem mantém revisa as fontes e coordena as atualizações |
 | **Onde** | No navegador, pelo GitHub Pages ou por uma cópia local. Sem servidor próprio do app: os dados acadêmicos não saem do dispositivo |
-| **Quando** | A primeira versão pública é a v2.0.0. Depois, o plano é manter a Grade a cada semestre ([MANUTENCAO.md](MANUTENCAO.md)). Sem data-alvo |
+| **Quando** | A primeira versão pública foi a v2.0.0; a vigente é a v2.1.0. Depois, o plano é manter a Grade a cada semestre ([MANUTENCAO.md](MANUTENCAO.md)). Sem data-alvo |
 | **Como** | Etapas pequenas, revisão independente, testes com dados fictícios e condições claras para publicar (abaixo) |
 | **Quanto** | Hospedagem gratuita. O custo é o tempo de quem mantém |
 
