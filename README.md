@@ -110,6 +110,7 @@ manutenção, está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 | Documento | Conteúdo |
 | --- | --- |
+| [`funcionalidades.html`](funcionalidades.html) | As principais funções em clipes curtos, com dados fictícios ([no site](https://joaoandrade01.github.io/grade/funcionalidades.html)) |
 | [`docs/VISAO.md`](docs/VISAO.md) | Por que a Grade existe, para quem, condições para publicar |
 | [`docs/REGRAS-ACADEMICAS.md`](docs/REGRAS-ACADEMICAS.md) | Regras, fontes, glossário e o que a Grade não confirma |
 | [`docs/PRIVACIDADE.md`](docs/PRIVACIDADE.md) | O que acontece com os seus dados |

@@ -69,6 +69,22 @@ O helper `abre()` dos testes ganhou `modo=` (padrão Planejador; os cenários do
 de interface passa a 157 cenários por `file://` e 158 por HTTP ([testes/README.md](../testes/README.md)). As decisões
 novas são PC-15 a PC-19 ([DECISOES.md](DECISOES.md)).
 
+### Depois da publicação
+
+Só documentação; o app continua o da tag `v2.1.0`.
+
+- **Página de funcionalidades.** [`funcionalidades.html`](../funcionalidades.html) mostra as principais funções em
+  clipes curtos, com dados fictícios. É uma página à parte: não lê nem grava o armazenamento do navegador.
+- **Registro da verificação.** O resultado do candidato da v2.1.0 (`f3c78f5`) está no
+  [plano de teste](PLANO-DE-TESTE.md#candidato-da-v210), e esse hash é o ponto de volta vigente
+  ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)). O registro da v2.0.0 foi corrigido: a tag `v2.0.0` aponta para
+  `26403e7`, que difere do hash verificado (`ad60477`) também em código.
+- **Privacidade.** O armazenamento do navegador é separado por origem, não por caminho. No GitHub Pages, os sites da
+  mesma conta compartilham a origem. Passa a constar como limitação conhecida
+  ([PRIVACIDADE.md](PRIVACIDADE.md#limitação-conhecida-armazenamento-por-origem)).
+- **Métricas.** Nova linha de base de complexidade, medida em `f3c78f5` e com `js/progresso.js` e `js/conquistas.js`
+  ([MANUTENCAO.md](MANUTENCAO.md#métricas)).
+
 ---
 
 ## v2.0.0 — primeira versão pública
