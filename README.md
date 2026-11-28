@@ -11,6 +11,8 @@ no seu navegador
 > **A Grade orienta, não confirma.** Ela não substitui o SIGA, o BOA nem a coordenação. Estimativas e marcações
 > manuais aparecem como tais, com uma nota.
 
+![Fluxo dos seus dados na Grade ECI. À esquerda, as origens: o SIGA (currículo público) e o Notion (horários e guia) chegam ao site como arquivos JavaScript a cada semestre, e os seus PDFs do Histórico e do BOA ficam no seu aparelho. No meio, a Grade ECI, no seu navegador: o importador lê os PDFs ali mesmo, o modelo e regras calcula créditos, requisitos e previsão, e as telas mostram o resultado. À direita, as saídas: o perfil fica salvo neste navegador e, se você quiser, uma cópia vai para o seu computador como perfil.js. Seus PDFs, seu perfil e seus planos não saem do seu aparelho.](docs/diagramas/readme-fluxo.svg)
+
 [Como abrir](#como-abrir) · [O que dá para fazer](#o-que-dá-para-fazer) · [Privacidade](#privacidade) ·
 [Limites](#limites) · [Participar](#participar) · [Documentação](#documentação) · [Créditos](#créditos-e-licença)
 
@@ -95,9 +97,8 @@ revisada por uma pessoa e verificada por testes com dados fictícios, e os commi
 ## Como a Grade é feita
 
 É um site estático: HTML, CSS e JavaScript, sem servidor próprio nem build. Tudo roda no seu navegador. O porquê do
-projeto está em [`docs/VISAO.md`](docs/VISAO.md) e o desenho, em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
-
-![Contexto da Grade ECI: o aluno usa o site no navegador, os dados ficam nele, e o GitHub hospeda o site e recebe relatos](docs/diagramas/c4-contexto.svg)
+projeto está em [`docs/VISAO.md`](docs/VISAO.md). O desenho, com os diagramas C4, o fluxo de dados e o fluxo de
+manutenção, está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 ## Documentação
 
