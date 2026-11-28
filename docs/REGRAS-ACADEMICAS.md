@@ -4,8 +4,8 @@
 Os casos que provam cada regra estão em [REQUISITOS.md](REQUISITOS.md). O motivo de cada escolha está em
 [DECISOES.md](DECISOES.md).
 
-Estas regras descrevem o comportamento esperado da **v2.0.0**. A Grade orienta: a confirmação acadêmica
-fica com o SIGA, o BOA e a coordenação.
+Estas regras descrevem o comportamento esperado da **v2.1.0**; as regras de cálculo são as mesmas da v2.0.0. A Grade
+orienta: a confirmação acadêmica fica com o SIGA, o BOA e a coordenação.
 
 ## Fontes
 
@@ -44,7 +44,7 @@ coordenação.
 - **Estimativa:** heurística cujo resultado recebe uma nota junto do cálculo (ver "Textos de aviso").
 - **Não modelada:** a norma existe e a Grade não a aplica, por decisão registrada.
 
-| ID | Regra | Norma ou fonte | O que a Grade faz na v2.0.0 | Situação |
+| ID | Regra | Norma ou fonte | O que a Grade faz na v2.1.0 | Situação |
 | --- | --- | --- | --- | --- |
 | RA-01 | Totais para formar: 226 cr e, à parte, 405 h de ACE | [SIGA] | Usa esses totais de referência; ACE em horas, separada dos créditos | Confere |
 | RA-02 | Créditos, semestre, carga horária e requisitos diretos de cada componente | [SIGA] | Dados de `js/database.js`. Alternativas de requisito e equações não são modeladas: quem tem uma alternativa reconhecida pode receber aviso indevido | Confere no recorte |

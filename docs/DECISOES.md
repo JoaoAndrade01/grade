@@ -567,6 +567,8 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   Casos de regressão preservam os erros já encontrados: escolha explícita de histórico, confirmação de
   colisão, ordem dos arquivos, alvo de dispensa fora do catálogo e ocorrências de extensão em períodos
   distintos.
+- **Atualização (v2.1.0):** os dois documentos passam a descrever a v2.1.0, a versão vigente. As regras de
+  cálculo não mudaram entre a v2.0.0 e a v2.1.0.
 
 ### PUB-06 · Dados do Notion e automação
 
