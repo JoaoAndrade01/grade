@@ -8,14 +8,14 @@ o app entrega, e como o código muda com segurança.
 > `perfil/perfil.js` local que não vai para o Git ([PRIVACIDADE.md](PRIVACIDADE.md)).
 
 As vistas abaixo seguem o **modelo C4** em três níveis: **contexto**, **contêineres** e **componentes**. Cada vista tem
-título, fronteira, relações com sentido e um estado explícito: **v2.0.0** (o que existe) ou **planejado** (o que
+título, fronteira, relações com sentido e um estado explícito: **v2.1.0** (o que existe) ou **planejado** (o que
 ainda não existe). Testes, paridade e publicação aparecem no **fluxo de manutenção**, não dentro do app. Cada
 diagrama é gerado por [`diagramas/gerar.js`](diagramas/gerar.js) a partir das mesmas relações: o SVG e o texto
 Mermaid de cada vista descrevem o mesmo desenho.
 
 ---
 
-## 1. Modelo C4 · estado v2.0.0
+## 1. Modelo C4 · estado v2.1.0
 
 ### Nível 1 · Contexto
 
@@ -28,7 +28,7 @@ relatos em Issues públicas. Quem mantém confere o SIGA e o Notion e publica ve
 ```mermaid
 flowchart TB
   subgraph G0["NO NAVEGADOR DO ALUNO (os dados ficam aqui)"]
-    grade["Grade ECI (v2.0.0)<br/>Site estático: sem servidor próprio.<br/>PDFs e perfil só neste navegador"]
+    grade["Grade ECI (v2.1.0)<br/>Site estático: sem servidor próprio.<br/>PDFs e perfil só neste navegador"]
   end
   siga["SIGA<br/>Currículo, Histórico e BOA"]
   notion["Notion · Grades de ECI<br/>Horários e guia dos alunos"]
@@ -107,7 +107,7 @@ flowchart LR
 
 | Componente | Arquivos | O que faz | Regras e casos |
 | --- | --- | --- | --- |
-| Interface | `index.html`, `js/app.js`, `static/app.css` | Telas (Grade, Linha do tempo, Optativas, Cronograma, Equivalências e Extensão / ACE), Configurações, faixa e notas, prévia | [DESIGN.md](DESIGN.md), [RF-08](REQUISITOS.md#rf-08--aviso-de-que-a-grade-não-é-oficial-versão-e-relato-d-06), [RF-14](REQUISITOS.md#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10) |
+| Interface | `index.html`, `js/app.js`, `static/app.css` | Telas (Grade, Linha do tempo, Optativas, Cronograma, Equivalências e Extensão / ACE, Conquistas), Configurações, faixa e notas, prévia | [DESIGN.md](DESIGN.md), [RF-08](REQUISITOS.md#rf-08--aviso-de-que-a-grade-não-é-oficial-versão-e-relato-d-06), [RF-14](REQUISITOS.md#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10) |
 | Tema e aparência | `js/tema.js` (no `<head>`, antes da primeira pintura) | Tema claro ou escuro e a Aparência (Ícone + texto, Só ícones, Minimalista), com a migração da preferência antiga | [DESIGN.md](DESIGN.md) |
 | Importação do SIGA | `js/siga.js`, `js/vendor/` (pdf.js), `ferramentas/gerar_perfil.py` | Lê Histórico e BOA, monta o perfil, prévia | [IMPORTADOR.md](IMPORTADOR.md), [RF-06](REQUISITOS.md#rf-06--importação-do-siga-ra-05-ra-06-ra-17-ra-19-ra-21) |
 | Modelo e regras | `js/progresso.js` (`montaRegistros`, `classificaDeclaradas`, `registroCumpre`, `statusDosRegistros`, `fonteDaAprovacao`, `semestreDoRegistro`), `js/conquistas.js` (`fase`, `percentual`, `avaliaSelos`, `proximoMarco`, `previsaoFormatura`) e `js/app.js` (`montaModelo`, `statusDe`, `totais`, `avisos`, `analisaPedido`, `candidatos`, `montaProposta`, `avisoOferta`) | Registros por código e por fonte (importado, registrado por você, previsto, pincel), status, créditos por grupo, requisitos, pedidos, sugestões, avisos de oferta, fase do curso, conquistas e previsão de formatura | [REGRAS-ACADEMICAS.md](REGRAS-ACADEMICAS.md), [REQUISITOS.md](REQUISITOS.md) |
@@ -127,39 +127,43 @@ usa a mesma montagem dos registros que o modelo. `js/app.js` junta esse resultad
 perfil local opcional antes de montar a grade. `js/siga.js` e o pdf.js são carregados ao ler PDFs. `js/demo-pdf.js` só é
 carregado ao abrir uma experiência que usa os PDFs fictícios.
 
-O site abre no **modo clássico** (seletor de modo no topo): a grade inteira numa tela e a paleta. Desligando o
-seletor aparecem as abas. Os dois modos usam os mesmos dados. Em **Configurações** dá para trocar o modo, ocultar o
-seletor, escolher a Aparência e o tom das mensagens do Foco e fixar atalhos. No Planejador, o 🎯 **Foco** esconde o
-que já foi concluído e mostra a fase do curso, a previsão de formatura e as conquistas.
+O site abre no **modo Clássico**, só para pintar: a grade inteira numa tela e a paleta. No topo do Clássico ficam só o
+seletor "Clássico | Planejador" e o botão de tema, sempre visíveis ([PC-15](DECISOES.md#pc-15--clássico-só-para-pintar)).
+O **Planejador** tem as abas, Configurações, Importar, Criar perfil, Foco e Registrar marcações. Os dois modos usam os
+mesmos dados. Em **Configurações** dá para trocar o modo, ocultar o seletor no Planejador, escolher a Aparência e o tom
+das mensagens do Foco e fixar atalhos. No Planejador, o 🎯 **Foco** esconde o que já foi concluído e mostra a aba
+**Conquistas**, com a fase do curso, a previsão de formatura e as conquistas
+([PC-19](DECISOES.md#pc-19--aba-conquistas-no-foco)).
 
 ### Camadas da interface
 
 ```mermaid
 flowchart TB
-  subgraph CAM1["Camada 1 · Visão rápida (todas as telas)"]
-    BARRA["Barra única: concluída · cursando · planejada · não planejada"]
+  subgraph CAM1["Camada 1 · Clássico (padrão): só para pintar"]
+    TOPO["Topo: seletor Clássico | Planejador e tema, sempre visíveis"]
+    GRADE["Grade inteira numa tela, com cor e nome"]
+    FERR["Paleta flutuante: tags, Limpar, Editar tags e cadeado"]
   end
-  subgraph CAM2["Camada 2 · Modo clássico (padrão)"]
-    GRADE["Grade inteira numa tela, pintada com tags de cor"]
-    FERR["Paleta flutuante: tags + borracha"]
+  subgraph CAM2["Camada 2 · Planejador: visão rápida"]
+    BARRA["Barra na Grade e na Linha do tempo: concluída · prevista · cursando · planejada · não planejada"]
   end
-  subgraph CAM3["Camada 3 · Detalhes"]
+  subgraph CAM3["Camada 3 · Planejador: detalhes"]
     TL["Linha do tempo: períodos reais, progresso por grupo, legenda"]
     OP["Optativas: catálogo, ativas/inativas, liberadas, horário"]
     CR["Cronograma: grade semanal, choques, sugestões, 'para formar'"]
     EQ["Equivalências e Extensão/ACE: pedidos, contas, livre escolha"]
     DET["Painel lateral: guia, histórico, requisitos, tags, Privacidade, Referências"]
     ECI["A ECI por trás da Grade: experiências em tela cheia (js/eci.js)"]
-    FOCO["Foco: o que falta, fase do curso, previsão e conquistas"]
+    FOCO["Foco: o que falta e a aba Conquistas (fase, previsão e conquistas)"]
   end
-  CFG["Configurações: Aparência, tom, tema, modo, atalhos, Exibir/destaque/cadeado, Registrar marcações"]
-  CFG -.-> CAM1 & CAM2 & CAM3
+  CFG["Configurações (no Planejador): Aparência, tom, tema, modo, atalhos, Perfil e dados, Conquistas"]
+  CFG -.-> CAM2 & CAM3
   CAM1 --> CAM2 --> CAM3
 ```
 
 ---
 
-## 2. Fluxo de dados · estado v2.0.0
+## 2. Fluxo de dados · estado v2.1.0
 
 ![Fluxo de dados da Grade ECI](diagramas/arquitetura-atual.svg)
 
@@ -175,6 +179,7 @@ flowchart LR
   subgraph G1["PROCESSAMENTO"]
     extr["Extração<br/>1× por semestre<br/>(à mão, com validador)"]
     imp["Importador<br/>siga.js e gerar_perfil.py<br/>Mesmas regras"]
+    csp["Importação no dispositivo<br/>Cabeçalhos pessoais descartados"]
   end
   subgraph G2["ARQUIVOS"]
     db["database.js<br/>Currículo"]
@@ -185,22 +190,23 @@ flowchart LR
     demo["demo-pdf.js<br/>PDFs fictícios e paridade"]
   end
   subgraph G3["GRADE INTERATIVA (no seu navegador)"]
-    modelo["Modelo<br/>status · créditos · requisitos · fase"]
-    g1["Grade<br/>Tags e destaque"]
+    modelo["Modelo<br/>status · créditos<br/>requisitos · fase"]
+    faixa["Aviso e notas de estimativa<br/>A Grade orienta, não confirma"]
+    cfg["Configurações<br/>Perfil e dados, tema e atalhos"]
+    exp["Exportar<br/>perfil.js"]
+    eci["A ECI por trás da Grade<br/>Dados fictícios"]
+    g1["Grade<br/>Tags e Trilha"]
     g2["Linha do tempo"]
     g3["Cronograma"]
-    g4["Equivalências<br/>Extensão/ACE"]
     g5["Optativas"]
-    exp["Exportar<br/>perfil.js"]
-    eci["A ECI por trás<br/>da Grade<br/>Dados fictícios"]
-    cfg["Configurações<br/>Tema e atalhos"]
-    faixa["Aviso e notas de estimativa<br/>A Grade orienta, não confirma"]
-    csp["Importação no dispositivo<br/>Cabeçalhos pessoais descartados"]
+    g4["Equivalências<br/>Extensão/ACE"]
+    g6["Conquistas<br/>no Foco"]
   end
   siga --> extr
   notion --> extr
   pdf --> imp
   aluno --> perfil
+  imp -.- csp
   extr --> db
   extr --> opt
   extr --> hor
@@ -211,9 +217,16 @@ flowchart LR
   hor --> modelo
   guia --> modelo
   perfil --> modelo
+  perfil --> cfg
+  perfil --> exp
+  demo --> eci
   modelo --> g1
   modelo --> g2
-  demo --> eci
+  modelo --> g3
+  modelo --> g5
+  modelo --> g4
+  modelo --> g6
+  modelo -.-|"estimativas"| faixa
 ```
 <!-- /mermaid:atual -->
 
@@ -249,7 +262,7 @@ e os blocos Mermaid deste documento (só entre os marcadores `<!-- mermaid:… -
 
 ---
 
-## 3. Fluxo de manutenção · estado v2.0.0 (manual)
+## 3. Fluxo de manutenção · estado v2.1.0 (manual)
 
 Como uma mudança chega ao site. Testes, paridade, validador e publicação ficam aqui, fora do app. O procedimento está em
 [PUBLICAR.md](PUBLICAR.md), a lista de verificação em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md) e a rotina semestral em
@@ -274,7 +287,7 @@ flowchart LR
   subgraph G2["REVISÃO E PUBLICAÇÃO"]
     rev["Revisão<br/>por outra pessoa<br/>e aprovação do hash"]
     pages["GitHub Pages<br/>o mesmo hash"]
-    rel["Tag v2.0.0<br/>e release com notas"]
+    rel["Tag da versão<br/>e release com notas"]
   end
   colab -->|"envia a mudança"| cand
   cand --> kit
@@ -295,7 +308,7 @@ flowchart LR
 
 ## 4. Automação com o Notion · **planejada**
 
-> **Não faz parte da v2.0.0.** Hoje os dados do Notion são copiados à mão e conferidos pelo validador
+> **Não faz parte da v2.1.0.** Hoje os dados do Notion são copiados à mão e conferidos pelo validador
 > ([MANUTENCAO.md](MANUTENCAO.md)). Este plano depende de acordo com os autores da página.
 
 **Objetivo:** quem mantém o guia do Notion o atualiza **só lá**, e a Grade propõe a atualização para revisão. Os dados

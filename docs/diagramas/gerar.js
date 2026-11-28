@@ -2,28 +2,28 @@
 //   - os SVGs (com as marcas locais e ícones de arquivo) em docs/diagramas/;
 //   - os blocos Mermaid de docs/ARQUITETURA.md, entre os marcadores <!-- mermaid:ID --> e <!-- /mermaid:ID -->.
 // Cada vista tem título, fronteira (grupos), nós, relações direcionadas e um estado (v2.1.0 ou planejado).
-// O conteúdo e as relações são os mesmos em todos os estilos; o estilo só muda o desenho.
+// A vista readme-fluxo é a visão simplificada do README; ela não tem bloco Mermaid.
 //
 // Uso, sem dependências:
-//   node docs/diagramas/gerar.js                      estilo atual, em docs/diagramas/ e em ARQUITETURA.md
-//   node docs/diagramas/gerar.js --estilo=b           estilo B, em docs/diagramas/ e em ARQUITETURA.md
-//   node docs/diagramas/gerar.js --estilo=c --saida=<pasta>   só os SVGs, na pasta indicada
-// Estilos: a (refinado), b (limpo, C4 plano) e c (minimalista, monocromático com um destaque).
+//   node docs/diagramas/gerar.js                   SVGs em docs/diagramas/ e Mermaid em docs/ARQUITETURA.md
+//   node docs/diagramas/gerar.js --saida=<pasta>   só os SVGs, na pasta indicada (o documento não muda)
 const fs = require('node:fs');
 const path = require('node:path');
 
 const opcoes = {};
 for (const arg of process.argv.slice(2)) {
-  const m = /^--(estilo|saida)=(.+)$/.exec(arg);
-  if (!m) throw new Error(`Opção desconhecida: ${arg}. Use --estilo=a|b|c e --saida=<pasta>.`);
+  const m = /^--(saida)=(.+)$/.exec(arg);
+  if (!m) throw new Error(`Opção desconhecida: ${arg}. Use --saida=<pasta>.`);
   opcoes[m[1]] = m[2];
 }
 
 // Tipos de nó: pessoa, sistema (a Grade), externo (serviço de terceiros), privado (dados da pessoa),
-// planejado (ainda não existe), aviso e selo (uma garantia). Sem tipo: uma parte da Grade.
-// Relação: [origem, destino, rótulo opcional, 'nota' opcional, rota opcional]. Uma nota liga um aviso ou uma
-// garantia ao elemento a que se refere, sem seta. A rota ({ lados: [saída, chegada], canal }) e o campo `novo` da
-// vista (posições ajustadas) só valem nos estilos a, b e c; o desenho atual não muda.
+// planejado (ainda não existe), aviso, selo (uma garantia) e conteiner (só na vista do README). Sem tipo: uma
+// parte da Grade.
+// Relação: [origem, destino, rótulo opcional, tipo opcional, rota opcional]. O tipo 'nota' liga um aviso ou uma
+// garantia ao elemento a que se refere, sem seta; 'opcional' é uma saída opcional (tracejada, com seta).
+// A rota fixa os lados ({ lados: [saída, chegada], canal, tronco }) ou põe um ícone de arquivo sobre a seta
+// ({ arquivo, em }).
 const vistas = [
   {
     id: 'atual', arquivo: 'arquitetura-atual.svg', direcao: 'LR',
@@ -76,11 +76,11 @@ const vistas = [
       { x: 440, y: 245, w: 580, h: 210, rot: 'NO NAVEGADOR DO ALUNO (os dados ficam aqui)', destaque: true },
     ],
     nos: [
-      { id: 'siga', x: 330, y: 90, w: 300, h: 100, icon: 'ufrj', t: ['SIGA', 'Currículo, Histórico e BOA'], tipo: 'externo' },
-      { id: 'notion', x: 870, y: 90, w: 300, h: 100, icon: 'notion', t: ['Notion · Grades de ECI', 'Horários e guia dos alunos'], tipo: 'externo' },
-      { id: 'aluno', x: 20, y: 300, w: 280, h: 110, icon: 'user', t: ['Aluno de ECI', 'planeja o curso'], tipo: 'pessoa' },
+      { id: 'siga', x: 520, y: 90, w: 300, h: 100, icon: 'ufrj', t: ['SIGA', 'Currículo, Histórico e BOA'], tipo: 'externo' },
+      { id: 'notion', x: 1190, y: 90, w: 300, h: 100, icon: 'notion', t: ['Notion · Grades de ECI', 'Horários e guia dos alunos'], tipo: 'externo' },
+      { id: 'aluno', x: 20, y: 300, w: 240, h: 110, icon: 'user', t: ['Aluno de ECI', 'planeja o curso'], tipo: 'pessoa' },
       { id: 'grade', x: 470, y: 280, w: 520, h: 140, icon: 'layers', t: ['Grade ECI (v2.1.0)', 'Site estático: sem servidor próprio.', 'PDFs e perfil só neste navegador'], tipo: 'sistema' },
-      { id: 'mant', x: 1200, y: 300, w: 280, h: 110, icon: 'users', t: ['Quem mantém', 'confere as fontes'], tipo: 'pessoa' },
+      { id: 'mant', x: 1187, y: 300, w: 280, h: 110, icon: 'users', t: ['Quem mantém', 'confere as fontes'], tipo: 'pessoa' },
       { id: 'gh', x: 470, y: 490, w: 520, h: 100, icon: 'git-branch', t: ['GitHub', 'Pages, repositório e Issues públicas'], tipo: 'externo' },
     ],
     rels: [
@@ -92,7 +92,6 @@ const vistas = [
       ['mant', 'siga', 'confere o currículo', '', { lados: ['T', 'B'], canal: 214 }],
       ['mant', 'gh', 'publica versões revisadas', '', { lados: ['B', 'R'] }],
     ],
-    novo: { siga: { x: 520 }, notion: { x: 1190 }, mant: { x: 1187 } },
   },
   {
     id: 'conteineres', arquivo: 'c4-conteineres.svg', direcao: 'LR',
@@ -104,7 +103,7 @@ const vistas = [
     ],
     nos: [
       { id: 'aluno', x: 20, y: 460, w: 260, h: 100, icon: 'user', t: ['Aluno de ECI'], tipo: 'pessoa' },
-      { id: 'pages', x: 20, y: 120, w: 280, h: 130, icon: 'globe', t: ['GitHub Pages', 'Serve o app e os dados', 'de referência (js/*.js)'], tipo: 'externo' },
+      { id: 'pages', x: 20, y: 120, w: 250, h: 130, icon: 'globe', t: ['GitHub Pages', 'Serve o app e os dados', 'de referência (js/*.js)'], tipo: 'externo' },
       { id: 'app', x: 390, y: 140, w: 460, h: 130, icon: 'layers', t: ['Aplicação Grade', 'HTML, CSS e JavaScript.', 'Importa PDFs com pdf.js'], tipo: 'sistema' },
       { id: 'storage', x: 390, y: 330, w: 460, h: 90, icon: 'hard-drive', t: ['Armazenamento local', 'localStorage, por origem'], tipo: 'privado' },
       { id: 'arq', x: 990, y: 140, w: 460, h: 110, icon: 'js', t: ['Arquivo exportado', 'perfil.js ou .json, sob seu controle'], tipo: 'privado' },
@@ -119,7 +118,6 @@ const vistas = [
       ['aluno', 'cli', 'opcional: PDFs no terminal'],
       ['cli', 'arq', 'gera'],
     ],
-    novo: { pages: { w: 250 } },
   },
   {
     id: 'componentes', arquivo: 'c4-componentes.svg', direcao: 'LR',
@@ -130,13 +128,13 @@ const vistas = [
     ],
     nos: [
       { id: 'aluno', x: 20, y: 300, w: 230, h: 110, icon: 'user', t: ['Aluno de ECI'], tipo: 'pessoa' },
-      { id: 'interface', x: 330, y: 290, w: 330, h: 140, icon: 'list-tree', t: ['Interface', 'Telas, Configurações,', 'aviso e notas (js/app.js)'] },
-      { id: 'tema', x: 740, y: 110, w: 310, h: 90, icon: 'palette', t: ['Tema e aparência', 'js/tema.js'] },
-      { id: 'importacao', x: 740, y: 220, w: 310, h: 110, icon: 'scripts', t: ['Importação do SIGA', 'js/siga.js e pdf.js:', 'leitura e prévia'] },
-      { id: 'modelo', x: 740, y: 440, w: 310, h: 120, icon: 'calendar-days', t: ['Modelo e regras', 'progresso.js e conquistas.js', 'créditos, requisitos e selos'] },
-      { id: 'eci', x: 740, y: 620, w: 310, h: 110, icon: 'book-open-check', t: ['A ECI por trás da Grade', 'js/eci.js e demo-pdf.js', 'Só dados fictícios'] },
-      { id: 'persist', x: 1130, y: 295, w: 320, h: 130, icon: 'hard-drive', t: ['Persistência local', 'localStorage, exportar e', 'carregar perfil'], tipo: 'privado' },
-      { id: 'dados', x: 1130, y: 500, w: 320, h: 130, icon: 'js', t: ['Dados de referência', 'database, optativas,', 'horários e guia'] },
+      { id: 'interface', x: 320, y: 290, w: 230, h: 140, icon: 'list-tree', t: ['Interface', 'Telas, Configurações,', 'aviso e notas (js/app.js)'] },
+      { id: 'tema', x: 730, y: 110, w: 260, h: 90, icon: 'palette', t: ['Tema e aparência', 'js/tema.js'] },
+      { id: 'importacao', x: 730, y: 220, w: 260, h: 110, icon: 'scripts', t: ['Importação do SIGA', 'js/siga.js e pdf.js:', 'leitura e prévia'] },
+      { id: 'modelo', x: 730, y: 440, w: 260, h: 120, icon: 'calendar-days', t: ['Modelo e regras', 'progresso.js e conquistas.js', 'créditos, requisitos e selos'] },
+      { id: 'eci', x: 730, y: 620, w: 260, h: 110, icon: 'book-open-check', t: ['A ECI por trás da Grade', 'js/eci.js e demo-pdf.js', 'Só dados fictícios'] },
+      { id: 'persist', x: 1170, y: 295, w: 300, h: 130, icon: 'hard-drive', t: ['Persistência local', 'localStorage, exportar e', 'carregar perfil'], tipo: 'privado' },
+      { id: 'dados', x: 1170, y: 500, w: 300, h: 130, icon: 'js', t: ['Dados de referência', 'database, optativas,', 'horários e guia'] },
     ],
     rels: [
       ['aluno', 'interface', 'usa'],
@@ -149,10 +147,6 @@ const vistas = [
       ['modelo', 'persist', 'lê o perfil'],
       ['modelo', 'dados', 'consulta'],
     ],
-    novo: {
-      interface: { x: 320, w: 250 }, tema: { x: 700, w: 300 }, importacao: { x: 700, w: 300 }, modelo: { x: 700, w: 300 },
-      eci: { x: 700, w: 300 }, persist: { x: 1150, w: 300 }, dados: { x: 1150, w: 300 },
-    },
   },
   {
     id: 'manutencao', arquivo: 'fluxo-manutencao.svg', direcao: 'LR',
@@ -212,129 +206,82 @@ const vistas = [
       ['val', 'pr', 'só se passar'], ['pr', 'rev'], ['rev', 'pages', 'merge'],
     ],
   },
+  {
+    // Visão simplificada para o README: poucos blocos, da esquerda para a direita, sempre com retas.
+    id: 'readme-fluxo', arquivo: 'readme-fluxo.svg', direcao: 'LR', blocos: true, semLegenda: true, semMermaid: true,
+    w: 1480, h: 760, titulo: 'COMO OS SEUS DADOS PASSAM PELA GRADE ECI', estado: 'v2.1.0',
+    descricao: 'O SIGA e o Notion fornecem dados públicos, conferidos e copiados para o site a cada semestre. Os seus PDFs do SIGA são lidos pelo importador no seu navegador. O modelo calcula o que as telas mostram. O perfil fica salvo no navegador e, se você quiser, pode ser exportado como perfil.js. Os seus dados não saem do seu aparelho.',
+    grupos: [
+      { x: 40, y: 92, w: 210, h: 0, rot: 'ORIGENS DOS DADOS', soRotulo: true },
+      { x: 1200, y: 92, w: 230, h: 0, rot: 'SAÍDAS', soRotulo: true },
+    ],
+    nos: [
+      { id: 'grade', x: 400, y: 120, w: 700, h: 500, tipo: 'conteiner', t: ['Grade ECI · no seu navegador'] },
+      { id: 'siga', x: 40, y: 120, w: 210, h: 140, icon: 'ufrj', t: ['SIGA', 'Currículo público'], tipo: 'externo' },
+      { id: 'notion', x: 40, y: 290, w: 210, h: 140, icon: 'notion', t: ['Notion', 'Horários e guia'], tipo: 'externo' },
+      { id: 'pdf', x: 40, y: 470, w: 210, h: 150, icon: 'pdf', t: ['Seus PDFs', 'Histórico e BOA,', 'ficam no aparelho'], tipo: 'privado' },
+      { id: 'imp', x: 440, y: 470, w: 200, h: 150, icon: 'scripts', t: ['Importador', 'lê os PDFs aqui'] },
+      { id: 'modelo', x: 690, y: 160, w: 190, h: 270, icon: 'layers', t: ['Modelo e regras', 'créditos, requisitos', 'e previsão'] },
+      { id: 'telas', x: 920, y: 220, w: 160, h: 150, icon: 'calendar-days', t: ['Telas', 'Grade, Linha do', 'tempo e mais'] },
+      { id: 'perfil', x: 1200, y: 220, w: 230, h: 150, icon: 'hard-drive', t: ['Perfil salvo', 'neste navegador'], tipo: 'privado' },
+      { id: 'exp', x: 1200, y: 470, w: 230, h: 150, icon: 'download', t: ['Cópia do perfil', 'opcional, no computador'], tipo: 'privado' },
+    ],
+    rels: [
+      ['siga', 'modelo', 'a cada semestre', '', { arquivo: 'JS', em: 325 }],
+      ['notion', 'modelo', 'a cada semestre', '', { arquivo: 'JS', em: 325 }],
+      ['pdf', 'imp', '', '', { arquivo: 'PDF', em: 345 }],
+      ['imp', 'modelo'],
+      ['modelo', 'telas'],
+      ['grade', 'perfil'],
+      ['grade', 'exp', 'perfil.js', 'opcional', { arquivo: 'JS', em: 1150 }],
+    ],
+    rodape: 'Seus PDFs, seu perfil e seus planos não saem do seu aparelho. A Grade orienta, não confirma.',
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------------------------
-// Estilos. `atual` reproduz o desenho que já estava versionado; a, b e c são as alternativas.
-// Cada estilo define o CSS, as cores dos ícones de arquivo e os recursos extras do desenho:
-//   portas: espalha as pontas das setas que chegam ao mesmo lado de um nó;
-//   esquerda: liga pelo lado quando o destino está à esquerda (em vez de dar a volta por cima);
-//   legenda: faixa de legenda embaixo; etiquetas: nome do tipo no alto do nó (pista além da cor);
-//   marcas: 'normal', 'cracha' (fundo branco atrás da marca) ou 'cinza' (marca em tons de cinza).
-const ESTILOS = {
-  atual: {
-    fundo: '#fcfdff', raio: 12, raioGrupo: 20, portas: false, esquerda: false, legenda: false, etiquetas: false, marcas: 'normal',
-    arquivos: { pdf: '#bd2527', js: ['#f4cd47', '#2b2100'], py: '#235f9c', scripts: '#5145a0' },
-    seta: '#7186a2',
-    css: [
-      'text{font-family:system-ui,Segoe UI,Arial,sans-serif;fill:#142238}',
-      '.titulo{font-size:28px;font-weight:750}.coluna{font-size:13px;font-weight:700;letter-spacing:.8px;fill:#384d69}',
-      '.estado{font-size:14px;font-weight:700;letter-spacing:.6px;fill:#384d69}.estado.plan{fill:#8a4b00}',
-      '.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12px;fill:#465973}',
-      '.rel{font-size:12px;fill:#2a4666;paint-order:stroke;stroke:#fcfdff;stroke-width:5px;stroke-linejoin:round}',
-      '.grupo{fill:#f0f4fa;stroke:#cbd7e6}.destaque{fill:#edf0ff;stroke:#c7cbef}.grupo.plan{stroke:#d3a766;stroke-dasharray:8 5;fill:#fffaf1}',
-      '.no{fill:#fff;stroke:#cbd7e6}.local{fill:#edfaf3;stroke:#a0cfb4}.privado{fill:#fff8e9;stroke:#dbbd86}',
-      '.pessoa{fill:#eef6ff;stroke:#9fc0e6}.sistema{fill:#e6ecff;stroke:#8da4e6;stroke-width:2}.externo{fill:#f3f4f6;stroke:#b6bec9}',
-      '.aviso{fill:#fff3e2;stroke:#e0b06a}.planejado{stroke:#d3a766;stroke-dasharray:8 5;fill:#fffdf8}',
-      '.icone{fill:none;stroke:#2a4666;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
-      '.setas{fill:none;stroke:#7186a2;stroke-width:1.6;marker-end:url(#seta)}',
-    ],
-    cssNotas: '.notas{fill:none;stroke:#7186a2;stroke-width:1.6;stroke-dasharray:5 5}',
-  },
-  // A · refinado: o mesmo desenho, com texto mais escuro, setas visíveis, pontas espalhadas e legenda.
-  a: {
-    nome: 'A · refinado', fundo: '#fcfdff', raio: 12, raioGrupo: 18, portas: true, esquerda: true, legenda: true, etiquetas: false, marcas: 'normal',
-    arquivos: { pdf: '#b4232a', js: ['#f2c84b', '#2b2100'], py: '#235f9c', scripts: '#4c3f9e' },
-    seta: '#56708f',
-    css: [
-      'text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#0f1b2d}',
-      '.titulo{font-size:27px;font-weight:750;letter-spacing:.2px}.coluna{font-size:13px;font-weight:700;letter-spacing:.9px;fill:#2c4260}',
-      '.estado{font-size:14px;font-weight:700;letter-spacing:.6px;fill:#2c4260}.estado.plan{fill:#7a4200}',
-      '.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12.5px;fill:#3a4d66}',
-      '.rel{font-size:12.5px;font-weight:600;fill:#1f3d5e;paint-order:stroke;stroke:#fcfdff;stroke-width:6px;stroke-linejoin:round}',
-      '.grupo{fill:#f1f5fa;stroke:#c3d0e1}.destaque{fill:#eef0ff;stroke:#aeb4ea;stroke-width:1.5}.grupo.plan{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffaf1}',
-      '.no{fill:#fff;stroke:#b3c3d8;filter:url(#sombra)}.local{fill:#eaf8f0;stroke:#7fbf9b}.privado{fill:#fff7e6;stroke:#d2a65a}',
-      '.pessoa{fill:#ebf4ff;stroke:#86b0e0}.sistema{fill:#e4eaff;stroke:#7d96e0;stroke-width:2}.externo{fill:#f2f3f5;stroke:#a7b0bc}',
-      '.aviso{fill:#fff1dc;stroke:#d99a45}.planejado{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffdf8}',
-      '.icone{fill:none;stroke:#23405f;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
-      '.setas{fill:none;stroke:#56708f;stroke-width:1.7;marker-end:url(#seta)}',
-      '.notas{fill:none;stroke:#56708f;stroke-width:1.7;stroke-dasharray:3 4}',
-      '.legenda-fundo{fill:#fff;stroke:#d5deea}.legenda{font-size:12.5px;fill:#2c4260}.legenda-titulo{font-size:12px;font-weight:700;letter-spacing:.9px;fill:#2c4260}',
-    ],
-    defs: '<filter id="sombra" x="-4%" y="-6%" width="108%" height="118%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#0f1b2d" flood-opacity=".09"/></filter>',
-  },
-  // B · limpo: C4 plano. Pessoa, sistema e serviço externo em blocos escuros com texto branco; o resto em tons claros.
-  // Todas as cores de texto têm contraste de pelo menos 4,5:1 com o fundo em que ficam.
-  b: {
-    nome: 'B · limpo', fundo: '#ffffff', raio: 8, raioGrupo: 10, portas: true, esquerda: true, legenda: true, etiquetas: true, marcas: 'cracha',
-    arquivos: { pdf: '#b4232a', js: ['#f2c84b', '#2b2100'], py: '#235f9c', scripts: '#4c3f9e' },
-    seta: '#4b5563',
-    escuros: ['pessoa', 'sistema', 'externo'],
-    css: [
-      'text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#111827}',
-      '.titulo{font-size:26px;font-weight:700}.coluna{font-size:12.5px;font-weight:700;letter-spacing:1px;fill:#334155}',
-      '.estado{font-size:13px;font-weight:700;letter-spacing:.6px;fill:#ffffff}.estado-fundo{fill:#1e5aa8}.estado-fundo.plan{fill:#8a4b00}',
-      '.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12.5px;fill:#374151}',
-      '.rel{font-size:12.5px;fill:#1f2937;paint-order:stroke;stroke:#ffffff;stroke-width:6px;stroke-linejoin:round}',
-      '.grupo{fill:#f8fafc;stroke:#64748b;stroke-dasharray:6 4}.destaque{fill:#eff5ff;stroke:#1e5aa8;stroke-width:1.5}.grupo.plan{stroke:#8a4b00;fill:#fffaf0}',
-      '.no{fill:#e8f1fc;stroke:#2f6db5;stroke-width:1.3}.privado{fill:#fdf3d8;stroke:#92600a}.aviso{fill:#fdeee3;stroke:#b4470f}.local{fill:#e6f4ea;stroke:#1e7a3c}',
-      '.pessoa{fill:#0b3f73;stroke:#0b3f73}.sistema{fill:#1e5aa8;stroke:#123f7a;stroke-width:2}.externo{fill:#4b5563;stroke:#374151}',
-      '.planejado{fill:#ffffff;stroke:#8a4b00;stroke-dasharray:7 4}',
-      '.escuro text{fill:#ffffff}.escuro .icone{stroke:#ffffff}',
-      '.etiqueta{font-size:9.5px;font-weight:700;letter-spacing:.8px;fill:#ffffff}.etiqueta-fundo{fill:#334155}',
-      '.etiqueta-fundo.pessoa,.etiqueta-fundo.sistema,.etiqueta-fundo.externo{fill:#ffffff}.escuro .etiqueta{fill:#111827}',
-      '.etiqueta-fundo.privado{fill:#7a4f06}.etiqueta-fundo.aviso{fill:#9a3a0c}.etiqueta-fundo.local{fill:#1e6b36}',
-      '.cracha{fill:#ffffff}',
-      '.icone{fill:none;stroke:#1f3b63;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
-      '.setas{fill:none;stroke:#4b5563;stroke-width:1.5;marker-end:url(#seta)}',
-      '.notas{fill:none;stroke:#4b5563;stroke-width:1.5;stroke-dasharray:3 4}',
-      '.legenda-fundo{fill:#f8fafc;stroke:#cbd5e1}.legenda{font-size:12.5px;fill:#1f2937}.legenda-titulo{font-size:12px;font-weight:700;letter-spacing:1px;fill:#334155}',
-    ],
-  },
-  // C · minimalista: preto e cinza, com um único destaque (azul) na fronteira principal e no sistema.
-  // O tipo de cada nó aparece pela forma e por uma etiqueta escrita, nunca só pela cor.
-  c: {
-    nome: 'C · minimalista', fundo: '#ffffff', raio: 4, raioGrupo: 6, portas: true, esquerda: true, legenda: true, etiquetas: true, marcas: 'cinza',
-    arquivos: { pdf: '#262626', js: ['#262626', '#ffffff'], py: '#262626', scripts: '#262626' },
-    seta: '#262626',
-    css: [
-      'text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#111111}',
-      '.titulo{font-size:26px;font-weight:700;letter-spacing:.3px}.coluna{font-size:12.5px;font-weight:700;letter-spacing:1.2px;fill:#111111}',
-      '.estado{font-size:13px;font-weight:700;letter-spacing:.8px;fill:#1d4ed8}.estado.plan{fill:#111111}',
-      '.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12.5px;fill:#404040}',
-      '.rel{font-size:12.5px;font-style:italic;fill:#262626;paint-order:stroke;stroke:#ffffff;stroke-width:6px;stroke-linejoin:round}',
-      '.grupo{fill:none;stroke:#8c8c8c;stroke-width:1}.destaque{stroke:#1d4ed8;stroke-width:2.5}.grupo.plan{stroke:#404040;stroke-dasharray:8 5}',
-      '.no{fill:#ffffff;stroke:#262626;stroke-width:1.3}.externo{fill:#f2f2f2;stroke:#595959}',
-      '.pessoa{stroke-width:1.6}.sistema{stroke:#1d4ed8;stroke-width:3}.privado{stroke-width:1.3}',
-      '.aviso{stroke-width:2.2;stroke-dasharray:1.5 3.5;stroke-linecap:round}.local{stroke-width:1.3}.planejado{stroke-dasharray:8 5}',
-      '.duplo{fill:none;stroke:#262626;stroke-width:1}.hachura{fill:url(#hachura);stroke:none}',
-      '.etiqueta{font-size:9.5px;font-weight:700;letter-spacing:.9px;fill:#111111}.etiqueta-fundo{fill:#ffffff;stroke:#262626;stroke-width:1}',
-      '.etiqueta-fundo.sistema{stroke:#1d4ed8}',
-      '.icone{fill:none;stroke:#262626;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}',
-      '.setas{fill:none;stroke:#262626;stroke-width:1.4;marker-end:url(#seta)}',
-      '.notas{fill:none;stroke:#262626;stroke-width:1.4;stroke-dasharray:2 4;stroke-linecap:round}',
-      '.legenda-fundo{fill:#ffffff;stroke:#8c8c8c}.legenda{font-size:12.5px;fill:#111111}.legenda-titulo{font-size:12px;font-weight:700;letter-spacing:1.2px;fill:#111111}',
-    ],
-    defs: '<pattern id="hachura" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#ffffff"/><path d="M0 0v6" stroke="#262626" stroke-width="1.6"/></pattern>'
-      + '<filter id="cinza"><feColorMatrix type="saturate" values="0"/></filter>',
-  },
-};
-
-const chaveEstilo = opcoes.estilo ? opcoes.estilo.toLowerCase() : 'atual';
-if (!['a', 'b', 'c'].includes(chaveEstilo) && chaveEstilo !== 'atual') throw new Error(`Estilo desconhecido: ${opcoes.estilo}. Use a, b ou c.`);
-const E = ESTILOS[chaveEstilo];
+// Estilo: cores, tipografia e desenho dos nós, das fronteiras e da legenda.
+const FUNDO = '#fcfdff';
+const RAIO = 12, RAIO_GRUPO = 18;
+const COR_SETA = '#56708f';
+const ARQUIVOS = { pdf: '#b4232a', js: ['#f2c84b', '#2b2100'], py: '#235f9c', scripts: '#4c3f9e' };
+const CSS = [
+  'text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#0f1b2d}',
+  '.titulo{font-size:27px;font-weight:750;letter-spacing:.2px}.coluna{font-size:13px;font-weight:700;letter-spacing:.9px;fill:#2c4260}',
+  '.estado{font-size:14px;font-weight:700;letter-spacing:.6px;fill:#2c4260}.estado.plan{fill:#7a4200}',
+  '.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12.5px;fill:#3a4d66}',
+  '.rel{font-size:12.5px;font-weight:600;fill:#1f3d5e;paint-order:stroke;stroke:#fcfdff;stroke-width:6px;stroke-linejoin:round}',
+  '.grupo{fill:#f1f5fa;stroke:#c3d0e1}.destaque{fill:#eef0ff;stroke:#aeb4ea;stroke-width:1.5}.grupo.plan{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffaf1}',
+  '.no{fill:#fff;stroke:#b3c3d8;filter:url(#sombra)}.local{fill:#eaf8f0;stroke:#7fbf9b}.privado{fill:#fff7e6;stroke:#d2a65a}',
+  '.pessoa{fill:#ebf4ff;stroke:#86b0e0}.sistema{fill:#e4eaff;stroke:#7d96e0;stroke-width:2}.externo{fill:#f2f3f5;stroke:#a7b0bc}',
+  '.aviso{fill:#fff1dc;stroke:#d99a45}.planejado{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffdf8}',
+  '.icone{fill:none;stroke:#23405f;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+  '.setas{fill:none;stroke:#56708f;stroke-width:1.7;marker-end:url(#seta)}',
+  '.opcional{fill:none;stroke:#56708f;stroke-width:1.7;stroke-dasharray:7 5;marker-end:url(#seta)}',
+  '.notas{fill:none;stroke:#56708f;stroke-width:1.7;stroke-dasharray:3 4}',
+  '.legenda-fundo{fill:#fff;stroke:#d5deea}.legenda{font-size:12.5px;fill:#2c4260}.legenda-titulo{font-size:12px;font-weight:700;letter-spacing:.9px;fill:#2c4260}',
+];
+// Acréscimos da vista do README: blocos maiores, contêiner com título e faixa de rodapé.
+const CSS_BLOCOS = [
+  '.rotulo{font-size:19px}.descricao{font-size:15px}.rel{font-size:14px}.titulo{font-size:29px}.coluna{font-size:14px}.legenda{font-size:14px}',
+  '.conteiner{fill:#f5f6ff;stroke:#aeb4ea;stroke-width:1.5}.conteiner-titulo-fundo{fill:#fff;stroke:#7d96e0;stroke-dasharray:6 4}',
+  '.conteiner-titulo{font-size:17px;font-weight:750;letter-spacing:1px;fill:#2c4260}',
+  '.rodape-fundo{fill:#eaf8f0;stroke:#7fbf9b}.rodape-texto{font-size:17px;font-weight:600;fill:#0f1b2d}.rodape .icone{stroke:#1e6b36}',
+];
+const DEFS = '<filter id="sombra" x="-4%" y="-6%" width="108%" height="118%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#0f1b2d" flood-opacity=".09"/></filter>'
+  // Ponta de tamanho fixo (não cresce com a espessura da linha); termina exatamente no fim do caminho.
+  + `<marker id="seta" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="11" refY="5" orient="auto"><path d="M0 0 11 5 0 10z" fill="${COR_SETA}"/></marker>`;
 
 const arquivo = (sigla, cor, tinta = '#fff') =>
   `<path fill="#fff" stroke="${cor}" d="M6 2h8l5 5v15H6z"/><path stroke="${cor}" d="M14 2v6h5"/>
    <rect x="2" y="11" width="20" height="8" rx="2" fill="${cor}" stroke="none"/>
    <text x="12" y="17" style="fill:${tinta}" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">${sigla}</text>`;
 
-const cores = E.arquivos;
 const icones = {
-  pdf: arquivo('PDF', cores.pdf),
-  js: arquivo('JS', cores.js[0], cores.js[1]),
-  py: arquivo('PY', cores.py),
-  scripts: arquivo('&lt;/&gt;', cores.scripts),
+  pdf: arquivo('PDF', ARQUIVOS.pdf),
+  js: arquivo('JS', ARQUIVOS.js[0], ARQUIVOS.js[1]),
+  py: arquivo('PY', ARQUIVOS.py),
+  scripts: arquivo('&lt;/&gt;', ARQUIVOS.scripts),
   user: '<circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2z"/>',
   cog: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="18" r="2" fill="white"/>',
   gear: '<path d="M10 3h4l1 3 3 1 3 3-2 3v3l-3 2-2 3h-4l-2-3-3-2v-3l-2-3 3-3 3-1z"/><circle cx="12" cy="12" r="3"/>',
@@ -372,167 +319,307 @@ const NOMES_TIPO = {
   parte: 'Parte da Grade', pessoa: 'Pessoa', sistema: 'A Grade (sistema)', externo: 'Serviço externo',
   privado: 'Dados pessoais', aviso: 'Aviso', selo: 'Garantia', planejado: 'Planejado',
 };
-const ETIQUETAS = { pessoa: 'PESSOA', sistema: 'SISTEMA', externo: 'EXTERNO', privado: 'DADOS PESSOAIS', aviso: 'AVISO', selo: 'GARANTIA', planejado: 'PLANEJADO' };
-// Largura aproximada de um texto em caixa alta de 9,5 px com espaçamento; basta para dimensionar a etiqueta.
-const larguraEtiqueta = (s) => Math.round(s.length * 7.1 + 14);
 
-// Forma de um nó: o retângulo e, no estilo C, os detalhes que substituem a cor (borda dupla, faixa hachurada).
-function forma(tipo, x, y, w, h) {
-  const cor = CLASSES[tipo] || '';
-  const rx = chaveEstilo === 'c' && tipo === 'pessoa' ? Math.min(28, h / 2) : E.raio;
-  const partes = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" class="no${cor}"/>`];
-  if (chaveEstilo === 'c' && tipo === 'selo') partes.push(`<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${h - 8}" rx="${Math.max(1, E.raio - 2)}" class="duplo"/>`);
-  if (chaveEstilo === 'c' && tipo === 'privado') partes.push(`<rect x="${x + 2}" y="${y + 6}" width="9" height="${h - 12}" class="hachura"/>`);
-  return partes.join('');
-}
+const forma = (tipo, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${RAIO}" class="no${CLASSES[tipo] || ''}"/>`;
 
-function desenharNo(n, vista) {
+// Nó das vistas da arquitetura: ícone ou marca à esquerda e o texto ao lado.
+function desenharNo(n) {
   const centro = n.y + n.h / 2;
   const marca = marcas[n.icon];
   const tam = marca ? marca.largura : n.peq ? 25 : 32;
   const x = n.x + 16;
-  const filtro = marca && E.marcas === 'cinza' ? ' filter="url(#cinza)"' : '';
-  const cracha = marca && E.marcas === 'cracha' && E.escuros.includes(n.tipo)
-    ? `<rect x="${x - 6}" y="${centro - 30}" width="${tam + 12}" height="60" rx="6" class="cracha"/>` : '';
   const imagem = marca
-    ? `${cracha}<image href="${marca.url}" x="${x}" y="${centro - 26}" width="${tam}" height="52" aria-label="${marca.nome}"${filtro}/>`
+    ? `<image href="${marca.url}" x="${x}" y="${centro - 26}" width="${tam}" height="52" aria-label="${marca.nome}"/>`
     : `<g transform="translate(${x} ${centro - tam / 2}) scale(${tam / 24})" class="icone">${icones[n.icon]}</g>`;
   const y = centro + 5 - (n.t.length - 1) * 9;
   const rotulos = n.t.map((s, i) => texto(x + tam + 14, y + i * 19, s, i ? 'descricao' : n.peq ? 'rotulo compacto' : 'rotulo'));
-  if (chaveEstilo === 'atual') {
-    const cor = CLASSES[n.tipo] || '';
-    return [`<g id="${n.id}">`, `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" class="no${cor}"/>`,
-      imagem, ...rotulos, '</g>'].join('\n');
+  return [`<g id="${n.id}" class="tipo-${n.tipo || 'parte'}">`, forma(n.tipo, n.x, n.y, n.w, n.h), imagem, ...rotulos, '</g>'].join('\n');
+}
+
+// Nó da vista do README: ícone ou marca grande no alto e rótulo curto centralizado embaixo.
+function desenharBloco(n) {
+  const k = caixa(n);
+  if (n.tipo === 'conteiner') {
+    const tw = n.t[0].length * 10.4 + 44;
+    return [`<g id="${n.id}" class="tipo-conteiner">`,
+      `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${RAIO_GRUPO}" class="conteiner"/>`,
+      `<rect x="${arred(k.cx - tw / 2)}" y="${n.y - 19}" width="${arred(tw)}" height="38" rx="10" class="conteiner-titulo-fundo"/>`,
+      texto(k.cx, n.y + 6, n.t[0].toUpperCase(), 'conteiner-titulo', ' text-anchor="middle"'), '</g>'].join('\n');
   }
-  const escuro = E.escuros && E.escuros.includes(n.tipo) ? ' escuro' : '';
-  const partes = [`<g id="${n.id}" class="tipo-${n.tipo || 'parte'}${escuro}">`, forma(n.tipo, n.x, n.y, n.w, n.h), imagem, ...rotulos];
-  // A etiqueta escreve o tipo no alto do nó. Numa vista toda planejada, o estado já diz isso.
-  if (E.etiquetas && n.tipo && !(vista.planejado && n.tipo === 'planejado')) {
-    const s = ETIQUETAS[n.tipo];
-    const lw = larguraEtiqueta(s);
-    const ex = n.x + n.w - lw - 12;
-    partes.push(`<rect x="${ex}" y="${n.y - 8}" width="${lw}" height="16" rx="8" class="etiqueta-fundo${CLASSES[n.tipo] || ''}"/>`,
-      texto(ex + lw / 2, n.y + 3.5, s, 'etiqueta', ' text-anchor="middle"'));
+  const marca = marcas[n.icon];
+  const iw = marca ? Math.round(marca.largura * 1.15) : 40, ih = marca ? 60 : 40;
+  const total = ih + 28 + (n.t.length - 1) * 21;
+  const topo = n.y + (n.h - total) / 2;
+  const imagem = marca
+    ? `<image href="${marca.url}" x="${arred(k.cx - iw / 2)}" y="${arred(topo)}" width="${iw}" height="${ih}" aria-label="${marca.nome}"/>`
+    : `<g transform="translate(${arred(k.cx - iw / 2)} ${arred(topo)}) scale(${iw / 24})" class="icone">${icones[n.icon]}</g>`;
+  const rotulos = n.t.map((s, i) => texto(k.cx, arred(topo + ih + 26 + i * 21), s, i ? 'descricao' : 'rotulo', ' text-anchor="middle"'));
+  return [`<g id="${n.id}" class="tipo-${n.tipo || 'parte'}">`, forma(n.tipo, n.x, n.y, n.w, n.h), imagem, ...rotulos, '</g>'].join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Setas. Nas vistas da arquitetura: curva suave que sai reta 12 px e chega reta nos últimos 22 px, perpendicular à
+// borda, com as pontas espalhadas ao longo do lado. Na vista do README: retas, ou uma dobra só, sem passar por nó.
+// Uma relação com rota ({ lados, canal }) segue em ângulos retos; `tronco` faz várias saírem do mesmo ponto.
+const ehVert = (l) => l === 'T' || l === 'B';
+const caixa = (n) => ({ l: n.x, r: n.x + n.w, t: n.y, b: n.y + n.h, cx: n.x + n.w / 2, cy: n.y + n.h / 2 });
+const centroLado = (n, lado) => (ehVert(lado) ? n.x + n.w / 2 : n.y + n.h / 2);
+const limita = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// Ponto num lado do nó, na coordenada dada ao longo do lado. A chegada fica 1 px fora da borda.
+function naBorda(n, lado, coord, chegada) {
+  const k = caixa(n), r = chegada ? 1 : 0;
+  if (lado === 'R') return [k.r + r, coord];
+  if (lado === 'L') return [k.l - r, coord];
+  if (lado === 'B') return [coord, k.b + r];
+  return [coord, k.t - r];
+}
+
+// Polilinha com cantos arredondados. Pontos repetidos e colineares saem antes.
+function poli(pts, raio) {
+  const p = [];
+  for (const q of pts) {
+    const u = p[p.length - 1];
+    if (u && Math.abs(u[0] - q[0]) < 0.5 && Math.abs(u[1] - q[1]) < 0.5) continue;
+    const v = p[p.length - 2];
+    if (u && v && ((Math.abs(v[0] - u[0]) < 0.5 && Math.abs(u[0] - q[0]) < 0.5) || (Math.abs(v[1] - u[1]) < 0.5 && Math.abs(u[1] - q[1]) < 0.5))) p.pop();
+    p.push(q);
   }
-  partes.push('</g>');
-  return partes.join('\n');
-}
-
-// Lados de uma relação: R (direita), L (esquerda), T (topo) e B (base).
-function lados(a, b, rota) {
-  if (rota && rota.lados) return rota.lados;
-  if (b.x >= a.x + a.w) return ['R', 'L'];
-  // Destino à esquerda e na mesma faixa de altura: liga pelos lados, sem dar a volta.
-  if (E.esquerda && b.x + b.w <= a.x && Math.abs(a.y + a.h / 2 - (b.y + b.h / 2)) < (a.h + b.h) / 2) return ['L', 'R'];
-  return b.y >= a.y + a.h ? ['B', 'T'] : ['T', 'B'];
-}
-
-// Ponto de um lado do nó, com deslocamento ao longo do lado. `chegada` recua 3 px para a ponta da seta.
-function ponto(n, lado, desl, chegada) {
-  const r = chegada ? 3 : 0;
-  if (lado === 'R') return [n.x + n.w + r, n.y + n.h / 2 + desl];
-  if (lado === 'L') return [n.x - r, n.y + n.h / 2 + desl];
-  if (lado === 'B') return [n.x + n.w / 2 + desl, n.y + n.h + r];
-  return [n.x + n.w / 2 + desl, n.y - r];
-}
-
-// Geometria de uma relação: curva e ponto do rótulo. `desl` afasta relações de sentido oposto entre os mesmos nós.
-function geometria(a, b, desl = 0) {
-  if (b.x >= a.x + a.w) {
-    const x = a.x + a.w, y1 = a.y + a.h / 2 + desl, y2 = b.y + b.h / 2 + desl, meio = (x + b.x) / 2;
-    return { d: `M${x} ${y1} C${meio} ${y1} ${meio} ${y2} ${b.x - 3} ${y2}`, lx: meio, ly: (y1 + y2) / 2 };
-  }
-  const x1 = a.x + a.w / 2 + desl, x2 = b.x + b.w / 2 + desl;
-  const abaixo = b.y >= a.y + a.h;
-  const y1 = abaixo ? a.y + a.h : a.y, y2 = abaixo ? b.y - 3 : b.y + b.h + 3;
-  const meio = (y1 + y2) / 2;
-  return { d: `M${x1} ${y1} C${x1} ${meio} ${x2} ${meio} ${x2} ${y2}`, lx: (x1 + x2) / 2, ly: meio, reta: Math.abs(x1 - x2) < 10 };
-}
-
-// Rota em ângulos retos com cantos arredondados: em L, quando um lado é vertical e o outro horizontal, ou por um
-// canal (uma altura ou uma coluna livre), quando os dois lados têm a mesma direção.
-function ortogonal(p1, p2, la, lb, canal) {
-  const vert = (l) => l === 'T' || l === 'B';
-  let pts;
-  if (vert(la) && !vert(lb)) pts = [p1, [p1[0], p2[1]], p2];
-  else if (!vert(la) && vert(lb)) pts = [p1, [p2[0], p1[1]], p2];
-  else if (vert(la)) pts = [p1, [p1[0], canal], [p2[0], canal], p2];
-  else pts = [p1, [canal, p1[1]], [canal, p2[1]], p2];
-  const partes = [`M${arred(p1[0])} ${arred(p1[1])}`];
-  for (let k = 1; k < pts.length - 1; k++) {
-    const [ax, ay] = pts[k - 1], [cx, cy] = pts[k], [bx, by] = pts[k + 1];
-    const r = Math.min(12, Math.hypot(cx - ax, cy - ay) / 2, Math.hypot(bx - cx, by - cy) / 2);
+  const partes = [`M${arred(p[0][0])} ${arred(p[0][1])}`];
+  for (let k = 1; k < p.length - 1; k++) {
+    const [ax, ay] = p[k - 1], [cx, cy] = p[k], [bx, by] = p[k + 1];
+    const r = Math.min(raio, Math.hypot(cx - ax, cy - ay) / 2, Math.hypot(bx - cx, by - cy) / 2);
     const u = (x0, y0, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1; return [(x1 - x0) / l, (y1 - y0) / l]; };
     const [ux, uy] = u(ax, ay, cx, cy), [vx, vy] = u(cx, cy, bx, by);
     partes.push(`L${arred(cx - ux * r)} ${arred(cy - uy * r)}`, `Q${arred(cx)} ${arred(cy)} ${arred(cx + vx * r)} ${arred(cy + vy * r)}`);
   }
-  partes.push(`L${arred(p2[0])} ${arred(p2[1])}`);
-  // O rótulo fica no meio do trecho mais longo.
-  let maior = 0, lx = 0, ly = 0, reta = false;
-  for (let k = 1; k < pts.length; k++) {
-    const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
-    const l = Math.hypot(bx - ax, by - ay);
-    if (l > maior) { maior = l; lx = (ax + bx) / 2; ly = (ay + by) / 2; reta = ax === bx; }
-  }
-  return { d: partes.join(' '), lx, ly, reta };
+  partes.push(`L${arred(p[p.length - 1][0])} ${arred(p[p.length - 1][1])}`);
+  return { d: partes.join(' '), pts: p };
 }
 
-// Nos estilos novos, as pontas que chegam ao mesmo lado de um nó se espalham, na ordem da outra ponta,
-// para que as setas não se sobreponham.
-function geometriasComPortas(d, nos) {
-  const usos = new Map();
-  const pontas = d.rels.map(([a, b, , , rota], i) => {
-    const [la, lb] = lados(nos.get(a), nos.get(b), rota);
-    const reg = (id, lado, outro, extremo, tronco) => {
-      const k = `${id}:${lado}`;
-      if (!usos.has(k)) usos.set(k, []);
-      usos.get(k).push({ i, outro, extremo, tronco });
-    };
-    // Um tronco sai de um único ponto e se divide depois: as relações dele ocupam uma só ponta.
-    reg(a, la, nos.get(b), 0, rota && rota.tronco);
-    reg(b, lb, nos.get(a), 1, false);
-    return { la, lb, desl: [0, 0] };
-  });
-  for (const [k, lista] of usos) {
-    const [id, lado] = k.split(':');
-    const n = nos.get(id);
-    const vertical = lado === 'R' || lado === 'L';
-    const extensao = vertical ? n.h : n.w;
-    const coord = (o) => (vertical ? o.y + o.h / 2 : o.x + o.w / 2);
-    const vagas = [];
-    for (const p of lista) {
-      const tronco = p.tronco && vagas.find((v) => v.tronco);
-      if (tronco) { tronco.membros.push(p); tronco.coord = Math.min(tronco.coord, coord(p.outro)); } else vagas.push({ tronco: p.tronco, membros: [p], coord: coord(p.outro), i: p.i });
-    }
-    if (vagas.length < 2) continue;
-    vagas.sort((p, q) => p.coord - q.coord || p.i - q.i);
-    const passo = Math.min(26, (extensao * 0.7) / (vagas.length - 1));
-    vagas.forEach((v, j) => {
-      for (const p of v.membros) pontas[p.i].desl[p.extremo] = (j - (vagas.length - 1) / 2) * passo;
-    });
+// Um trecho horizontal ou vertical passa por algum nó?
+function cruza(p, q, obst) {
+  const lx = Math.min(p[0], q[0]), hx = Math.max(p[0], q[0]), ly = Math.min(p[1], q[1]), hy = Math.max(p[1], q[1]);
+  return obst.some((o) => lx < o.r + 4 && hx > o.l - 4 && ly < o.b + 4 && hy > o.t - 4);
+}
+
+// Pontas de um lado: espalhadas em ordem, longe das pontas fixas (as das retas). Um tronco ocupa uma ponta só.
+function espalhar(n, lado, fixos, itens) {
+  const vagas = [];
+  for (const p of itens) {
+    const tronco = p.tronco && vagas.find((v) => v.tronco);
+    if (tronco) { tronco.membros.push(p); tronco.ordem = tronco.ordem[0] <= p.ordem[0] ? tronco.ordem : p.ordem; } else vagas.push({ tronco: p.tronco, membros: [p], ordem: p.ordem });
   }
-  return pontas.map(({ la, lb, desl }, i) => {
-    const [a, b, , , rota] = d.rels[i];
-    const [x1, y1] = ponto(nos.get(a), la, desl[0], false);
-    const [x2, y2] = ponto(nos.get(b), lb, desl[1], true);
-    if (rota) return ortogonal([x1, y1], [x2, y2], la, lb, rota.canal);
-    const horizontal = la === 'R' || la === 'L';
-    const d1 = horizontal
-      ? `M${arred(x1)} ${arred(y1)} C${arred((x1 + x2) / 2)} ${arred(y1)} ${arred((x1 + x2) / 2)} ${arred(y2)} ${arred(x2)} ${arred(y2)}`
-      : `M${arred(x1)} ${arred(y1)} C${arred(x1)} ${arred((y1 + y2) / 2)} ${arred(x2)} ${arred((y1 + y2) / 2)} ${arred(x2)} ${arred(y2)}`;
-    return { d: d1, lx: (x1 + x2) / 2, ly: (y1 + y2) / 2, reta: !horizontal && Math.abs(x1 - x2) < 10 };
+  const c = centroLado(n, lado), ext = ehVert(lado) ? n.w : n.h;
+  vagas.sort((p, q) => p.ordem[0] - q.ordem[0] || p.ordem[1] - q.ordem[1]);
+  let pos;
+  if (!fixos.length) {
+    const passo = vagas.length > 1 ? Math.min(26, (ext * 0.7) / (vagas.length - 1)) : 0;
+    pos = vagas.map((_, j) => c + (j - (vagas.length - 1) / 2) * passo);
+  } else {
+    const cand = [0];
+    for (let s = 24; s <= ext / 2 - 12; s += 24) cand.push(-s, s);
+    pos = cand.map((o) => c + o).filter((v) => fixos.every((f) => Math.abs(v - f) >= 18)).slice(0, vagas.length).sort((a, b) => a - b);
+    while (pos.length < vagas.length) pos.push(c);
+  }
+  vagas.forEach((v, j) => v.membros.forEach((p) => p.definir(pos[j])));
+}
+
+function rotear(d, nos) {
+  const retas = !!d.blocos;
+  const obstaculos = d.nos.filter((n) => n.tipo !== 'conteiner').map((n) => ({ ...caixa(n), id: n.id }));
+  const R = d.rels.map(([a, b, rot, tipo, rota], i) => ({ i, a, b, A: nos.get(a), B: nos.get(b), rot, tipo, rota: rota || {} }));
+  const obst = (r) => obstaculos.filter((o) => o.id !== r.a && o.id !== r.b);
+  // 1. Lados e forma de cada relação.
+  for (const r of R) {
+    const ka = caixa(r.A), kb = caixa(r.B);
+    if (r.rota.lados) { [r.la, r.lb] = r.rota.lados; r.forma = 'rota'; continue; }
+    if (kb.l >= ka.r) [r.la, r.lb] = ['R', 'L'];
+    else if (kb.r <= ka.l) [r.la, r.lb] = ['L', 'R'];
+    else if (kb.t >= ka.b) [r.la, r.lb] = ['B', 'T'];
+    else [r.la, r.lb] = ['T', 'B'];
+    r.forma = retas ? 'z' : 'curva';
+    if (!retas) continue;
+    // README: reta quando os nós se alinham; senão, uma dobra só que não passe por nenhum nó.
+    const h = !ehVert(r.la);
+    const lo = (h ? Math.max(ka.t, kb.t) : Math.max(ka.l, kb.l)) + 12;
+    const hi = (h ? Math.min(ka.b, kb.b) : Math.min(ka.r, kb.r)) - 12;
+    const menor = (h ? r.A.h <= r.B.h : r.A.w <= r.B.w) ? (h ? ka.cy : ka.cx) : (h ? kb.cy : kb.cx);
+    if (lo <= hi) { r.forma = 'reta'; r.fixo = limita(menor, lo, hi); continue; }
+    const opcoes = ehVert(r.la)
+      ? [[r.la, kb.cx > ka.cx ? 'L' : 'R'], [kb.cx > ka.cx ? 'R' : 'L', r.lb]]
+      : [[r.la, kb.cy < ka.cy ? 'B' : 'T'], [kb.cy < ka.cy ? 'T' : 'B', r.lb]];
+    for (const [la, lb] of opcoes) {
+      const p1 = naBorda(r.A, la, centroLado(r.A, la), false), p2 = naBorda(r.B, lb, centroLado(r.B, lb), true);
+      const canto = ehVert(la) ? [p1[0], p2[1]] : [p2[0], p1[1]];
+      if (!cruza(p1, canto, obst(r)) && !cruza(canto, p2, obst(r))) { r.la = la; r.lb = lb; r.forma = 'dobra'; break; }
+    }
+  }
+  // 2. Portas: coordenada de cada ponta ao longo do lado.
+  const lados = new Map();
+  const usa = (id, lado, item) => {
+    const k = `${id}:${lado}`;
+    if (!lados.has(k)) lados.set(k, { fixos: [], soltos: [] });
+    const e = lados.get(k);
+    if (item.fixo !== undefined) e.fixos.push(item.fixo); else e.soltos.push(item);
+  };
+  const ordem = (outro, lado) => [centroLado(outro, lado), lado === 'B' ? -(outro.y + outro.h / 2) : lado === 'T' ? outro.y + outro.h / 2 : outro.x];
+  for (const r of R) {
+    r.c = [null, null];
+    if (r.forma === 'reta') { r.c = [r.fixo, r.fixo]; usa(r.a, r.la, { fixo: r.fixo }); usa(r.b, r.lb, { fixo: r.fixo }); continue; }
+    usa(r.a, r.la, { ordem: ordem(r.B, r.la), tronco: r.rota.tronco, definir: (v) => { r.c[0] = v; } });
+    usa(r.b, r.lb, { ordem: ordem(r.A, r.lb), definir: (v) => { r.c[1] = v; } });
+  }
+  for (const [k, e] of lados) {
+    const [id, lado] = k.split(':');
+    if (e.soltos.length) espalhar(nos.get(id), lado, e.fixos, e.soltos);
+  }
+  // 3. Geometria.
+  const itens = [];
+  const N = { R: [1, 0], L: [-1, 0], T: [0, -1], B: [0, 1] };
+  for (const r of R) {
+    const cls = r.tipo === 'nota' ? 'notas' : r.tipo === 'opcional' ? 'opcional' : 'setas';
+    const p1 = naBorda(r.A, r.la, r.c[0], false), p2 = naBorda(r.B, r.lb, r.c[1], true);
+    if (r.forma === 'curva') {
+      const s1 = [p1[0] + N[r.la][0] * 12, p1[1] + N[r.la][1] * 12];
+      const s2 = [p2[0] + N[r.lb][0] * 22, p2[1] + N[r.lb][1] * 22];
+      const h = !ehVert(r.la);
+      const c1 = h ? [(s1[0] + s2[0]) / 2, s1[1]] : [s1[0], (s1[1] + s2[1]) / 2];
+      const c2 = h ? [(s1[0] + s2[0]) / 2, s2[1]] : [s2[0], (s1[1] + s2[1]) / 2];
+      const dd = `M${arred(p1[0])} ${arred(p1[1])} L${arred(s1[0])} ${arred(s1[1])} C${arred(c1[0])} ${arred(c1[1])} ${arred(c2[0])} ${arred(c2[1])} ${arred(s2[0])} ${arred(s2[1])} L${arred(p2[0])} ${arred(p2[1])}`;
+      const meio = [(s1[0] + s2[0]) / 2, (s1[1] + s2[1]) / 2];
+      const vertical = !h && Math.abs(p1[0] - p2[0]) < 1;
+      const preferido = vertical ? { x: meio[0] + 9, y: meio[1] + 4, ancora: 'start' } : { x: meio[0], y: meio[1] - 9, ancora: 'middle' };
+      const bez = (t) => [0, 1].map((e) => (1 - t) ** 3 * s1[e] + 3 * (1 - t) ** 2 * t * c1[e] + 3 * (1 - t) * t * t * c2[e] + t ** 3 * s2[e]);
+      itens.push({ d: dd, cls, r, preferido, pts: [p1, s1, s2, p2], amostra: [p1, ...Array.from({ length: 13 }, (_, j) => bez(j / 12)), p2] });
+      continue;
+    }
+    let pts;
+    if (r.forma === 'reta') pts = [p1, p2];
+    else if (ehVert(r.la) !== ehVert(r.lb)) pts = [p1, ehVert(r.la) ? [p1[0], p2[1]] : [p2[0], p1[1]], p2];
+    else {
+      const canal = r.rota.canal !== undefined ? r.rota.canal : ehVert(r.la) ? (p1[1] + p2[1]) / 2 : (p1[0] + p2[0]) / 2;
+      pts = ehVert(r.la) ? [p1, [p1[0], canal], [p2[0], canal], p2] : [p1, [canal, p1[1]], [canal, p2[1]], p2];
+    }
+    const g = poli(pts, retas ? 4 : 10);
+    itens.push({ d: g.d, cls, pts: g.pts, r });
+  }
+  // 4. Rótulos e ícones de arquivo. O rótulo vai para a primeira posição livre: sem cobrir nó, linha, borda de
+  // grupo nem outro rótulo, e com a própria linha como a mais próxima.
+  const segs = [];
+  for (const x of itens) {
+    const pl = x.amostra || x.pts;
+    for (let k = 1; k < pl.length; k++) segs.push({ dono: x, a: pl[k - 1], b: pl[k] });
+  }
+  const borda = {};
+  for (const g of d.grupos.filter((x) => !x.soRotulo)) {
+    const [l, t, r2, b] = [g.x, g.y, g.x + g.w, g.y + g.h];
+    segs.push({ dono: borda, a: [l, t], b: [r2, t] }, { dono: borda, a: [r2, t], b: [r2, b] }, { dono: borda, a: [l, b], b: [r2, b] }, { dono: borda, a: [l, t], b: [l, b] });
+  }
+  const ocupados = [];
+  for (const it of itens) {
+    const r = it.r;
+    if (r.rota.arquivo) it.arquivo = { sigla: r.rota.arquivo, xy: pontoEm(it.pts, r.rota.em) };
+    if (!r.rot) continue;
+    if (it.arquivo) { it.rotulo = { x: it.arquivo.xy[0], y: it.arquivo.xy[1] + 22, ancora: 'middle' }; continue; }
+    const cands = candidatosRotulo(it.amostra || it.pts, r.rot, it.preferido);
+    // Primeiro sem tocar em nada; se não houver lugar (vão estreito entre grupos), aceita cruzar a borda de um grupo,
+    // mas nunca uma seta, um nó ou outro rótulo.
+    const livre = (c, comBordas) => {
+      const bx = caixaTexto(c, r.rot);
+      if (obstaculos.some((o) => bx.l < o.r + 3 && bx.r > o.l - 3 && bx.t < o.b + 3 && bx.b > o.t - 3)) return false;
+      if (ocupados.some((o) => bx.l < o.r + 4 && bx.r > o.l - 4 && bx.t < o.b + 2 && bx.b > o.t - 2)) return false;
+      const folga = { l: bx.l - 7, r: bx.r + 7, t: bx.t - 7, b: bx.b + 7 };
+      return !segs.some((sg) => (sg.dono !== borda || comBordas) && segmentoNaCaixa(sg.a, sg.b, sg.dono === it || sg.dono === borda ? bx : folga));
+    };
+    it.rotulo = cands.find((c) => livre(c, true)) || cands.find((c) => livre(c, false)) || cands[0];
+    ocupados.push(caixaTexto(it.rotulo, r.rot));
+  }
+  return itens;
+}
+
+// Caixa aproximada de um rótulo de 12,5 px.
+function caixaTexto(c, s) {
+  const w = s.length * 6.9 + 4;
+  const l = c.ancora === 'middle' ? c.x - w / 2 : c.ancora === 'end' ? c.x - w : c.x;
+  return { l, r: l + w, t: c.y - 11, b: c.y + 3 };
+}
+// Um segmento passa pela caixa? Teste por amostras a cada 4 px.
+function segmentoNaCaixa(a, b, bx) {
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+  for (let j = 0; j <= n; j++) {
+    const x = a[0] + ((b[0] - a[0]) * j) / n, y = a[1] + ((b[1] - a[1]) * j) / n;
+    if (x > bx.l - 2 && x < bx.r + 2 && y > bx.t - 2 && y < bx.b + 2) return true;
+  }
+  return false;
+}
+// Posições candidatas de um rótulo, em ordem de preferência: a posição natural da curva; acima de um trecho
+// horizontal; ao lado de um vertical; abaixo de um horizontal; e pontos ao longo da curva, do meio para as pontas.
+function candidatosRotulo(pts, s, preferido) {
+  const w = s.length * 6.9 + 4;
+  const segs = [];
+  for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]);
+  segs.sort((p, q) => Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) - Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]));
+  const horiz = segs.filter(([a, b]) => Math.abs(a[1] - b[1]) < 0.5);
+  const vert = segs.filter(([a, b]) => Math.abs(a[0] - b[0]) < 0.5);
+  const sobre = (dy) => horiz.flatMap(([a, b]) => {
+    const lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]), y = a[1] + dy;
+    return [{ x: (lo + hi) / 2, y, ancora: 'middle' }, { x: lo + 6, y, ancora: 'start' }, { x: hi - 6 - w, y, ancora: 'start' }];
   });
+  const lado = (ys) => vert.flatMap(([a, b]) => {
+    const lo = Math.min(a[1], b[1]), hi = Math.max(a[1], b[1]), x = a[0];
+    return ys(lo, hi).flatMap((y) => [{ x: x + 9, y, ancora: 'start' }, { x: x - 9, y, ancora: 'end' }]);
+  });
+  const c = preferido ? [preferido] : [];
+  c.push(...sobre(-8), ...lado((lo, hi) => [(lo + hi) / 2 + 4]), ...sobre(17), ...lado((lo, hi) => [lo + 16, hi - 6]));
+  if (pts.length > 4) {
+    const ordem = pts.map((_, k) => k).slice(1, -1).sort((p, q) => Math.abs(p - pts.length / 2) - Math.abs(q - pts.length / 2));
+    for (const k of ordem) {
+      const [x, y] = pts[k];
+      c.push({ x, y: y - 8, ancora: 'middle' }, { x: x + 9, y: y + 4, ancora: 'start' }, { x: x - 9, y: y + 4, ancora: 'end' }, { x, y: y + 17, ancora: 'middle' });
+    }
+  }
+  if (!c.length) c.push({ x: (pts[0][0] + pts[pts.length - 1][0]) / 2, y: (pts[0][1] + pts[pts.length - 1][1]) / 2 - 8, ancora: 'middle' });
+  return c;
+}
+
+// Ponto de uma polilinha na abscissa x (no primeiro trecho horizontal que a contém).
+function pontoEm(pts, x) {
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+    if (Math.abs(ay - by) < 0.5 && x >= Math.min(ax, bx) && x <= Math.max(ax, bx)) return [x, ay];
+  }
+  return [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2];
+}
+
+// Ícone de arquivo sobre uma seta, com a extensão.
+function arquivoNaSeta({ sigla, xy: [x, y] }) {
+  const cor = sigla === 'PDF' ? ARQUIVOS.pdf : ARQUIVOS.js[0];
+  const tinta = sigla === 'PDF' ? '#fff' : ARQUIVOS.js[1];
+  return `<g class="arquivo-seta" transform="translate(${arred(x - 19)} ${arred(y - 46)}) scale(1.6)"><rect x="4" y="1" width="17" height="22" fill="${FUNDO}" stroke="none"/>${arquivo(sigla, cor, tinta)}</g>`;
+}
+
+// Faixa de rodapé da vista do README: a garantia de privacidade e a legenda das setas.
+function desenharRodape(d) {
+  const y = d.h - 92;
+  return ['<g class="rodape">',
+    `<rect x="40" y="${y}" width="${d.w - 80}" height="60" rx="12" class="rodape-fundo"/>`,
+    `<g transform="translate(62 ${y + 16}) scale(1.15)" class="icone">${icones['shield-check']}</g>`,
+    texto(104, y + 36, d.rodape, 'rodape-texto'),
+    `<path d="M${d.w - 300} ${y + 31}h52" class="setas"/>`, texto(d.w - 238, y + 36, 'fluxo', 'legenda'),
+    `<path d="M${d.w - 190} ${y + 31}h52" class="opcional"/>`, texto(d.w - 128, y + 36, 'opcional', 'legenda'),
+    '</g>'];
 }
 
 // Legenda: os tipos de nó presentes na vista, as fronteiras e os dois tipos de ligação. Os itens quebram em linhas
-// quando não cabem na largura; a altura da legenda depende só da vista, e não do estilo.
+// quando não cabem na largura.
 function legenda(d) {
   const y0 = d.h + 8;
   const tipos = ['parte', 'pessoa', 'sistema', 'externo', 'privado', 'aviso', 'selo', 'planejado']
     .filter((t) => d.nos.some((n) => (n.tipo || 'parte') === t));
   const itens = tipos.map((t) => ({ rotulo: NOMES_TIPO[t], amostra: (x, y) => forma(t === 'parte' ? undefined : t, x, y, 44, 24) }));
   if (d.grupos.some((g) => g.destaque)) {
-    itens.push({ rotulo: 'Fronteira em destaque', amostra: (x, y) => `<rect x="${x}" y="${y}" width="44" height="24" rx="${Math.min(E.raioGrupo, 8)}" class="grupo destaque"/>` });
+    itens.push({ rotulo: 'Fronteira em destaque', amostra: (x, y) => `<rect x="${x}" y="${y}" width="44" height="24" rx="8" class="grupo destaque"/>` });
   }
   itens.push({ rotulo: 'relação ou fluxo', amostra: (x, y) => `<path d="M${x} ${y + 12}h41" class="setas"/>` });
   if (d.rels.some((r) => r[3] === 'nota')) itens.push({ rotulo: 'nota ligada ao elemento', amostra: (x, y) => `<path d="M${x} ${y + 12}h44" class="notas"/>` });
@@ -550,7 +637,7 @@ function legenda(d) {
     altura: altura + 16,
     linhas: [
       '<g class="legenda-bloco">',
-      `<rect x="20" y="${y0}" width="${d.w - 40}" height="${altura}" rx="${Math.min(E.raioGrupo, 8)}" class="legenda-fundo"/>`,
+      `<rect x="20" y="${y0}" width="${d.w - 40}" height="${altura}" rx="8" class="legenda-fundo"/>`,
       texto(40, y0 + 33, 'LEGENDA', 'legenda-titulo'),
       ...partes,
       '</g>',
@@ -560,57 +647,38 @@ function legenda(d) {
 
 function desenhar(d) {
   const nos = new Map(d.nos.map((n) => [n.id, n]));
-  const deslocamento = (i) => {
-    const [a, b] = d.rels[i];
-    const j = d.rels.findIndex(([c, e]) => c === b && e === a);
-    return j < 0 ? 0 : i < j ? -14 : 14;
-  };
-  const geos = E.portas ? geometriasComPortas(d, nos) : d.rels.map(([a, b], i) => geometria(nos.get(a), nos.get(b), deslocamento(i)));
-  const grupos = d.grupos.flatMap((g) => [
-    `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="${E.raioGrupo}" class="grupo${g.destaque ? ' destaque' : ''}${g.plan ? ' plan' : ''}"/>`,
+  const itens = rotear(d, nos);
+  const grupos = d.grupos.flatMap((g) => g.soRotulo ? [texto(g.x, g.y, g.rot, 'coluna')] : [
+    `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="${RAIO_GRUPO}" class="grupo${g.destaque ? ' destaque' : ''}${g.plan ? ' plan' : ''}"/>`,
     texto(g.x + 22, g.y - 13, g.rot, 'coluna'),
   ]);
-  // Numa ligação vertical quase reta, o rótulo fica ao lado da linha, e não em cima dela.
-  const aoLado = (r, g) => g.reta && (r[3] === 'nota' || chaveEstilo !== 'atual');
-  const rotulos = d.rels.map((r, i) => (!r[2] ? null : aoLado(r, geos[i])
-    ? texto(Math.round(geos[i].lx) + 8, Math.round(geos[i].ly) + 4, r[2], 'rel')
-    : texto(Math.round(geos[i].lx), Math.round(geos[i].ly) - 6, r[2], 'rel', ' text-anchor="middle"'))).filter(Boolean);
-  const setas = geos.filter((_, i) => d.rels[i][3] !== 'nota').map((g) => `<path d="${g.d}"/>`);
-  const notas = geos.filter((_, i) => d.rels[i][3] === 'nota').map((g) => `<path d="${g.d}"/>`);
-  const atual = chaveEstilo === 'atual';
-  const leg = E.legenda ? legenda(d) : null;
+  const rotulos = itens.filter((it) => it.rotulo).map((it) => texto(Math.round(it.rotulo.x), Math.round(it.rotulo.y), it.r.rot, 'rel', it.rotulo.ancora === 'start' ? '' : ` text-anchor="${it.rotulo.ancora}"`));
+  const leg = d.semLegenda ? null : legenda(d);
   const altura = d.h + (leg ? leg.altura : 0);
-  const css = [...E.css, ...(atual && notas.length ? [E.cssNotas] : [])];
-  const estado = atual || chaveEstilo !== 'b'
-    ? [texto(d.w - 22, 47, d.estado, `estado${d.planejado ? ' plan' : ''}`, ' text-anchor="end"')]
-    : (() => {
-      const lw = Math.round(d.estado.length * 8.6 + 24);
-      return [`<rect x="${d.w - 22 - lw}" y="26" width="${lw}" height="30" rx="15" class="estado-fundo${d.planejado ? ' plan' : ''}"/>`,
-        texto(d.w - 22 - lw / 2, 46, d.estado, 'estado', ' text-anchor="middle"')];
-    })();
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    atual
-      ? '<!-- Gerado por docs/diagramas/gerar.js. Atribuição das marcas em docs/ARQUITETURA.md. -->'
-      : `<!-- Gerado por docs/diagramas/gerar.js, estilo ${E.nome}. Atribuição das marcas em docs/ARQUITETURA.md. -->`,
+    '<!-- Gerado por docs/diagramas/gerar.js. Atribuição das marcas em docs/ARQUITETURA.md. -->',
     `<svg xmlns="http://www.w3.org/2000/svg" width="${d.w}" height="${altura}" viewBox="0 0 ${d.w} ${altura}" role="img" aria-labelledby="titulo" aria-describedby="descricao">`,
     `<title id="titulo">${esc(d.titulo)} (${esc(d.estado)})</title>`,
     `<desc id="descricao">${esc(d.descricao)}</desc>`,
     '<style>',
-    ...css,
+    ...CSS,
+    ...(d.blocos ? CSS_BLOCOS : []),
     '</style>',
-    `<defs><marker id="seta" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7z" fill="${E.seta}"/></marker>${E.defs || ''}</defs>`,
-    `<rect width="${d.w}" height="${altura}" fill="${E.fundo}"/>`,
+    `<defs>${DEFS}</defs>`,
+    `<rect width="${d.w}" height="${altura}" fill="${FUNDO}"/>`,
     texto(22, 47, d.titulo, 'titulo'),
-    ...estado,
+    texto(d.w - 22, 47, d.estado, `estado${d.planejado ? ' plan' : ''}`, ' text-anchor="end"'),
     ...grupos,
-    '<g class="setas">',
-    ...setas,
+    ...d.nos.filter((n) => n.tipo === 'conteiner').map(desenharBloco),
+    '<g class="ligacoes">',
+    ...itens.map((it) => `<path class="${it.cls}" d="${it.d}"/>`),
     '</g>',
-    ...(notas.length ? ['<g class="notas">', ...notas, '</g>'] : []),
-    ...d.nos.map((n) => desenharNo(n, d)),
+    ...itens.filter((it) => it.arquivo).map((it) => arquivoNaSeta(it.arquivo)),
+    ...d.nos.filter((n) => n.tipo !== 'conteiner').map((n) => (d.blocos ? desenharBloco(n) : desenharNo(n))),
     ...(rotulos.length ? ['<g class="rotulos">', ...rotulos, '</g>'] : []),
     ...(leg ? leg.linhas : []),
+    ...(d.rodape ? desenharRodape(d) : []),
     '</svg>',
     '',
   ].join('\n');
@@ -631,15 +699,10 @@ function mermaid(d) {
   });
   d.nos.filter((n) => !grupoDe.has(n.id)).forEach((n) => linhas.push(no(n, '  ')));
   d.rels.forEach(([a, b, r, tipo]) => {
-    const liga = tipo === 'nota' ? '-.-' : '-->';
+    const liga = tipo === 'nota' ? '-.-' : tipo === 'opcional' ? '-.->' : '-->';
     linhas.push(r ? `  ${a} ${liga}|"${r}"| ${b}` : `  ${a} ${liga} ${b}`);
   });
   return linhas.join('\n');
-}
-
-// Nos estilos novos, aplica as posições ajustadas de cada vista.
-if (chaveEstilo !== 'atual') {
-  for (const v of vistas) for (const n of v.nos) Object.assign(n, (v.novo || {})[n.id]);
 }
 
 const pasta = opcoes.saida ? path.resolve(opcoes.saida) : __dirname;
@@ -655,10 +718,11 @@ for (const v of vistas) {
 // Atualiza os blocos Mermaid de ARQUITETURA.md (só entre os marcadores). Com --saida, o documento não muda.
 const doc = path.join(__dirname, '..', 'ARQUITETURA.md');
 if (!opcoes.saida && fs.existsSync(doc)) {
-  let md = fs.readFileSync(doc, 'utf8');
+  const original = fs.readFileSync(doc, 'utf8');
+  let md = original;
   for (const v of vistas) {
     const re = new RegExp(`(<!-- mermaid:${v.id} -->)[\\s\\S]*?(<!-- /mermaid:${v.id} -->)`);
     if (re.test(md)) md = md.replace(re, (_, ini, fim) => `${ini}\n\`\`\`mermaid\n${mermaid(v)}\n\`\`\`\n${fim}`);
   }
-  fs.writeFileSync(doc, md);
+  if (md !== original) fs.writeFileSync(doc, md);
 }

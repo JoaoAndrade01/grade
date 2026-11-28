@@ -1,104 +1,121 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Gerado por docs/diagramas/gerar.js. Atribuição das marcas em docs/ARQUITETURA.md. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="790" viewBox="0 0 1500 790" role="img" aria-labelledby="titulo" aria-describedby="descricao">
-<title id="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO (ESTADO: v2.0.0)</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="862" viewBox="0 0 1500 862" role="img" aria-labelledby="titulo" aria-describedby="descricao">
+<title id="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO (ESTADO: v2.1.0)</title>
 <desc id="descricao">A interface aciona a importação, pede ao modelo os cálculos e grava preferências na persistência. O modelo consulta os dados de referência e o perfil. As experiências didáticas usam dados fictícios e não leem nem gravam o perfil.</desc>
 <style>
-text{font-family:system-ui,Segoe UI,Arial,sans-serif;fill:#142238}
-.titulo{font-size:28px;font-weight:750}.coluna{font-size:13px;font-weight:700;letter-spacing:.8px;fill:#384d69}
-.estado{font-size:14px;font-weight:700;letter-spacing:.6px;fill:#384d69}.estado.plan{fill:#8a4b00}
-.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12px;fill:#465973}
-.rel{font-size:12px;fill:#2a4666;paint-order:stroke;stroke:#fcfdff;stroke-width:5px;stroke-linejoin:round}
-.grupo{fill:#f0f4fa;stroke:#cbd7e6}.destaque{fill:#edf0ff;stroke:#c7cbef}.grupo.plan{stroke:#d3a766;stroke-dasharray:8 5;fill:#fffaf1}
-.no{fill:#fff;stroke:#cbd7e6}.local{fill:#edfaf3;stroke:#a0cfb4}.privado{fill:#fff8e9;stroke:#dbbd86}
-.pessoa{fill:#eef6ff;stroke:#9fc0e6}.sistema{fill:#e6ecff;stroke:#8da4e6;stroke-width:2}.externo{fill:#f3f4f6;stroke:#b6bec9}
-.aviso{fill:#fff3e2;stroke:#e0b06a}.planejado{stroke:#d3a766;stroke-dasharray:8 5;fill:#fffdf8}
-.icone{fill:none;stroke:#2a4666;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.setas{fill:none;stroke:#7186a2;stroke-width:1.6;marker-end:url(#seta)}
+text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#0f1b2d}
+.titulo{font-size:27px;font-weight:750;letter-spacing:.2px}.coluna{font-size:13px;font-weight:700;letter-spacing:.9px;fill:#2c4260}
+.estado{font-size:14px;font-weight:700;letter-spacing:.6px;fill:#2c4260}.estado.plan{fill:#7a4200}
+.rotulo{font-size:15px;font-weight:700}.rotulo.compacto{font-size:14px}.descricao{font-size:12.5px;fill:#3a4d66}
+.rel{font-size:12.5px;font-weight:600;fill:#1f3d5e;paint-order:stroke;stroke:#fcfdff;stroke-width:6px;stroke-linejoin:round}
+.grupo{fill:#f1f5fa;stroke:#c3d0e1}.destaque{fill:#eef0ff;stroke:#aeb4ea;stroke-width:1.5}.grupo.plan{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffaf1}
+.no{fill:#fff;stroke:#b3c3d8;filter:url(#sombra)}.local{fill:#eaf8f0;stroke:#7fbf9b}.privado{fill:#fff7e6;stroke:#d2a65a}
+.pessoa{fill:#ebf4ff;stroke:#86b0e0}.sistema{fill:#e4eaff;stroke:#7d96e0;stroke-width:2}.externo{fill:#f2f3f5;stroke:#a7b0bc}
+.aviso{fill:#fff1dc;stroke:#d99a45}.planejado{stroke:#c08a3e;stroke-dasharray:8 5;fill:#fffdf8}
+.icone{fill:none;stroke:#23405f;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.setas{fill:none;stroke:#56708f;stroke-width:1.7;marker-end:url(#seta)}
+.opcional{fill:none;stroke:#56708f;stroke-width:1.7;stroke-dasharray:7 5;marker-end:url(#seta)}
+.notas{fill:none;stroke:#56708f;stroke-width:1.7;stroke-dasharray:3 4}
+.legenda-fundo{fill:#fff;stroke:#d5deea}.legenda{font-size:12.5px;fill:#2c4260}.legenda-titulo{font-size:12px;font-weight:700;letter-spacing:.9px;fill:#2c4260}
 </style>
-<defs><marker id="seta" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7z" fill="#7186a2"/></marker></defs>
-<rect width="1500" height="790" fill="#fcfdff"/>
+<defs><filter id="sombra" x="-4%" y="-6%" width="108%" height="118%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#0f1b2d" flood-opacity=".09"/></filter><marker id="seta" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="11" refY="5" orient="auto"><path d="M0 0 11 5 0 10z" fill="#56708f"/></marker></defs>
+<rect width="1500" height="862" fill="#fcfdff"/>
 <text x="22" y="47" class="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO</text>
-<text x="1478" y="47" class="estado" text-anchor="end">ESTADO: v2.0.0</text>
-<rect x="290" y="90" width="1190" height="670" rx="20" class="grupo destaque"/>
+<text x="1478" y="47" class="estado" text-anchor="end">ESTADO: v2.1.0</text>
+<rect x="290" y="90" width="1190" height="670" rx="18" class="grupo destaque"/>
 <text x="312" y="77" class="coluna">APLICAÇÃO GRADE (JavaScript no navegador)</text>
-<g class="setas">
-<path d="M250 355 C290 355 290 360 327 360"/>
-<path d="M660 360 C700 360 700 155 737 155"/>
-<path d="M660 360 C700 360 700 275 737 275"/>
-<path d="M660 360 C700 360 700 500 737 500"/>
-<path d="M660 360 C700 360 700 675 737 675"/>
-<path d="M660 360 C895 360 895 360 1127 360"/>
-<path d="M1050 275 C1090 275 1090 360 1127 360"/>
-<path d="M1050 500 C1090 500 1090 360 1127 360"/>
-<path d="M1050 500 C1090 500 1090 565 1127 565"/>
+<g class="ligacoes">
+<path class="setas" d="M250 355 L262 355 C279.5 355 279.5 360 297 360 L319 360"/>
+<path class="setas" d="M550 311 L562 311 C634.5 311 634.5 155 707 155 L729 155"/>
+<path class="setas" d="M550 335.5 L562 335.5 C634.5 335.5 634.5 275 707 275 L729 275"/>
+<path class="setas" d="M550 384.5 L562 384.5 C634.5 384.5 634.5 500 707 500 L729 500"/>
+<path class="setas" d="M550 409 L562 409 C634.5 409 634.5 675 707 675 L729 675"/>
+<path class="setas" d="M550 360 L562 360 C854.5 360 854.5 360 1147 360 L1169 360"/>
+<path class="setas" d="M990 275 L1002 275 C1074.5 275 1074.5 334 1147 334 L1169 334"/>
+<path class="setas" d="M990 487 L1002 487 C1074.5 487 1074.5 386 1147 386 L1169 386"/>
+<path class="setas" d="M990 513 L1002 513 C1074.5 513 1074.5 565 1147 565 L1169 565"/>
 </g>
-<g id="aluno">
+<g id="aluno" class="tipo-pessoa">
 <rect x="20" y="300" width="230" height="110" rx="12" class="no pessoa"/>
 <g transform="translate(36 339) scale(1.3333333333333333)" class="icone"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2z"/></g>
 <text x="82" y="360" class="rotulo">Aluno de ECI</text>
 </g>
-<g id="interface">
-<rect x="330" y="290" width="330" height="140" rx="12" class="no"/>
-<g transform="translate(346 344) scale(1.3333333333333333)" class="icone"><path d="M6 4v16m0-13h13m-13 5h10m-10 5h13"/><circle cx="6" cy="7" r="1.5" fill="white"/><circle cx="6" cy="12" r="1.5" fill="white"/><circle cx="6" cy="17" r="1.5" fill="white"/></g>
-<text x="392" y="347" class="rotulo">Interface</text>
-<text x="392" y="366" class="descricao">Telas, Configurações,</text>
-<text x="392" y="385" class="descricao">aviso e notas (js/app.js)</text>
+<g id="interface" class="tipo-parte">
+<rect x="320" y="290" width="230" height="140" rx="12" class="no"/>
+<g transform="translate(336 344) scale(1.3333333333333333)" class="icone"><path d="M6 4v16m0-13h13m-13 5h10m-10 5h13"/><circle cx="6" cy="7" r="1.5" fill="white"/><circle cx="6" cy="12" r="1.5" fill="white"/><circle cx="6" cy="17" r="1.5" fill="white"/></g>
+<text x="382" y="347" class="rotulo">Interface</text>
+<text x="382" y="366" class="descricao">Telas, Configurações,</text>
+<text x="382" y="385" class="descricao">aviso e notas (js/app.js)</text>
 </g>
-<g id="tema">
-<rect x="740" y="110" width="310" height="90" rx="12" class="no"/>
-<g transform="translate(756 139) scale(1.3333333333333333)" class="icone"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 10h18"/></g>
-<text x="802" y="151" class="rotulo">Tema e aparência</text>
-<text x="802" y="170" class="descricao">js/tema.js</text>
+<g id="tema" class="tipo-parte">
+<rect x="730" y="110" width="260" height="90" rx="12" class="no"/>
+<g transform="translate(746 139) scale(1.3333333333333333)" class="icone"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 10h18"/></g>
+<text x="792" y="151" class="rotulo">Tema e aparência</text>
+<text x="792" y="170" class="descricao">js/tema.js</text>
 </g>
-<g id="importacao">
-<rect x="740" y="220" width="310" height="110" rx="12" class="no"/>
-<g transform="translate(756 259) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#5145a0" d="M6 2h8l5 5v15H6z"/><path stroke="#5145a0" d="M14 2v6h5"/>
-   <rect x="2" y="11" width="20" height="8" rx="2" fill="#5145a0" stroke="none"/>
+<g id="importacao" class="tipo-parte">
+<rect x="730" y="220" width="260" height="110" rx="12" class="no"/>
+<g transform="translate(746 259) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#4c3f9e" d="M6 2h8l5 5v15H6z"/><path stroke="#4c3f9e" d="M14 2v6h5"/>
+   <rect x="2" y="11" width="20" height="8" rx="2" fill="#4c3f9e" stroke="none"/>
    <text x="12" y="17" style="fill:#fff" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">&lt;/&gt;</text></g>
-<text x="802" y="262" class="rotulo">Importação do SIGA</text>
-<text x="802" y="281" class="descricao">js/siga.js e pdf.js:</text>
-<text x="802" y="300" class="descricao">leitura e prévia</text>
+<text x="792" y="262" class="rotulo">Importação do SIGA</text>
+<text x="792" y="281" class="descricao">js/siga.js e pdf.js:</text>
+<text x="792" y="300" class="descricao">leitura e prévia</text>
 </g>
-<g id="modelo">
-<rect x="740" y="440" width="310" height="120" rx="12" class="no"/>
-<g transform="translate(756 484) scale(1.3333333333333333)" class="icone"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-8 7h2m4 0h2m-8 3h2"/></g>
-<text x="802" y="487" class="rotulo">Modelo e regras</text>
-<text x="802" y="506" class="descricao">progresso.js e conquistas.js</text>
-<text x="802" y="525" class="descricao">créditos, requisitos e selos</text>
+<g id="modelo" class="tipo-parte">
+<rect x="730" y="440" width="260" height="120" rx="12" class="no"/>
+<g transform="translate(746 484) scale(1.3333333333333333)" class="icone"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-8 7h2m4 0h2m-8 3h2"/></g>
+<text x="792" y="487" class="rotulo">Modelo e regras</text>
+<text x="792" y="506" class="descricao">progresso.js e conquistas.js</text>
+<text x="792" y="525" class="descricao">créditos, requisitos e selos</text>
 </g>
-<g id="eci">
-<rect x="740" y="620" width="310" height="110" rx="12" class="no"/>
-<g transform="translate(756 659) scale(1.3333333333333333)" class="icone"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14m3-9 1 1 3-3"/></g>
-<text x="802" y="662" class="rotulo">A ECI por trás da Grade</text>
-<text x="802" y="681" class="descricao">js/eci.js e demo-pdf.js</text>
-<text x="802" y="700" class="descricao">Só dados fictícios</text>
+<g id="eci" class="tipo-parte">
+<rect x="730" y="620" width="260" height="110" rx="12" class="no"/>
+<g transform="translate(746 659) scale(1.3333333333333333)" class="icone"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14m3-9 1 1 3-3"/></g>
+<text x="792" y="662" class="rotulo">A ECI por trás da Grade</text>
+<text x="792" y="681" class="descricao">js/eci.js e demo-pdf.js</text>
+<text x="792" y="700" class="descricao">Só dados fictícios</text>
 </g>
-<g id="persist">
-<rect x="1130" y="295" width="320" height="130" rx="12" class="no privado"/>
-<g transform="translate(1146 344) scale(1.3333333333333333)" class="icone"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="m3 10 3-6h12l3 6M3 15h18m-13 2h1"/></g>
-<text x="1192" y="347" class="rotulo">Persistência local</text>
-<text x="1192" y="366" class="descricao">localStorage, exportar e</text>
-<text x="1192" y="385" class="descricao">carregar perfil</text>
+<g id="persist" class="tipo-privado">
+<rect x="1170" y="295" width="300" height="130" rx="12" class="no privado"/>
+<g transform="translate(1186 344) scale(1.3333333333333333)" class="icone"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="m3 10 3-6h12l3 6M3 15h18m-13 2h1"/></g>
+<text x="1232" y="347" class="rotulo">Persistência local</text>
+<text x="1232" y="366" class="descricao">localStorage, exportar e</text>
+<text x="1232" y="385" class="descricao">carregar perfil</text>
 </g>
-<g id="dados">
-<rect x="1130" y="500" width="320" height="130" rx="12" class="no"/>
-<g transform="translate(1146 549) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#f4cd47" d="M6 2h8l5 5v15H6z"/><path stroke="#f4cd47" d="M14 2v6h5"/>
-   <rect x="2" y="11" width="20" height="8" rx="2" fill="#f4cd47" stroke="none"/>
+<g id="dados" class="tipo-parte">
+<rect x="1170" y="500" width="300" height="130" rx="12" class="no"/>
+<g transform="translate(1186 549) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#f2c84b" d="M6 2h8l5 5v15H6z"/><path stroke="#f2c84b" d="M14 2v6h5"/>
+   <rect x="2" y="11" width="20" height="8" rx="2" fill="#f2c84b" stroke="none"/>
    <text x="12" y="17" style="fill:#2b2100" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">JS</text></g>
-<text x="1192" y="552" class="rotulo">Dados de referência</text>
-<text x="1192" y="571" class="descricao">database, optativas,</text>
-<text x="1192" y="590" class="descricao">horários e guia</text>
+<text x="1232" y="552" class="rotulo">Dados de referência</text>
+<text x="1232" y="571" class="descricao">database, optativas,</text>
+<text x="1232" y="590" class="descricao">horários e guia</text>
 </g>
 <g class="rotulos">
-<text x="290" y="352" class="rel" text-anchor="middle">usa</text>
-<text x="700" y="252" class="rel" text-anchor="middle">aplica</text>
-<text x="700" y="312" class="rel" text-anchor="middle">aciona</text>
-<text x="700" y="424" class="rel" text-anchor="middle">pede os cálculos</text>
-<text x="700" y="512" class="rel" text-anchor="middle">abre as experiências</text>
-<text x="895" y="354" class="rel" text-anchor="middle">preferências e exportação</text>
-<text x="1090" y="312" class="rel" text-anchor="middle">grava o perfil confirmado</text>
-<text x="1090" y="424" class="rel" text-anchor="middle">lê o perfil</text>
-<text x="1090" y="527" class="rel" text-anchor="middle">consulta</text>
+<text x="256" y="347" class="rel">usa</text>
+<text x="678" y="147" class="rel">aplica</text>
+<text x="678" y="267" class="rel">aciona</text>
+<text x="634" y="432" class="rel">pede os cálculos</text>
+<text x="581" y="692" class="rel">abre as experiências</text>
+<text x="855" y="351" class="rel" text-anchor="middle">preferências e exportação</text>
+<text x="996" y="267" class="rel">grava o perfil confirmado</text>
+<text x="1084" y="441" class="rel">lê o perfil</text>
+<text x="1104" y="582" class="rel">consulta</text>
+</g>
+<g class="legenda-bloco">
+<rect x="20" y="798" width="1460" height="56" rx="8" class="legenda-fundo"/>
+<text x="40" y="831" class="legenda-titulo">LEGENDA</text>
+<rect x="150" y="814" width="44" height="24" rx="12" class="no"/>
+<text x="204" y="831" class="legenda">Parte da Grade</text>
+<rect x="336" y="814" width="44" height="24" rx="12" class="no pessoa"/>
+<text x="390" y="831" class="legenda">Pessoa</text>
+<rect x="462" y="814" width="44" height="24" rx="12" class="no privado"/>
+<text x="516" y="831" class="legenda">Dados pessoais</text>
+<rect x="648" y="814" width="44" height="24" rx="8" class="grupo destaque"/>
+<text x="702" y="831" class="legenda">Fronteira em destaque</text>
+<path d="M885 826h41" class="setas"/>
+<text x="939" y="831" class="legenda">relação ou fluxo</text>
 </g>
 </svg>
