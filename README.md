@@ -8,7 +8,9 @@ próprio caminho.
 **[Abrir a Grade](https://joaoandrade01.github.io/grade/)** · sem cadastro · sem instalar nada · os seus dados ficam
 no seu navegador
 
-**[Ver as funcionalidades em vídeos curtos](https://joaoandrade01.github.io/grade/funcionalidades.html)**
+### ▶ [Veja o que dá para fazer, em vídeos curtos](https://joaoandrade01.github.io/grade/funcionalidades.html)
+
+[![Oito clipes curtos mostram a Grade: pintar no Clássico, importar do SIGA, Linha do tempo e Foco, Trilha, Conquistas, Cronograma, equivalências e ACE, Configurações](static/funcionalidades/04-trilha.png)](https://joaoandrade01.github.io/grade/funcionalidades.html)
 
 > **A Grade orienta, não confirma.** Ela não substitui o SIGA, o BOA nem a coordenação. Estimativas e marcações
 > manuais aparecem como tais, com uma nota.
