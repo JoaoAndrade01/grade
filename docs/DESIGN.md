@@ -90,7 +90,7 @@ decisão registrada em [DECISOES.md](DECISOES.md).
 
 | História | Critério verificável | Como se verifica |
 | --- | --- | --- |
-| H1 · calouro, sem perfil | Na primeira tela, a pessoa vê a grade, o botão **Criar perfil** e o **Importar do SIGA**, e sabe que pode consultar sem alterar a Grade | Inspeção da primeira visita, nos dois modos e a 320 px |
+| H1 · calouro, sem perfil | A primeira tela é o Clássico ([PC-15](DECISOES.md#pc-15--clássico-só-para-pintar)): a pessoa vê a grade inteira e o seletor **Clássico \| Planejador** no topo, e sabe que pode consultar sem alterar a Grade. **Criar perfil** e **Importar do SIGA** ficam no Planejador, a um toque do seletor | Inspeção da primeira visita, no Clássico e depois no Planejador, a 320 px; `t_sem_perfil` |
 | H2 · importar | Os passos, o estado de leitura e o que foi reconhecido estão visíveis; um erro de leitura diz o que fazer e oferece o relato; **Cancelar** não muda nada | Casos 06a–06g e falhas do caso de uso |
 | H3 · progresso | O que falta em cada grupo aparece sem abrir outra tela; o cartão do Planejador tem um ícone de estado Lucide (Exibir → Situação) e a situação e a origem da marcação ficam **em texto** no nome acessível, no toque e nos detalhes, não só em cor | Casos 01a–01b, 14a–14b e 14h–14i; teste de contraste e de pistas além da cor |
 | H4 · planejar | Aviso de requisito e de choque diz **qual** disciplina e **por quê**; o horário é editável pelo teclado | Casos 02, 07 e 10 |
@@ -101,8 +101,9 @@ decisão registrada em [DECISOES.md](DECISOES.md).
 | H11 · dados | A pessoa encontra que os dados ficam só neste navegador e como exportá-los | Caso 12e |
 | H12 · experiências | Cada experiência diz a disciplina que ilustra; **Voltar** e Esc devolvem o foco | Casos 13a–13c |
 
-**Primeira visita (pergunta obrigatória da inspeção).** Um calouro entende o que fazer na primeira tela? A pessoa sabe
-que os dados ficam só neste navegador e que deve exportar o perfil? Se a resposta for "em parte", o ponto vira
+**Primeira visita (pergunta obrigatória da inspeção).** Um calouro entende o que fazer na primeira tela, o Clássico,
+e acha pelo seletor do topo o Planejador, onde cria ou importa o perfil? A pessoa sabe que os dados ficam só neste
+navegador e que deve exportar o perfil? Se a resposta for "em parte", o ponto vira
 melhoria no backlog ([MANUTENCAO.md](MANUTENCAO.md)).
 
 # Acessibilidade
