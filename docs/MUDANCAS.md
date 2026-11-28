@@ -62,7 +62,6 @@ como notas. Os perfis e as preferências salvos na v2.0.0 continuam valendo.
   aberta pela consulta, a 390 px) não reproduz o corte na v2.0.0.
 - **Ao segurar no iPhone real:** a pressão longa foi testada em WebKit com toque simulado; o Safari do iPhone real e o
   leitor de tela estão pendentes.
-- **Diagramas.** Os diagramas de arquitetura ainda dizem v2.0.0; a estrutura do app não mudou.
 
 ### Para quem contribui
 
