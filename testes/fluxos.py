@@ -4809,6 +4809,183 @@ def t_aviso_perfil_salvo(b):
 CASOS += CASOS6
 
 
+# ------------------------------------------------------------------ RF-23: rotas por hash (refatoração v3, L2)
+CASOS7 = []
+def rf23(f): CASOS7.append(f); return f
+
+ROTAS_ABAS = {"grade": "grade", "linha-do-tempo": "timeline", "optativas": "optativas", "cronograma": "cronograma",
+              "pedidos": "pedidos", "eci": "eci", "conquistas": "conquistas"}
+ROTA_VALIDA = r"^#/(grade|linha-do-tempo|optativas|cronograma(/\d{4}-[12])?|pedidos|eci|conquistas|classico|disciplina/[A-Z0-9]{6})$"
+def com_rota(pg, rota, nome):
+    """Recarrega a página já com o hash (carga inicial pela rota, não hashchange)."""
+    pg.evaluate("h => history.replaceState(null, '', h)", rota); pg.reload(); pg.wait_for_load_state("load"); pronto(pg, nome)
+def hash_(pg): return pg.evaluate("location.hash")
+def aba_ativa(pg, vista): expect(pg.locator(f'.abas [data-vista="{vista}"]')).to_have_attribute("aria-selected", "true")
+def espera_hash(pg, h): pg.wait_for_function("h => location.hash === h", arg=h, timeout=5000)
+
+@rf23
+@caso("RF-23a · Rotas das abas: cada #/<aba> abre a aba certa na carga, com prioridade sobre a aba salva, e passa a ser a aba salva")
+def t_rotas_abas(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade", "conquistasFora": True}, nome="rotas-abas", relogio=HOJE)
+    for rota, vista in ROTAS_ABAS.items():
+        outra = "pedidos" if vista != "pedidos" else "grade"
+        pg.evaluate("([K, v]) => localStorage.setItem(K + 'vista', JSON.stringify(v))", [CHAVE, outra])
+        com_rota(pg, f"#/{rota}", "rotas-abas")
+        aba_ativa(pg, vista)
+        assert pg.locator("#painel").get_attribute("data-vista") == vista, (rota, vista)
+        assert ls(pg, "vista") == vista, (rota, ls(pg, "vista"))
+        assert hash_(pg).startswith(f"#/{rota}"), (rota, hash_(pg))
+    ctx.close()
+
+@rf23
+@caso("RF-23b · Sem hash vale a aba salva e o endereço fica sem hash; trocar de aba (clique e setas) atualiza o hash")
+def t_rotas_sem_hash(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "optativas"}, nome="rotas-sem-hash", relogio=HOJE)
+    aba_ativa(pg, "optativas"); assert hash_(pg) == "", hash_(pg)
+    pg.click('.abas [data-vista="pedidos"]'); espera_hash(pg, "#/pedidos"); aba_ativa(pg, "pedidos")
+    pg.locator('.abas [data-vista="pedidos"]').focus(); pg.keyboard.press("ArrowLeft")
+    espera_hash(pg, "#/cronograma/2027-1"); aba_ativa(pg, "cronograma")
+    pg.click('.abas [data-vista="timeline"]'); espera_hash(pg, "#/linha-do-tempo")
+    assert ls(pg, "vista") == "timeline"
+    ctx.close()
+
+@rf23
+@caso("RF-23c · Voltar e Avançar do navegador trocam de aba (hashchange), sem recarregar a página")
+def t_rotas_voltar_avancar(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade"}, nome="rotas-voltar", relogio=HOJE)
+    pg.evaluate("window.__semRecarga = true")
+    pg.click('.abas [data-vista="optativas"]'); espera_hash(pg, "#/optativas")
+    pg.click('.abas [data-vista="pedidos"]'); espera_hash(pg, "#/pedidos")
+    pg.go_back(); espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
+    pg.go_back(); espera_hash(pg, "#/grade"); aba_ativa(pg, "grade")
+    pg.go_forward(); espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
+    assert ls(pg, "vista") == "optativas"
+    pg.evaluate("location.hash = '#/eci'"); aba_ativa(pg, "eci")                       # hash digitado
+    pg.go_back(); espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
+    assert pg.evaluate("window.__semRecarga === true")
+    ctx.close()
+
+@rf23
+@caso("RF-23d · Rota inválida: fica na aba permitida, anuncia e normaliza o endereço sem empilhar no histórico")
+def t_rotas_invalida(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "optativas"}, nome="rotas-invalida", relogio=HOJE)
+    com_rota(pg, "#/nao-existe", "rotas-invalida")
+    aba_ativa(pg, "optativas"); espera_hash(pg, "#/optativas")
+    expect(pg.locator("#anuncio")).to_contain_text("Endereço não reconhecido; você está em Optativas")
+    assert pg.evaluate("history.length") == 1
+    n = pg.evaluate("history.length")
+    pg.evaluate("location.hash = '#/grade/demais'")                                       # durante o uso: troca o registro
+    espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
+    assert pg.evaluate("history.length") == n + 1                                         # só a entrada do próprio hash digitado
+    assert ls(pg, "vista") == "optativas"
+    ctx.close()
+
+@rf23
+@caso("RF-23e · Foco e Conquistas: rota de aba escondida vai à aba permitida com o anúncio de hoje e o endereço normalizado")
+def t_rotas_foco(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade", "foco": True}, nome="rotas-foco", relogio=HOJE)
+    com_rota(pg, "#/optativas", "rotas-foco")
+    aba_ativa(pg, "timeline"); espera_hash(pg, "#/linha-do-tempo")
+    expect(pg.locator("#anuncio")).to_contain_text("A aba Optativas fica escondida; você está na Linha do tempo")
+    expect(pg.locator('.abas [data-vista="optativas"]')).to_be_hidden()
+    pg.evaluate("location.hash = '#/pedidos'")                                             # durante o uso
+    espera_hash(pg, "#/linha-do-tempo"); aba_ativa(pg, "timeline")
+    expect(pg.locator("#anuncio")).to_contain_text("A aba Equivalências e Extensão / ACE fica escondida; você está na Linha do tempo")
+    com_rota(pg, "#/conquistas", "rotas-foco"); aba_ativa(pg, "conquistas")             # no Foco a aba existe
+    ctx.close()
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "timeline"}, nome="rotas-conquistas", relogio=HOJE)
+    com_rota(pg, "#/conquistas", "rotas-conquistas")
+    aba_ativa(pg, "grade"); espera_hash(pg, "#/grade")
+    expect(pg.locator("#anuncio")).to_contain_text(AVISO_ABA)
+    ctx.close()
+
+@rf23
+@caso("RF-23f · Clássico: #/classico abre o Clássico sem gravar o modo; aba pedida no Clássico salvo fica na Grade com anúncio; ?modo=classico continua")
+def t_rotas_classico(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "optativas"}, nome="rotas-classico", relogio=HOJE)
+    com_rota(pg, "#/classico", "rotas-classico")
+    assert pg.locator("#modo-classico").is_checked() and pg.locator(".abas").is_hidden()
+    assert ls(pg, "modoClassico") is False and hash_(pg) == "#/classico"
+    pg.evaluate("location.hash = '#/optativas'")                                          # o modo salvo é o Planejador: volta a ele
+    aba_ativa(pg, "optativas"); assert not pg.locator("#modo-classico").is_checked()
+    alterna_modo(pg); espera_hash(pg, "#/classico")                                      # o seletor grava o Clássico
+    assert ls(pg, "modoClassico") is True
+    alterna_modo(pg); espera_hash(pg, "#/optativas")
+    ctx.close()
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade"}, nome="rotas-classico-salvo", relogio=HOJE, modo="classico")
+    com_rota(pg, "#/cronograma", "rotas-classico-salvo")
+    assert pg.locator("#modo-classico").is_checked(); espera_hash(pg, "#/classico")
+    expect(pg.locator("#anuncio")).to_contain_text("A aba Cronograma fica escondida no Clássico; você está na Grade")
+    assert ls(pg, "vista") == "grade"
+    pg.goto(URL.split("#")[0] + "?modo=classico"); pg.wait_for_load_state("load"); pronto(pg, "rotas-classico-salvo")
+    assert pg.locator("#modo-classico").is_checked() and hash_(pg) == ""
+    ctx.close()
+
+@rf23
+@caso("RF-23g · #/disciplina/<código>: abre os Detalhes sobre a Grade na carga e sobre a aba atual no uso; fechar e Voltar normalizam; código desconhecido é ignorado com anúncio")
+def t_rotas_disciplina(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "optativas"}, nome="rotas-disciplina", relogio=HOJE)
+    com_rota(pg, "#/disciplina/MAC118", "rotas-disciplina")
+    aba_ativa(pg, "grade")
+    expect(pg.locator("#detalhes")).to_be_visible(); expect(pg.locator("#detalhes")).to_contain_text("MAC118")
+    assert hash_(pg) == "#/disciplina/MAC118"
+    pg.keyboard.press("Escape"); expect(pg.locator("#detalhes")).to_be_hidden(); espera_hash(pg, "#/grade")
+    pg.click('.abas [data-vista="optativas"]'); espera_hash(pg, "#/optativas")
+    pg.evaluate("location.hash = '#/disciplina/COS110'")                                  # durante o uso: sobre a aba atual
+    expect(pg.locator("#detalhes")).to_be_visible(); expect(pg.locator("#detalhes")).to_contain_text("COS110"); aba_ativa(pg, "optativas")
+    pg.go_back(); espera_hash(pg, "#/optativas"); expect(pg.locator("#detalhes")).to_be_hidden()
+    pg.evaluate("location.hash = '#/disciplina/XYZ999'")
+    espera_hash(pg, "#/optativas"); expect(pg.locator("#detalhes")).to_be_hidden()
+    expect(pg.locator("#anuncio")).to_contain_text("Disciplina XYZ999 não encontrada; endereço ignorado")
+    ctx.close()
+
+@rf23
+@caso("RF-23h · #/cronograma/<período>: abre o Cronograma no período (2027-1 = 2027/1) e o guarda; trocar de período atualiza o hash; período desconhecido é ignorado com anúncio")
+def t_rotas_periodo(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade", "cronoPeriodo": "2027/2"}, nome="rotas-periodo", relogio=HOJE)
+    com_rota(pg, "#/cronograma/2027-1", "rotas-periodo")
+    aba_ativa(pg, "cronograma")
+    expect(pg.locator('#painel [data-cperiodo="2027/1"]')).to_have_attribute("aria-pressed", "true")
+    assert ls(pg, "cronoPeriodo") == "2027/1" and hash_(pg) == "#/cronograma/2027-1"
+    pg.click('#painel [data-cperiodo="2027/2"]'); espera_hash(pg, "#/cronograma/2027-2")
+    assert pg.evaluate("history.length") == 1                                            # trocar de período não empilha
+    pg.evaluate("location.hash = '#/cronograma/2031-2'")
+    espera_hash(pg, "#/cronograma/2027-2")
+    expect(pg.locator('#painel [data-cperiodo="2027/2"]')).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator("#anuncio")).to_contain_text("O período 2031/2 não está no Cronograma")
+    assert ls(pg, "cronoPeriodo") == "2027/2"
+    ctx.close()
+
+@rf23
+@caso("RF-23i · file:// e HTTP sob /grade/: a rota troca de tela sem recarregar nem pedir arquivo, e o hash só carrega dados públicos do currículo")
+def t_rotas_transporte(b):
+    perfil = {**PERFIL, "nome": "Ana Fictícia"}
+    ctx, pg = abre(b, perfil=perfil, extra={"vista": "grade", "conquistasFora": True}, nome="rotas-transporte", relogio=HOJE)
+    base = pg.url
+    pedidos = []
+    pg.on("request", lambda r: pedidos.append(r.url))
+    pg.evaluate("window.__semRecarga = true")
+    vistos = []
+    telas = {"#/linha-do-tempo": "timeline", "#/cronograma/2027-1": "cronograma", "#/disciplina/MAC128": "cronograma",
+             "#/optativas": "optativas", "#/conquistas": "conquistas", "#/classico": None, "#/grade": "grade"}
+    for rota, vista in telas.items():
+        pg.evaluate("h => { location.hash = h; }", rota)
+        if vista: aba_ativa(pg, vista)
+        else: expect(pg.locator("#modo-classico")).to_be_checked()
+        if "disciplina" in rota: expect(pg.locator("#detalhes")).to_contain_text("MAC128")
+        vistos.append(hash_(pg))
+    pg.click('.abas [data-vista="pedidos"]'); vistos.append(hash_(pg))
+    pg.go_back(); pg.go_forward(); vistos.append(hash_(pg))
+    assert pg.evaluate("window.__semRecarga === true")
+    assert pg.url.split("#")[0] == base.split("#")[0], (pg.url, base)                    # mesmo documento, sob /grade/ no HTTP
+    assert not [u for u in pedidos if not u.startswith(("data:", "blob:"))], pedidos    # nenhum arquivo pedido ao trocar de rota
+    for h in vistos: assert re.match(ROTA_VALIDA, h), (h, vistos)
+    assert not any("Ana" in h or "Fict" in h for h in vistos), vistos
+    ctx.close()
+
+CASOS += CASOS7
+
+
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
     global URL, OUT, PDFS
     URL, OUT, PDFS = url, pasta, fixtures_pdf
