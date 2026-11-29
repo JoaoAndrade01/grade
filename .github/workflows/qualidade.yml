@@ -1,0 +1,105 @@
+# Qualidade da Grade ECI: regras no Node, importador, dados de referência e interface no Chromium.
+# Sem segredos. Ações externas fixadas por SHA completo (RNF-13). Ver testes/README.md.
+name: Qualidade
+
+on:
+  push:
+    branches: ["refatoracao/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qualidade-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "24"
+
+jobs:
+  node:
+    name: Regras do cálculo (Node)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: node testes/progresso.js
+
+  importador:
+    name: Oráculos, RF-17 e paridade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: python -m pip install -r testes/requirements.txt
+      - name: Oráculos do importador
+        run: python -B testes/importador.py
+      - name: Dados de referência (RF-17)
+        run: python -B testes/referencia_casos.py
+      - name: Paridade JS × Python
+        shell: bash
+        env:
+          GRADE_PYTHON: python
+        run: |
+          fx="$RUNNER_TEMP/fixtures-pdf"
+          python -B -c "import sys, pathlib; sys.path.insert(0, 'testes'); import runner; runner.gerar_pdfs(pathlib.Path(sys.argv[1]))" "$fx"
+          hist="$fx/historico-ficticio.pdf"
+          boa="$fx/boa-ficticio.pdf"
+          perfil='testes/fixtures/perfil-com-plano-2026-2.json'
+          declaradas='testes/fixtures/perfil-com-declaradas.json'
+          bash ferramentas/testar_paridade.sh "$hist"
+          bash ferramentas/testar_paridade.sh "$hist" "$boa"
+          bash ferramentas/testar_paridade.sh "$hist" "$perfil"
+          bash ferramentas/testar_paridade.sh "$hist" "$boa" "$perfil"
+          bash ferramentas/testar_paridade.sh "$hist" "$declaradas"
+          bash ferramentas/testar_paridade.sh "$hist" "$boa" "$declaradas"
+
+  interface:
+    name: Interface (Chromium ${{ matrix.transporte }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        transporte: [file, http]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: python -m pip install -r testes/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Axe-core fora do repositório
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/axe" axe-core@4.10.3
+          echo "GRADE_AXE=$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
+      - name: Matriz
+        run: python -B testes/runner.py --ref HEAD --browser chromium --transport ${{ matrix.transporte }} --out "$RUNNER_TEMP/saida"
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultado-chromium-${{ matrix.transporte }}
+          path: ${{ runner.temp }}/saida/resultado.json
+          if-no-files-found: ignore
+          retention-days: 14
