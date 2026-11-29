@@ -4869,10 +4869,11 @@ def t_rotas_voltar_avancar(b):
 @caso("RF-23d · Rota inválida: fica na aba permitida, anuncia e normaliza o endereço sem empilhar no histórico")
 def t_rotas_invalida(b):
     ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "optativas"}, nome="rotas-invalida", relogio=HOJE)
+    n0 = pg.evaluate("history.length")
     com_rota(pg, "#/nao-existe", "rotas-invalida")
     aba_ativa(pg, "optativas"); espera_hash(pg, "#/optativas")
     expect(pg.locator("#anuncio")).to_contain_text("Endereço não reconhecido; você está em Optativas")
-    assert pg.evaluate("history.length") == 1
+    assert pg.evaluate("history.length") == n0                                            # replaceState: nenhuma entrada nova
     n = pg.evaluate("history.length")
     pg.evaluate("location.hash = '#/grade/demais'")                                       # durante o uso: troca o registro
     espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
@@ -4947,8 +4948,9 @@ def t_rotas_periodo(b):
     aba_ativa(pg, "cronograma")
     expect(pg.locator('#painel [data-cperiodo="2027/1"]')).to_have_attribute("aria-pressed", "true")
     assert ls(pg, "cronoPeriodo") == "2027/1" and hash_(pg) == "#/cronograma/2027-1"
+    n0 = pg.evaluate("history.length")
     pg.click('#painel [data-cperiodo="2027/2"]'); espera_hash(pg, "#/cronograma/2027-2")
-    assert pg.evaluate("history.length") == 1                                            # trocar de período não empilha
+    assert pg.evaluate("history.length") == n0                                           # trocar de período não empilha
     pg.evaluate("location.hash = '#/cronograma/2031-2'")
     espera_hash(pg, "#/cronograma/2027-2")
     expect(pg.locator('#painel [data-cperiodo="2027/2"]')).to_have_attribute("aria-pressed", "true")
