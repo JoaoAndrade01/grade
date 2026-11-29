@@ -19,7 +19,7 @@ FIXTURES = TESTES / "fixtures"
 MOTORES = ("chromium", "firefox", "webkit")
 PUBLICO = ("index.html", "classico.html", "README.md", ".nojekyll", "docs", "js", "static")
 SUFIXOS_PUBLICOS = {".html", ".md", ".mmd", ".js", ".mjs", ".css", ".svg", ".png", ".ico",
-                    ".map", ".txt", ".ttf", ".otf", ".pfb", ".bcmap", ".wasm", ".ftl", ".json", ".fla"}
+                    ".map", ".txt", ".ttf", ".otf", ".pfb", ".bcmap", ".wasm", ".ftl", ".json", ".fla", ".webm"}
 
 
 def caminho_saida(valor):
