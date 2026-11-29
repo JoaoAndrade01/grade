@@ -2297,40 +2297,6 @@
 })();
 
 // ====================================================================================================================
-//  Diálogo de confirmação e clique fora · L3: js/recursos/dialogos.js
-// ====================================================================================================================
-(() => {
-  "use strict";
-  const G = window.Grade;
-  const { $ } = G;
-
-  // ---------- Diálogo de confirmação (substitui o confirm() nas ações destrutivas novas) ----------
-  function confirma({ titulo, texto, ok = "Confirmar" }) {
-    const d = $("#dlg-confirma");
-    if (typeof d.showModal !== "function") return Promise.resolve(window.confirm(`${titulo}\n\n${texto}`));
-    $("#dlg-confirma-titulo").textContent = titulo;
-    $("#dlg-confirma-texto").textContent = texto;
-    $("#dlg-confirma-ok").textContent = ok;
-    d.returnValue = "";
-    return new Promise((fim) => {
-      d.addEventListener("close", () => { const sim = d.returnValue === "ok"; d.returnValue = ""; fim(sim); }, { once: true });
-      d.showModal();
-    });
-  }
-  /** Fecha o diálogo modal com clique (ou toque) no fundo, fora da janela; começar o gesto dentro não conta. */
-  function fechaAoClicarFora(d, fecha = () => d.close()) {
-    const fora = (ev) => { const r = d.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
-    let comecouFora = false;
-    d.addEventListener("pointerdown", (ev) => { comecouFora = ev.target === d && fora(ev); });
-    d.addEventListener("click", (ev) => { if (comecouFora && ev.target === d && fora(ev)) fecha(); comecouFora = false; });
-  }
-  G.acoes.aoLigar(580, () => {
-    ["#dlg-periodo", "#dlg-confirma"].forEach((s) => fechaAoClicarFora($(s)));
-  });
-  Object.assign(G, { confirma, fechaAoClicarFora });
-})();
-
-// ====================================================================================================================
 //  Vista Grade (página inicial) e ferramentas · L3: js/vistas/grade.js
 // ====================================================================================================================
 (() => {
