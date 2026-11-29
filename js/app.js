@@ -46,27 +46,14 @@
  *    Grade.acoes.liga()  registro.js: instala os ouvintes e as cadeias, na ordem do antigo liga()
  *
  *  MAPA (bloco → arquivo de destino no L3 · linhas neste arquivo)
- *    75–275      js/recursos/paleta.js              Paleta do pincel, consulta por toque e editor de tags
- *    277–416     js/recursos/destaque.js            Destaque de requisitos (Trilha) e pressão longa
- *    418–581     js/recursos/foco.js                Foco: fase do curso, previsão de formatura e botão Foco
- *    583–655     js/recursos/progresso-legenda.js   Progresso por grupo, legenda e números da livre escolha
- *    657–800     js/recursos/periodos.js            Edição do planejamento: períodos, novo período e excluir período
- *    802–1064    js/recursos/detalhes.js            Detalhes da disciplina (painel lateral e folha)
- *    1066–1486   js/recursos/importar.js            Importar do SIGA (PDFs) e carregar perfil pronto
- *    1488–1645   js/recursos/perfil-edicao.js       Perfil: exportar, aviso do perfil salvo, criar e editar
- *    1647–1710   js/recursos/privacidade.js         Privacidade
- *    1712–1985   js/recursos/marcacoes.js           Registrar marcações (aprovações registradas por você)
- *    1987–2181   js/recursos/configuracoes.js       Configurações
- *    2183–2258   js/recursos/atalhos.js             Barra de atalhos e tema
- *    2260–2297   js/recursos/referencias.js         Referências
- *    2299–2331   js/recursos/dialogos.js            Diálogo de confirmação e clique fora
- *    2333–2476   js/vistas/grade.js                 Vista Grade (página inicial) e ferramentas
- *    2478–2581   js/vistas/linha-do-tempo.js        Vista Linha do tempo
- *    2583–2735   js/vistas/optativas.js             Vista Optativas
- *    2737–3114   js/vistas/cronograma.js            Vista Cronograma e planejamento
- *    3116–3420   js/vistas/pedidos.js               Vista Equivalências e Extensão / ACE
- *    3422–3530   js/vistas/conquistas.js            Vista Conquistas
- *    3532–3551   fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
+ *    62–324      js/recursos/detalhes.js            Detalhes da disciplina (painel lateral e folha)
+ *    326–746     js/recursos/importar.js            Importar do SIGA (PDFs) e carregar perfil pronto
+ *    748–905     js/recursos/perfil-edicao.js       Perfil: exportar, aviso do perfil salvo, criar e editar
+ *    907–970     js/recursos/privacidade.js         Privacidade
+ *    972–1245    js/recursos/marcacoes.js           Registrar marcações (aprovações registradas por você)
+ *    1247–1441   js/recursos/configuracoes.js       Configurações
+ *    1443–1747   js/vistas/pedidos.js               Vista Equivalências e Extensão / ACE
+ *    1749–1768   fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
  *
  *  PRIVACIDADE: o index.html tem Content-Security-Policy com connect-src 'self' — o navegador
  *  bloqueia qualquer envio para outro endereço. Não adicione scripts, fontes ou APIs externas.
