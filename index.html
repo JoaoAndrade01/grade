@@ -17,11 +17,15 @@
   <!-- Tema claro/escuro: síncrono e antes de tudo, para não piscar o tema errado (a CSP bloqueia script inline). -->
   <script src="js/tema.js"></script>
   <!--
-    Ordem de carga (ver docs/ARQUITETURA.md):
-      1. Dados do curso (públicos, versionados): currículo, catálogo de optativas, horários e guia.
-      2. eci.js: experiências didáticas (com as setas de requisitos delas).
-      3. progresso.js e conquistas.js: cálculo do progresso, da fase e dos selos sem DOM (também rodam no Node, nos testes).
-      4. app.js: modelo + telas. Só por file:// tenta carregar perfil/perfil.js (opcional, fora do git).
+    Ordem de carga (ver docs/ARQUITETURA.md). Scripts clássicos com defer, ligados pelo espaço de nomes window.Grade:
+      1. js/nucleo/: registro, utilitários, constantes, estado, modelo, peças, casca e rotas (nada lê os dados na carga).
+      2. Dados do curso (públicos, versionados): currículo, catálogo de optativas, horários e guia.
+      3. eci.js: experiências didáticas (com as setas de requisitos delas).
+      4. progresso.js e conquistas.js: cálculo do progresso, da fase e dos selos sem DOM (também rodam no Node, nos testes).
+      5. js/recursos/ e js/vistas/: painéis, diálogos e telas (no L1 da refatoração, o código ainda está em app.js).
+      6. app.js: o que ainda não saiu para recursos e vistas, e a cola de "A ECI por trás da Grade".
+      7. iniciar.js, por último: lê o estado (só por file:// tenta carregar perfil/perfil.js, opcional, fora do git),
+         monta o modelo, liga os eventos e desenha.
     siga.js e pdf.js são carregados ao ler PDFs, na importação ou nas experiências didáticas.
   -->
   <script src="js/nucleo/registro.js" defer></script>
@@ -31,6 +35,7 @@
   <script src="js/nucleo/modelo.js" defer></script>
   <script src="js/nucleo/pecas.js" defer></script>
   <script src="js/nucleo/casca.js" defer></script>
+  <script src="js/nucleo/rotas.js" defer></script>
   <script src="js/icones.js" defer></script>
   <script src="js/database.js" defer></script>
   <script src="js/optativas.js" defer></script>
@@ -39,6 +44,26 @@
   <script src="js/eci.js" defer></script>
   <script src="js/progresso.js" defer></script>
   <script src="js/conquistas.js" defer></script>
+  <script src="js/recursos/paleta.js" defer></script>
+  <script src="js/recursos/destaque.js" defer></script>
+  <script src="js/recursos/foco.js" defer></script>
+  <script src="js/recursos/progresso-legenda.js" defer></script>
+  <script src="js/recursos/periodos.js" defer></script>
+  <script src="js/recursos/detalhes.js" defer></script>
+  <script src="js/recursos/importar.js" defer></script>
+  <script src="js/recursos/perfil-edicao.js" defer></script>
+  <script src="js/recursos/privacidade.js" defer></script>
+  <script src="js/recursos/marcacoes.js" defer></script>
+  <script src="js/recursos/configuracoes.js" defer></script>
+  <script src="js/recursos/atalhos.js" defer></script>
+  <script src="js/recursos/referencias.js" defer></script>
+  <script src="js/recursos/dialogos.js" defer></script>
+  <script src="js/vistas/grade.js" defer></script>
+  <script src="js/vistas/linha-do-tempo.js" defer></script>
+  <script src="js/vistas/optativas.js" defer></script>
+  <script src="js/vistas/cronograma.js" defer></script>
+  <script src="js/vistas/pedidos.js" defer></script>
+  <script src="js/vistas/conquistas.js" defer></script>
   <script src="js/app.js" defer></script>
   <script src="js/iniciar.js" defer></script>
 </head>
