@@ -51,7 +51,7 @@
 (async () => {
   "use strict";
   // Espaço de nomes da Grade (js/nucleo/registro.js): vistas, recursos e ações.
-  const G = window.Grade, SEGUE = G.acoes.SEGUE;
+  const G = window.Grade, SEGUE = G.acoes.SEGUE; const S = (G.estado = G.estado || {});   // estado mutável (era `let` deste IIFE)
 
   // ---------- Constantes ----------
   const STORE = "gradeECI.v2.";
@@ -138,7 +138,7 @@
   const rotulo = (ico, txt) => `${ico}<span class="rot">${txt}</span>`;
   /** Aparência Minimalista: cartões só com o nome e o ícone de estado; ferramentas atrás do ⋯; sem detalhamento. */
   const minimalista = () => !!window.TEMA && window.TEMA.aparencia() === "minimalista";
-  let ferrAberto = false;            // painel ⋯ das ferramentas (Minimalista), só nesta visita
+  S.ferrAberto = false;            // painel ⋯ das ferramentas (Minimalista), só nesta visita
   const focaTitulo = (el) => { if (!el) return null; el.tabIndex = -1; return el; };
   const objeto = (v) => v != null && typeof v === "object" && !Array.isArray(v);
   const texto = (v) => typeof v === "string";
@@ -298,11 +298,11 @@
 
   // ---------- Estado ----------
   // Ordem de prioridade do perfil: importado pelo app (localStorage) > perfil/perfil.js > nenhum.
-  const avisosPerfil = new Map();
+  S.avisosPerfil = new Map();
   function perfilOuAviso(p, origem) {
     const erro = erroPerfil(p);
     if (!erro) return p;
-    avisosPerfil.set(origem, erro);
+    S.avisosPerfil.set(origem, erro);
     return null;
   }
   function lerPerfilSalvo(chave, origem) {
@@ -311,155 +311,155 @@
     if (salvo == null) return null;
     try { return perfilOuAviso(JSON.parse(salvo), origem); }
     catch {
-      avisosPerfil.set(origem, "JSON inválido");
+      S.avisosPerfil.set(origem, "JSON inválido");
       return null;
     }
   }
   if (location.protocol === "file:" && window.PERFIL === undefined) {
     await carregaScript("perfil/perfil.js").catch(() => { /* arquivo local opcional */ });
   }
-  const perfilArquivo = window.PERFIL === undefined ? null : perfilOuAviso(window.PERFIL, "perfil/perfil.js");
+  S.perfilArquivo = window.PERFIL === undefined ? null : perfilOuAviso(window.PERFIL, "perfil/perfil.js");
   const perfilLocalAntigo = () => lerPerfilSalvo("perfil", "perfil antigo do navegador");
-  let perfilImportado = lerPerfilSalvo("perfilImportado", "perfil importado");
-  let perfil = perfilImportado || perfilArquivo || perfilLocalAntigo();
-  let tags = load("tags", null, tagsValidas) || (perfil && perfil.tags) || clone(TAGS_PADRAO);
+  S.perfilImportado = lerPerfilSalvo("perfilImportado", "perfil importado");
+  S.perfil = S.perfilImportado || S.perfilArquivo || perfilLocalAntigo();
+  S.tags = load("tags", null, tagsValidas) || (S.perfil && S.perfil.tags) || clone(TAGS_PADRAO);
   // marcações feitas com o pincel: código -> id da tag ("" = sem tag)
-  let marcacoes = load("marcacoes", null, marcacoesValidas) || (perfil && perfil.marcacoes) || (() => {
+  S.marcacoes = load("marcacoes", null, marcacoesValidas) || (S.perfil && S.perfil.marcacoes) || (() => {
     const antigo = load("manual", {}, objeto); const m = {};   // migra o "✎ Marcar" da versão anterior
     Object.keys(antigo).filter(codigo).forEach((c) => { m[c] = antigo[c] === "aprovado" ? "aprovada" : ""; });
     return m;
   })();
-  tags = normalizaTags(migraTags(tags, marcacoes));
+  S.tags = normalizaTags(migraTags(S.tags, S.marcacoes));
   try {   // grava a conversão das tags salvas neste navegador (a marcação continua apontando para o mesmo id)
     const salvas = localStorage.getItem(STORE + "tags");
-    if (salvas && tagsValidas(JSON.parse(salvas)) && salvas !== JSON.stringify(tags)) localStorage.setItem(STORE + "tags", JSON.stringify(tags));
+    if (salvas && tagsValidas(JSON.parse(salvas)) && salvas !== JSON.stringify(S.tags)) localStorage.setItem(STORE + "tags", JSON.stringify(S.tags));
   } catch (e) { /* armazenamento indisponível: a conversão vale só nesta visita */ }
-  let pincel = null;                 // id da tag selecionada para pintar (null = clique abre detalhes)
-  let cadeado = load("cadeado", false, (v) => typeof v === "boolean"); // protege as cursadas contra alterações manuais
+  S.pincel = null;                 // id da tag selecionada para pintar (null = clique abre detalhes)
+  S.cadeado = load("cadeado", false, (v) => typeof v === "boolean"); // protege as cursadas contra alterações manuais
   // Barra do topo: atalhos fixados em Configurações (todos começam desafixados) e o seletor de modo.
   const ATALHOS = ["perfil", "importar", "tema", "privacidade", "referencias", "tags"];
-  let atalhos = load("atalhos", [], (v) => listaDe(v, (x) => ATALHOS.includes(x)));
-  let ocultarSeletor = load("ocultarSeletor", false, (v) => typeof v === "boolean");
-  let celTab = null;                 // célula do cronograma que entra na ordem de Tab (foco móvel)
-  let consultado = null;             // toque: cartão consultado, à espera do segundo toque que marca
-  let seletorECI = false;            // paleta "ECI por trás" (só nesta visita): destaca os cartões com experiência
+  S.atalhos = load("atalhos", [], (v) => listaDe(v, (x) => ATALHOS.includes(x)));
+  S.ocultarSeletor = load("ocultarSeletor", false, (v) => typeof v === "boolean");
+  S.celTab = null;                 // célula do cronograma que entra na ordem de Tab (foco móvel)
+  S.consultado = null;             // toque: cartão consultado, à espera do segundo toque que marca
+  S.seletorECI = false;            // paleta "ECI por trás" (só nesta visita): destaca os cartões com experiência
   // Trilha dos requisitos na Grade (chave `destaque`): "segurar" (Ao segurar, padrão), "foco" (Ao passar o mouse, o antigo
   // "Em foco") ou "desligado". Migração pela regra literal: sem a chave, vale "segurar" (nada é gravado); "foco" e
   // "desligado" salvos continuam. A cadeia antiga `setas` migra (Ocultas → Desligado; Disciplina em foco e Todas → "foco")
   // e sai do objeto salvo.
   const TRILHAS = ["desligado", "segurar", "foco"];
-  let exibir = Object.assign({ codigo: true, notas: false, dificuldade: false, presenca: false, plano: false, situacao: true, destaque: "segurar" }, load("exibir", {}));
-  if (Object.prototype.hasOwnProperty.call(exibir, "setas")) {
-    if (!TRILHAS.includes(load("exibir", {}).destaque)) exibir.destaque = exibir.setas === "ocultas" ? "desligado" : "foco";
-    delete exibir.setas; save("exibir", exibir);
+  S.exibir = Object.assign({ codigo: true, notas: false, dificuldade: false, presenca: false, plano: false, situacao: true, destaque: "segurar" }, load("exibir", {}));
+  if (Object.prototype.hasOwnProperty.call(S.exibir, "setas")) {
+    if (!TRILHAS.includes(load("exibir", {}).destaque)) S.exibir.destaque = S.exibir.setas === "ocultas" ? "desligado" : "foco";
+    delete S.exibir.setas; save("exibir", S.exibir);
   }
-  if (!TRILHAS.includes(exibir.destaque)) exibir.destaque = "segurar";
-  let filtroNivel = load("filtroNivel", [], (v) => listaDe(v, numero));   // níveis de dificuldade em destaque (vazio = todos)
-  let progressoAberto = load("progressoAberto", false);
+  if (!TRILHAS.includes(S.exibir.destaque)) S.exibir.destaque = "segurar";
+  S.filtroNivel = load("filtroNivel", [], (v) => listaDe(v, numero));   // níveis de dificuldade em destaque (vazio = todos)
+  S.progressoAberto = load("progressoAberto", false);
   // Foco (Planejador): ficam Grade, Linha do tempo e Cronograma; o concluído some e aparecem a fase e as conquistas.
-  let foco = load("foco", false, (v) => typeof v === "boolean");
-  let tom = load("tom", "zoeira", (v) => v === "zoeira" || v === "discreto");
+  S.foco = load("foco", false, (v) => typeof v === "boolean");
+  S.tom = load("tom", "zoeira", (v) => v === "zoeira" || v === "discreto");
   const VISTAS_FOCO = ["grade", "timeline", "cronograma", "conquistas"];
   const NOMES_VISTA = { optativas: "Optativas", pedidos: "Equivalências e Extensão / ACE", eci: "A ECI por trás da Grade", conquistas: "Conquistas" };
   // Aba Conquistas (Planejador): com o Foco ligado e, se Configurações → Conquistas permitir, também fora do Foco.
-  let conquistasFora = load("conquistasFora", false, (v) => typeof v === "boolean");
+  S.conquistasFora = load("conquistasFora", false, (v) => typeof v === "boolean");
   // Filtro da estante (Todas | Obtidas | Faltam): só esconde cartões por CSS; padrão "todas".
   const FILTROS_CQ = ["todas", "obtidas", "faltam"];
-  let filtroCq = load("filtroConquistas", "todas", (v) => FILTROS_CQ.includes(v));
-  const focoAtivo = () => foco && !modoClassico && !!perfil;
-  const abaConquistas = () => !modoClassico && (focoAtivo() || conquistasFora);
-  let infoLivreAberta = false;      // explicação dos números da livre escolha (ⓘ do detalhamento), só nesta visita
+  S.filtroCq = load("filtroConquistas", "todas", (v) => FILTROS_CQ.includes(v));
+  const focoAtivo = () => S.foco && !S.modoClassico && !!S.perfil;
+  const abaConquistas = () => !S.modoClassico && (focoAtivo() || S.conquistasFora);
+  S.infoLivreAberta = false;      // explicação dos números da livre escolha (ⓘ do detalhamento), só nesta visita
   // Modo clássico (padrão ao abrir): só a grade inteira numa tela e a paleta para pintar.
   // Desligado = modo Planejador, com as abas (linha do tempo, optativas, cronograma, pedidos).
   const abrirNoModoClassico = new URLSearchParams(window.location.search).get("modo") === "classico";
-  let modoClassico = abrirNoModoClassico || load("modoClassico", true);
-  let creditosManuais = load("creditos", {}, (v) => objeto(v)
+  S.modoClassico = abrirNoModoClassico || load("modoClassico", true);
+  S.creditosManuais = load("creditos", {}, (v) => objeto(v)
     && Object.entries(v).every(([k, n]) => Object.hasOwn(CATS, k) && numero(n))); // categoria -> créditos extras
-  let plano = { periodos: {}, novos: [], ...load("plano", {}, planoValido) }; // edições de planejamento
+  S.plano = { periodos: {}, novos: [], ...load("plano", {}, planoValido) }; // edições de planejamento
   // Aprovações registradas por você no navegador: lidas item a item (um item inválido não derruba o plano inteiro).
-  let avisoDeclaradas = "";
-  if (plano.aprovacoesDeclaradas !== undefined) {
-    const lidas = window.PROGRESSO.normalizaDeclaradas(plano.aprovacoesDeclaradas);
-    if (lidas.ignoradas) avisoDeclaradas = `${lidas.ignoradas} ${lidas.ignoradas === 1 ? "aprovação registrada por você foi ignorada" : "aprovações registradas por você foram ignoradas"} por formato inválido.`;
-    if (Array.isArray(plano.aprovacoesDeclaradas)) plano.aprovacoesDeclaradas = lidas.itens; else delete plano.aprovacoesDeclaradas;
+  S.avisoDeclaradas = "";
+  if (S.plano.aprovacoesDeclaradas !== undefined) {
+    const lidas = window.PROGRESSO.normalizaDeclaradas(S.plano.aprovacoesDeclaradas);
+    if (lidas.ignoradas) S.avisoDeclaradas = `${lidas.ignoradas} ${lidas.ignoradas === 1 ? "aprovação registrada por você foi ignorada" : "aprovações registradas por você foram ignoradas"} por formato inválido.`;
+    if (Array.isArray(S.plano.aprovacoesDeclaradas)) S.plano.aprovacoesDeclaradas = lidas.itens; else delete S.plano.aprovacoesDeclaradas;
   }
-  let vistaAtual = load("vista", perfil ? "timeline" : "grade");   // aba do Planejador
-  let filtros = Object.assign({ busca: "", grupo: "2", prefixo: "", liberadas: false, ocultarFeitas: true, cabe: false, alvo: "", ativas: true, acesas: false }, load("filtros", {}));
-  let cronoPeriodo = load("cronoPeriodo", null);
-  let cronoSel = null;
-  let cronoSlot = null;   // célula escolhida para "busca por horário"
-  let proposta = null;    // { periodo, itens: [{code, horarios}] }
-  let M = null; // modelo calculado (ver montaModelo)
+  S.vistaAtual = load("vista", S.perfil ? "timeline" : "grade");   // aba do Planejador
+  S.filtros = Object.assign({ busca: "", grupo: "2", prefixo: "", liberadas: false, ocultarFeitas: true, cabe: false, alvo: "", ativas: true, acesas: false }, load("filtros", {}));
+  S.cronoPeriodo = load("cronoPeriodo", null);
+  S.cronoSel = null;
+  S.cronoSlot = null;   // célula escolhida para "busca por horário"
+  S.proposta = null;    // { periodo, itens: [{code, horarios}] }
+  S.M = null; // modelo calculado (ver montaModelo)
 
   // Listas editáveis no app (o navegador guarda as edições até exportar)
-  const getEq = () => plano.equivalencias || (perfil && perfil.equivalencias) || [];
-  const getExt = () => plano.extensao || (perfil && perfil.extensao) || [];
+  const getEq = () => S.plano.equivalencias || (S.perfil && S.perfil.equivalencias) || [];
+  const getExt = () => S.plano.extensao || (S.perfil && S.perfil.extensao) || [];
   /** Aprovações registradas por você (plano sobre perfil), um item por código: vale o último. */
-  const getDecl = () => window.PROGRESSO.normalizaDeclaradas(plano.aprovacoesDeclaradas || (perfil && perfil.aprovacoesDeclaradas) || []).itens;
-  function setLista(chave, arr) { plano[chave] = arr; save("plano", plano); montaModelo(); render(); }
+  const getDecl = () => window.PROGRESSO.normalizaDeclaradas(S.plano.aprovacoesDeclaradas || (S.perfil && S.perfil.aprovacoesDeclaradas) || []).itens;
+  function setLista(chave, arr) { S.plano[chave] = arr; save("plano", S.plano); montaModelo(); render(); }
 
   // ---------- Modelo ----------
   function montaModelo() {
-    const cursoId = perfil && perfil.curso != null ? perfil.curso : 1;
+    const cursoId = S.perfil && S.perfil.curso != null ? S.perfil.curso : 1;
     const grade = ((window.courses || [])[cursoId] || []).map((c, i) =>
       Object.assign({}, c, { idx: i, category: c.category || 1 }));
     const codigosGrade = new Set(grade.map((c) => c.code).filter(Boolean));
     const catalogo = ((window.optativas || {})[cursoId] || []).filter((o) => !codigosGrade.has(o.code));
-    const removidos = new Set(plano.removidos || []);
-    const base = ((perfil && perfil.periodos) || []).filter((p) => !(p.planejado && removidos.has(p.nome))).map((p) => ({ ...p }));
-    (plano.novos || []).forEach((n) => { if (!base.some((p) => p.nome === n.nome)) base.push({ disciplinas: [], ...n }); });
-    const r = montaRegistros({ grade, catalogo, periodos: base, editados: plano.periodos, pedidos: getEq(), declaradas: getDecl() });
+    const removidos = new Set(S.plano.removidos || []);
+    const base = ((S.perfil && S.perfil.periodos) || []).filter((p) => !(p.planejado && removidos.has(p.nome))).map((p) => ({ ...p }));
+    (S.plano.novos || []).forEach((n) => { if (!base.some((p) => p.nome === n.nome)) base.push({ disciplinas: [], ...n }); });
+    const r = montaRegistros({ grade, catalogo, periodos: base, editados: S.plano.periodos, pedidos: getEq(), declaradas: getDecl() });
     const ref = (window.horarios || {})[cursoId] || null;
     const guia = (window.guia || {})[cursoId] || null;
-    const boa = (perfil && perfil.boa) || null;
-    M = { grade, catalogo, cursoId, ref, guia, boa, ...r };
+    const boa = (S.perfil && S.perfil.boa) || null;
+    S.M = { grade, catalogo, cursoId, ref, guia, boa, ...r };
   }
   /** Semestre real de um registro do modelo (js/progresso.js). */
-  const semestreDoRegistro = (r) => window.PROGRESSO.semestreDoRegistro(r, M.periodos);
+  const semestreDoRegistro = (r) => window.PROGRESSO.semestreDoRegistro(r, S.M.periodos);
 
   /** Status vindo só do perfil (histórico, período atual, planos e pedidos), sem as marcações do pincel. */
   function statusPerfil(code) {
-    return window.PROGRESSO.statusDosRegistros(M.regs[code], !!M.pendEq[code]);
+    return window.PROGRESSO.statusDosRegistros(S.M.regs[code], !!S.M.pendEq[code]);
   }
-  const tagPorId = (id) => tags.find((t) => t.id === id) || null;
+  const tagPorId = (id) => S.tags.find((t) => t.id === id) || null;
   const statusDaTag = (id) => { const t = tagPorId(id); return t ? t.status : "pendente"; };
-  const aprovacaoManual = (code) => Object.hasOwn(marcacoes, code) && statusDaTag(marcacoes[code]) === "aprovado";
+  const aprovacaoManual = (code) => Object.hasOwn(S.marcacoes, code) && statusDaTag(S.marcacoes[code]) === "aprovado";
   /** Fonte da aprovação (importado, previsto, pincel ou null) para fase e selos; a barra segue `statusDe`. */
-  const fonteDe = (code) => window.PROGRESSO.fonteDaAprovacao(M.regs[code],
-    Object.hasOwn(marcacoes, code) ? statusDaTag(marcacoes[code]) : undefined);
+  const fonteDe = (code) => window.PROGRESSO.fonteDaAprovacao(S.M.regs[code],
+    Object.hasOwn(S.marcacoes, code) ? statusDaTag(S.marcacoes[code]) : undefined);
   /** Status efetivo: a marcação do pincel, se houver, vence o perfil. */
   function statusDe(code) {
-    if (Object.prototype.hasOwnProperty.call(marcacoes, code)) return statusDaTag(marcacoes[code]);
+    if (Object.prototype.hasOwnProperty.call(S.marcacoes, code)) return statusDaTag(S.marcacoes[code]);
     return statusPerfil(code);
   }
   /** Tag exibida: a marcada pelo usuário ou a deduzida do perfil. */
   function tagDe(code) {
-    if (Object.prototype.hasOwnProperty.call(marcacoes, code)) return tagPorId(marcacoes[code]);
+    if (Object.prototype.hasOwnProperty.call(S.marcacoes, code)) return tagPorId(S.marcacoes[code]);
     const s = statusPerfil(code);
     if (s === "reprovado") {
       // reprovação no período atual = "reprovação esperada"
-      const atual = M.periodos.find((p) => p.tipo === "atual");
-      const r = (M.regs[code] || []).find((x) => x.status === "reprovado" && atual && x.pi === atual.pi);
+      const atual = S.M.periodos.find((p) => p.tipo === "atual");
+      const r = (S.M.regs[code] || []).find((x) => x.status === "reprovado" && atual && x.pi === atual.pi);
       return r ? COR_STATUS.reprovado : null;   // cor reserva: nenhuma tag tem o tipo "reprovado"
     }
     if (s === "pendente") return null;   // "Não conta" só pinta o que a pessoa marcou
-    return tags.find((t) => t.status === s) || COR_STATUS[s] || null;
+    return S.tags.find((t) => t.status === s) || COR_STATUS[s] || null;
   }
   // Registros em ordem fixa (ordemDosRegistros), não na ordem dos períodos: o último é o mais recente.
-  const emOrdemFixa = (code) => (M.regs[code] || []).slice().sort((a, b) => window.PROGRESSO.ordemDosRegistros(a, b, M.periodos));
+  const emOrdemFixa = (code) => (S.M.regs[code] || []).slice().sort((a, b) => window.PROGRESSO.ordemDosRegistros(a, b, S.M.periodos));
   const notaDe = (code) => {
     const r = emOrdemFixa(code).filter((x) => concluido(x.status)).pop();
     return r ? r.nota : null;
   };
   /** Nome do período de um registro; a declarada usa o semestre informado (ou nenhum). */
-  const nomeDoRegistro = (r) => M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || null) : M.periodos[r.pi]?.nome;
+  const nomeDoRegistro = (r) => S.M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || null) : S.M.periodos[r.pi]?.nome;
   const periodoDe = (code, filtro) => emOrdemFixa(code).filter((r) => filtro(r.status)).map(nomeDoRegistro).filter(Boolean);
 
   // A marcação manual simula aprovação mesmo sem uma data no histórico.
   /** O registro do perfil (com data) cumpre o requisito neste semestre, sem contar a marcação manual. */
   // Transferida (D-08): vale o semestre original (`aprovadaEm`); sem ele, só períodos de anos posteriores ao do bloco.
   function registroCumpre(code, semestre, aceitaMesmoSemestre = false) {
-    return window.PROGRESSO.registroCumpre(M.regs[code], M.periodos, semestre, aceitaMesmoSemestre);
+    return window.PROGRESSO.registroCumpre(S.M.regs[code], S.M.periodos, semestre, aceitaMesmoSemestre);
   }
   function requisitoCumprido(code, semestre, aceitaMesmoSemestre = false) {
     return aprovacaoManual(code) || registroCumpre(code, semestre, aceitaMesmoSemestre);
@@ -469,17 +469,17 @@
    * do perfil não cumpriria o requisito no período em que a disciplina aparece (sem período: o perfil não ter aprovação).
    */
   function requisitosPorMarcacao(code) {
-    const i = M.info(code); if (!i) return [];
-    const semestres = (M.regs[code] || []).map(semestreDoRegistro).filter((x) => x != null);
+    const i = S.M.info(code); if (!i) return [];
+    const semestres = (S.M.regs[code] || []).map(semestreDoRegistro).filter((x) => x != null);
     const so = (r, coreq) => aprovacaoManual(r) && (semestres.length
       ? semestres.some((sem) => !registroCumpre(r, sem, coreq)) : statusPerfil(r) !== "aprovado");
     return i.req.filter((r) => so(r, false)).concat(i.coreq.filter((r) => so(r, true)));
   }
   /** Requisitos (P e C) de `code` cumpridos por uma aprovação registrada por você (sem registro importado nem pincel). */
-  const requisitosPorDeclarada = (code) => { const i = M.info(code); return i ? i.req.concat(i.coreq).filter((r) => !aprovacaoManual(r) && fonteDe(r) === "declarado") : []; };
+  const requisitosPorDeclarada = (code) => { const i = S.M.info(code); return i ? i.req.concat(i.coreq).filter((r) => !aprovacaoManual(r) && fonteDe(r) === "declarado") : []; };
   function avisos(code, semestre) {
-    const i = M.info(code); if (!i) return [];
-    return i.req.filter((r) => !requisitoCumprido(r, semestre)).map((r) => window.PROGRESSO.declaradaSemSemestreEm(M.regs[r], M.periodos, semestre)
+    const i = S.M.info(code); if (!i) return [];
+    return i.req.filter((r) => !requisitoCumprido(r, semestre)).map((r) => window.PROGRESSO.declaradaSemSemestreEm(S.M.regs[r], S.M.periodos, semestre)
       ? `Requisito ${r} registrado por você sem semestre: não dá para saber se foi antes deste período.`
       : `Requisito ${r} não cumprido antes deste período`)
       .concat(i.coreq.filter((r) => !requisitoCumprido(r, semestre, true)).map((r) => `Co-requisito ${r} não cumprido até este período`));
@@ -491,20 +491,20 @@
   const paridade = (nome) => { const m = /\/(\d)\s*$/.exec(nome || ""); return m ? (m[1] === "1" ? "impar" : "par") : null; };
   const ofertaDe = (code, nome) => {
     const par = paridade(nome);
-    return (M.ref && par && M.ref[par] && M.ref[par][code]) || null;
+    return (S.M.ref && par && S.M.ref[par] && S.M.ref[par][code]) || null;
   };
   // Guia (dificuldade/presença/comentários)
-  const guiaDe = (code) => (M.guia && M.guia.disciplinas && M.guia.disciplinas[code]) || null;
+  const guiaDe = (code) => (S.M.guia && S.M.guia.disciplinas && S.M.guia.disciplinas[code]) || null;
   const PRESENCA = { com: "com presença", sem: "sem presença", depende: "presença: depende" };
   function seloGuia(code, curto) {
     const g = guiaDe(code); if (!g || !g.nivel) return "";
-    const n = M.guia.niveis[g.nivel];
+    const n = S.M.guia.niveis[g.nivel];
     return `<span class="nivel" title="${esc(n.nome)}: ${esc(n.texto)}${g.presenca ? " · " + esc(PRESENCA[g.presenca]) : ""}">${n.emoji}${curto ? "" : " " + esc(n.nome)}</span>`;
   }
   const textoPresenca = (code) => { const g = guiaDe(code); return g && g.presenca ? PRESENCA[g.presenca] : ""; };
 
   // Eletiva "ativa" = tem turma na referência (Notion) em algum semestre
-  const paridadesOferta = (code) => ["impar", "par"].filter((k) => M.ref && M.ref[k] && M.ref[k][code]);
+  const paridadesOferta = (code) => ["impar", "par"].filter((k) => S.M.ref && S.M.ref[k] && S.M.ref[k][code]);
   /**
    * Aviso de oferta para uma obrigatória da ECI (fora do ciclo básico) planejada no período `nome`.
    * Só compara paridades quando o período está no formato AAAA/1 ou AAAA/2; sem referência em nenhuma
@@ -512,8 +512,8 @@
    * @returns {{curto: string, texto: string} | null}
    */
   function avisoOferta(code, nome) {
-    if (M.cursoId !== 1 || !M.ref) return null;
-    const c = M.curr[code];
+    if (S.M.cursoId !== 1 || !S.M.ref) return null;
+    const c = S.M.curr[code];
     if (!c || c.category !== 1 || CICLO_BASICO.has(code)) return null;
     const pars = paridadesOferta(code);
     if (!pars.length) return { curto: "Sem oferta de referência", texto: "Sem oferta de referência. Confira no SIGA." };
@@ -525,7 +525,7 @@
   const ativa = (code) => paridadesOferta(code).length > 0;
   // Choques de uma lista de horários com as disciplinas já no período (exceto "ignorar")
   function chocaCom(horarios, nome, ignorar) {
-    const p = M.periodos.find((x) => x.nome === nome); if (!p) return [];
+    const p = S.M.periodos.find((x) => x.nome === nome); if (!p) return [];
     const cel = parseHorarios(horarios);
     return p.itens.filter((it) => it.alvo !== ignorar && it.code !== ignorar && it.status !== "reprovado" && [...it.cel].some((c) => cel.has(c))).map((it) => it.code);
   }
@@ -549,11 +549,11 @@
       porCodigo.set(item.code, periodos);
     }
 
-    new Set([...Object.keys(M.regs), ...Object.keys(marcacoes)]).forEach((code) => {
-      if (M.consumidas.has(code) || statusDe(code) !== "aprovado") return;
-      const info = M.info(code);
+    new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)]).forEach((code) => {
+      if (S.M.consumidas.has(code) || statusDe(code) !== "aprovado") return;
+      const info = S.M.info(code);
       if (info?.category != 5) return;
-      const registros = (M.regs[code] || []).filter((r) => r.status === "aprovado");
+      const registros = (S.M.regs[code] || []).filter((r) => r.status === "aprovado");
       if (!registros.length) {
         inclui({ code, nome: info.name, horas: valorCat(info), semestre: null, historico: true, origem: "pincel" });
       }
@@ -608,10 +608,10 @@
     const t = {};
     // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · anal = pedido em análise
     for (const k in CATS) t[k] = { total: 0, ok: 0, prev: 0, plan: 0, cur: 0, anal: 0 };
-    M.grade.forEach((c) => { if (t[c.category]) t[c.category].total += c.credits; });
-    new Set([...Object.keys(M.regs), ...Object.keys(marcacoes), ...Object.keys(M.pendEq)]).forEach((code) => {
-      if (M.consumidas.has(code) || M.origensDispensa.has(code)) return;
-      const i = M.info(code); if (!i || !t[i.category]) return;
+    S.M.grade.forEach((c) => { if (t[c.category]) t[c.category].total += c.credits; });
+    new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes), ...Object.keys(S.M.pendEq)]).forEach((code) => {
+      if (S.M.consumidas.has(code) || S.M.origensDispensa.has(code)) return;
+      const i = S.M.info(code); if (!i || !t[i.category]) return;
       const T = t[i.category], v = valorCat(i), s = statusDe(code);
       if (i.category == 5 && s === "aprovado") return; // tratado por ocorrência
       if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
@@ -621,16 +621,16 @@
     t[5].ok = extensao.confirmadas.reduce((soma, a) => soma + a.horas, 0);
     t[5].aConfirmar = extensao.aConfirmar;
     getExt().forEach((a) => { if (a.status !== "validada") t[5].plan += Number(a.horas) || 0; });
-    for (const k in creditosManuais) if (t[k]) t[k].ok += Number(creditosManuais[k]) || 0;
+    for (const k in S.creditosManuais) if (t[k]) t[k].ok += Number(S.creditosManuais[k]) || 0;
     return t;
   }
 
   // Distribui as disciplinas feitas/planejadas pelos blocos genéricos ("Atividades Acad. Optativas" etc.)
   function preenchimentoBlocos() {
     const filas = {};
-    new Set([...Object.keys(M.regs), ...Object.keys(marcacoes)]).forEach((code) => {
-      if (M.curr[code] || M.consumidas.has(code) || M.origensDispensa.has(code)) return;
-      const i = M.info(code); if (!i) return;
+    new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)]).forEach((code) => {
+      if (S.M.curr[code] || S.M.consumidas.has(code) || S.M.origensDispensa.has(code)) return;
+      const i = S.M.info(code); if (!i) return;
       const s = statusDe(code); if (!(concluido(s) || emCurso(s))) return;
       if (i.category == 5 && s === "aprovado") return;
       (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s, f: FORCA[s] });
@@ -642,13 +642,13 @@
       const h = Number(a.horas) || 0;
       if (h && a.status !== "validada") (filas[5] = filas[5] || []).push({ code: null, name: a.nome || a.code || "atividade", v: h, s: "planejado", f: FORCA.planejado });
     });
-    for (const k in creditosManuais) {
-      const v = Number(creditosManuais[k]) || 0;
+    for (const k in S.creditosManuais) {
+      const v = Number(S.creditosManuais[k]) || 0;
       if (v) (filas[k] = filas[k] || []).push({ code: null, name: "créditos manuais", v, s: "aprovado", f: 5 });
     }
     for (const k in filas) filas[k].sort((a, b) => b.f - a.f);
     const fill = {};
-    M.grade.slice().sort((a, b) => a.semester - b.semester || a.idx - b.idx).forEach((c) => {
+    S.M.grade.slice().sort((a, b) => a.semester - b.semester || a.idx - b.idx).forEach((c) => {
       if (c.code) return;
       const fila = filas[c.category] || [];
       const f = { ok: 0, prev: 0, plan: 0, nomes: [] };
@@ -668,16 +668,16 @@
 
   // ---------- Edição do planejamento (fica no navegador até exportar) ----------
   function periodoBase(nome) {
-    return ((perfil && perfil.periodos) || []).find((p) => p.nome === nome) || (plano.novos || []).find((p) => p.nome === nome);
+    return ((S.perfil && S.perfil.periodos) || []).find((p) => p.nome === nome) || (S.plano.novos || []).find((p) => p.nome === nome);
   }
   function itensBrutos(nome) {
-    if (plano.periodos[nome]) return clone(plano.periodos[nome]);
+    if (S.plano.periodos[nome]) return clone(S.plano.periodos[nome]);
     const p = periodoBase(nome);
     return ((p && p.disciplinas) || []).map((r) => (typeof r === "string" ? { code: r } : clone(r)));
   }
   function gravaItens(nome, arr) {
-    plano.periodos[nome] = arr;
-    save("plano", plano);
+    S.plano.periodos[nome] = arr;
+    save("plano", S.plano);
     montaModelo(); render();
   }
   function adicionaAoPeriodo(nome, code) {
@@ -706,22 +706,22 @@
     if (!it.horarios.length) delete it.horarios;
     gravaItens(nome, arr);
   }
-  const periodosPlanejaveis = () => M.periodos.filter((p) => p.tipo !== "cursado");
-  const periodosFuturos = () => M.periodos.filter((p) => p.tipo === "planejado");
+  const periodosPlanejaveis = () => S.M.periodos.filter((p) => p.tipo !== "cursado");
+  const periodosFuturos = () => S.M.periodos.filter((p) => p.tipo === "planejado");
 
   function perfilExportado() {
-    const out = perfil ? clone(perfil) : { titulo: TITULO, curso: 1, periodos: [] };
-    const removidos = new Set(plano.removidos || []);
+    const out = S.perfil ? clone(S.perfil) : { titulo: TITULO, curso: 1, periodos: [] };
+    const removidos = new Set(S.plano.removidos || []);
     out.periodos = out.periodos.filter((p) => !(p.planejado && removidos.has(p.nome)));
-    (plano.novos || []).forEach((n) => { if (!out.periodos.some((p) => p.nome === n.nome)) out.periodos.push(Object.assign({}, n, { disciplinas: [] })); });
-    out.periodos.forEach((p) => { if (plano.periodos[p.nome]) p.disciplinas = clone(plano.periodos[p.nome]); });
-    if (plano.equivalencias) out.equivalencias = clone(plano.equivalencias);
-    if (plano.extensao) out.extensao = clone(plano.extensao);
-    if (plano.aprovacoesDeclaradas) {
-      if (plano.aprovacoesDeclaradas.length) out.aprovacoesDeclaradas = clone(plano.aprovacoesDeclaradas); else delete out.aprovacoesDeclaradas;
+    (S.plano.novos || []).forEach((n) => { if (!out.periodos.some((p) => p.nome === n.nome)) out.periodos.push(Object.assign({}, n, { disciplinas: [] })); });
+    out.periodos.forEach((p) => { if (S.plano.periodos[p.nome]) p.disciplinas = clone(S.plano.periodos[p.nome]); });
+    if (S.plano.equivalencias) out.equivalencias = clone(S.plano.equivalencias);
+    if (S.plano.extensao) out.extensao = clone(S.plano.extensao);
+    if (S.plano.aprovacoesDeclaradas) {
+      if (S.plano.aprovacoesDeclaradas.length) out.aprovacoesDeclaradas = clone(S.plano.aprovacoesDeclaradas); else delete out.aprovacoesDeclaradas;
     }
-    out.tags = clone(tags);
-    if (Object.keys(marcacoes).length) out.marcacoes = clone(marcacoes); else delete out.marcacoes;
+    out.tags = clone(S.tags);
+    if (Object.keys(S.marcacoes).length) out.marcacoes = clone(S.marcacoes); else delete out.marcacoes;
     return out;
   }
   function textoPerfil(obj) {
@@ -745,10 +745,10 @@
       ".\n// Salve como perfil/perfil.js (ignorado pelo git).\nwindow.PERFIL = " + linhas.join("\n") + ";\n";
   }
   function exportaPerfil() { baixa("perfil.js", textoPerfil(perfilExportado())); }
-  const temEdicoes = () => Object.keys(plano.periodos).length > 0 || (plano.novos || []).length > 0 || (plano.removidos || []).length > 0
-    || !!plano.equivalencias || !!plano.extensao || !!plano.aprovacoesDeclaradas
-    || JSON.stringify(marcacoes) !== JSON.stringify((perfil && perfil.marcacoes) || {})
-    || JSON.stringify(tags) !== JSON.stringify(normalizaTags(migraTags((perfil && perfil.tags) || TAGS_PADRAO, marcacoes)));
+  const temEdicoes = () => Object.keys(S.plano.periodos).length > 0 || (S.plano.novos || []).length > 0 || (S.plano.removidos || []).length > 0
+    || !!S.plano.equivalencias || !!S.plano.extensao || !!S.plano.aprovacoesDeclaradas
+    || JSON.stringify(S.marcacoes) !== JSON.stringify((S.perfil && S.perfil.marcacoes) || {})
+    || JSON.stringify(S.tags) !== JSON.stringify(normalizaTags(migraTags((S.perfil && S.perfil.tags) || TAGS_PADRAO, S.marcacoes)));
 
   // ---------- Renderização: peças ----------
   const metaDe = (code, valor, cat) =>
@@ -756,8 +756,8 @@
 
   /** Situação e origem em texto (nunca só por cor): marcação do pincel, registro do perfil ou nenhuma. */
   function situacaoOrigem(code) {
-    if (Object.prototype.hasOwnProperty.call(marcacoes, code)) {
-      const t = tagPorId(marcacoes[code]);
+    if (Object.prototype.hasOwnProperty.call(S.marcacoes, code)) {
+      const t = tagPorId(S.marcacoes[code]);
       return { rot: t ? t.nome : "Sem tag", origem: "marcação" };
     }
     const s = statusPerfil(code);
@@ -828,9 +828,9 @@
   function cardLimpo(c) {
     const tag = tagDe(c.code), s = statusDe(c.code);
     const g = guiaDe(c.code);
-    const ver = modoClassico ? {} : exibir;
+    const ver = S.modoClassico ? {} : S.exibir;
     // O filtro por dificuldade só vale com Exibir → Dificuldade ligado (a fileira fica visível); a escolha salva não muda.
-    const apagado = !modoClassico && exibir.dificuldade && filtroNivel.length && !(g && filtroNivel.includes(g.nivel));
+    const apagado = !S.modoClassico && S.exibir.dificuldade && S.filtroNivel.length && !(g && S.filtroNivel.includes(g.nivel));
     const nota = ver.notas ? notaDe(c.code) : null;
     const extras = [
       ver.codigo ? esc(metaDe(c.code, c.credits, c.category)) : "",
@@ -838,7 +838,7 @@
       ver.presenca && g && g.presenca ? esc(PRESENCA[g.presenca]) : "",
     ].filter(Boolean).join(" · ");
     const prot = protegida(c.code);
-    const exp = seletorECI && window.ECI.tem(c.code);
+    const exp = S.seletorECI && window.ECI.tem(c.code);
     // Exibir → Plano: o primeiro semestre planejado e "+N" se houver outros; a lista completa vai no nome acessível e nos detalhes.
     const planos = ver.plano ? [...new Set(periodoDe(c.code, (st) => st === "planejado"))] : [];
     const plano = planos.length ? `<span class="plano-flag" aria-hidden="true" title="Planejada em ${esc(planos.join(", "))}">${icone("calendario-mais", 12)} ${esc(planos[0])}${planos.length > 1 ? ` <b>+${planos.length - 1}</b>` : ""}</span><span class="sr">, planejada em ${esc(planos.join(", "))}</span>` : "";
@@ -848,7 +848,7 @@
     const ico = !so.origem || !ver.situacao ? "" : so.origem === "marcação" ? ICONE_MARCACAO : so.origem === ORIGEM_DECL ? ICONE_DECLARADA : ESTADO_DO_STATUS[statusPerfil(c.code)] || "";
     return `<button type="button" class="card limpo${tag ? " com-tag" : ""}${s === "analise" ? " s-analise" : ""}${apagado ? " apagado" : ""}${prot ? " protegida" : ""}${exp ? " com-eci" : ""}"
       data-code="${esc(c.code)}" ${tag ? `style="--tag:${esc(tag.cor)}"` : ""} title="${exp ? "Abrir a experiência: " + esc(window.ECI.tem(c.code).titulo) : esc(tag ? tag.nome : ROTULO[s]) + (prot ? " · protegida pelo cadeado" : "")}"
-      ${seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}>
+      ${S.seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}>
       ${exp ? `<span class="selo-eci">${icone("eci", 12)} ECI por trás</span>` : ""}
       ${nota != null ? `<span class="nota">${esc(typeof nota === "number" ? decimal(nota) : nota)}</span>` : ""}
       ${nomeDoCartao(c.name, ico, estado)}
@@ -874,7 +874,7 @@
     });
     const resto = Math.max(0, total - ok - prev - cur - pl);
     const pc = (v) => (total ? (v / total) * 100 : 0);
-    const cor = (status) => { const tg = tags.find((x) => x.barra && x.status === status); return tg ? `background:${esc(tg.cor)};` : ""; };
+    const cor = (status) => { const tg = S.tags.find((x) => x.barra && x.status === status); return tg ? `background:${esc(tg.cor)};` : ""; };
     const trechos = [["ok", ok, "Concluída", "aprovado"], ["prev", prev, "Prevista", "previsto"], ["cur", cur, "Cursando", "cursando"],
       ["plan", pl, "Planejada", "planejado"], ["resto", resto, "Não planejada", null]];
     const T5 = t[5];
@@ -887,7 +887,7 @@
       <div class="bg-legenda"${mini ? ' aria-hidden="true"' : ""}>
         ${trechos.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
         <span class="bg-total">${fmt(ok)} de ${fmt(total)} cr${T5.total ? ` · Extensão/ACE ${fmt(T5.ok)}/${fmt(T5.total)} h${T5.aConfirmar ? ` ${textoAConfirmar(T5)}` : ""}` : ""}</span>
-        ${mini ? "" : `<button type="button" class="link" id="bg-detalhes">${progressoAberto ? `ocultar detalhes ${icone("seta-cima", 14)}` : `detalhes ${icone("seta-baixo", 14)}`}</button>`}
+        ${mini ? "" : `<button type="button" class="link" id="bg-detalhes">${S.progressoAberto ? `ocultar detalhes ${icone("seta-cima", 14)}` : `detalhes ${icone("seta-baixo", 14)}`}</button>`}
       </div>`;
   }
 
@@ -906,34 +906,34 @@
    */
   function renderPaleta() {
     const conta = {};
-    M.grade.forEach((c) => { if (!c.code) return; const t = tagDe(c.code); if (t && t.id) conta[t.id] = (conta[t.id] || 0) + 1; });
+    S.M.grade.forEach((c) => { if (!c.code) return; const t = tagDe(c.code); if (t && t.id) conta[t.id] = (conta[t.id] || 0) + 1; });
     const botao = (id, rotulo, cor, extra = "") => {
-      const on = pincel === id;
+      const on = S.pincel === id;
       return `<button type="button" class="pal-btn${on ? " on" : ""}" data-pincel="${esc(id)}" aria-pressed="${on}"
         ${cor ? `style="--tag:${esc(cor)};--tag-txt:${corTextoSobre(cor)}"` : ""} ${extra}>
         ${cor ? `<i class="pal-cor"></i>` : ""}<span>${rotulo}</span></button>`;
     };
-    const pinc = tagPorId(pincel);
-    const jaTem = consultado && tagDe(consultado) && pinc && marcacoes[consultado] === pinc.id;
-    const consulta = consultado && pinc ? (() => {
-      const so = situacaoOrigem(consultado), i = M.info(consultado);
-      return `<p class="consulta" id="consulta" role="status">${esc(consultado)} · ${esc(i ? i.name : "")}: ${esc(so.rot)} · ${so.origem ? esc(so.origem) : "sem marcação"}.
+    const pinc = tagPorId(S.pincel);
+    const jaTem = S.consultado && tagDe(S.consultado) && pinc && S.marcacoes[S.consultado] === pinc.id;
+    const consulta = S.consultado && pinc ? (() => {
+      const so = situacaoOrigem(S.consultado), i = S.M.info(S.consultado);
+      return `<p class="consulta" id="consulta" role="status">${esc(S.consultado)} · ${esc(i ? i.name : "")}: ${esc(so.rot)} · ${so.origem ? esc(so.origem) : "sem marcação"}.
         ${jaTem ? `Toque de novo para tirar a tag ${esc(pinc.nome)}.` : `Toque de novo para marcar como ${esc(pinc.nome)}.`}
-        ${modoClassico ? "" : `<button type="button" class="btn btn-sm" id="consulta-detalhes">Detalhes</button>`}</p>`;
+        ${S.modoClassico ? "" : `<button type="button" class="btn btn-sm" id="consulta-detalhes">Detalhes</button>`}</p>`;
     })() : "";
     return `${consulta}<div class="pal-trilho" role="toolbar" aria-label="Paleta: escolha a tag e clique nas disciplinas">
-      ${modoClassico ? "" : botao("__detalhes", `${icone("detalhes")} Detalhes`, null, 'title="Clique abre os detalhes da disciplina"')}
-      ${modoClassico ? "" : `<button type="button" class="pal-btn pal-eci${seletorECI ? " on" : ""}" id="pal-eci" aria-pressed="${seletorECI}"
+      ${S.modoClassico ? "" : botao("__detalhes", `${icone("detalhes")} Detalhes`, null, 'title="Clique abre os detalhes da disciplina"')}
+      ${S.modoClassico ? "" : `<button type="button" class="pal-btn pal-eci${S.seletorECI ? " on" : ""}" id="pal-eci" aria-pressed="${S.seletorECI}"
         title="Destaca as disciplinas com experiência de A ECI por trás da Grade">${icone("eci")} <span>ECI por trás</span></button>`}
-      ${tags.map((t) => botao(t.id, `${esc(t.nome)}${conta[t.id] ? ` <small>${conta[t.id]}</small>` : ""}`, t.cor, `title="${esc(CONTA_COMO[t.status] || "")}"`)).join("")}
-      ${modoClassico ? botao("", `${icone("borracha")} Limpar`, null, 'title="Limpar: tira a tag da disciplina"')
+      ${S.tags.map((t) => botao(t.id, `${esc(t.nome)}${conta[t.id] ? ` <small>${conta[t.id]}</small>` : ""}`, t.cor, `title="${esc(CONTA_COMO[t.status] || "")}"`)).join("")}
+      ${S.modoClassico ? botao("", `${icone("borracha")} Limpar`, null, 'title="Limpar: tira a tag da disciplina"')
         : botao("", `${icone("borracha")} Borracha`, null, 'title="Tirar a tag"')}
-      ${modoClassico ? "" : botaoRegistrar("pal-btn pal-registrar", "btn-registrar")}
+      ${S.modoClassico ? "" : botaoRegistrar("pal-btn pal-registrar", "btn-registrar")}
       <button type="button" class="pal-btn pal-icone" id="editar-tags" title="Editar tags" aria-label="Editar tags">${icone("tags")}</button>
-      <button type="button" class="pal-btn pal-icone pal-cadeado" id="cadeado" aria-pressed="${cadeado}" aria-label="Proteger disciplinas cursadas"
-        title="${cadeado ? "Cursadas protegidas: clique para liberar alterações" : "Proteger as cursadas contra alterações"}">${icone(cadeado ? "cadeado" : "cadeado-aberto")}</button>
+      <button type="button" class="pal-btn pal-icone pal-cadeado" id="cadeado" aria-pressed="${S.cadeado}" aria-label="Proteger disciplinas cursadas"
+        title="${S.cadeado ? "Cursadas protegidas: clique para liberar alterações" : "Proteger as cursadas contra alterações"}">${icone(S.cadeado ? "cadeado" : "cadeado-aberto")}</button>
     </div>
-    ${seletorECI ? `<p class="dica-eci" id="dica-eci">Escolha um cartão destacado para abrir a experiência. As outras disciplinas ficam inativas até você desligar “ECI por trás”.</p>` : ""}`;
+    ${S.seletorECI ? `<p class="dica-eci" id="dica-eci">Escolha um cartão destacado para abrir a experiência. As outras disciplinas ficam inativas até você desligar “ECI por trás”.</p>` : ""}`;
   }
 
   const TRILHA = [["desligado", "Desligado", "olho-fechado"], ["segurar", "Ao segurar", "mao"], ["foco", "Ao passar o mouse", "ponteiro"]];
@@ -949,19 +949,19 @@
     `<button type="button" class="ctl aceso" ${attrs} aria-pressed="${!!ligado}" title="${esc(dica)}">${rotulo(icone(ic, 16), nome)}</button>`;
   /** Opções de exibição e filtro (só no Planejador, aba Grade). */
   function renderFerramentas() {
-    const niveis = M.guia ? Object.keys(M.guia.niveis) : [];
+    const niveis = S.M.guia ? Object.keys(S.M.guia.niveis) : [];
     return `<div class="ferr-grupo" role="group" aria-label="Exibir"><span class="ferr-rot ctl" aria-hidden="true">${rotulo(icone("exibir", 14), "Exibir")}</span>
-        ${EXIBIR.map(([k, n, ic]) => botaoAceso(`data-exibir="${k}"`, exibir[k], ic, n)).join("")}
+        ${EXIBIR.map(([k, n, ic]) => botaoAceso(`data-exibir="${k}"`, S.exibir[k], ic, n)).join("")}
       </div>
       <div class="ferr-grupo"><span class="ferr-rot ctl" aria-hidden="true">${rotulo(icone("setas", 14), "Trilha")}</span>
         <div class="seletor-modo seletor-trilha" role="radiogroup" aria-label="Trilha dos requisitos">${TRILHA.map(([v, n, ic]) =>
-          `<label class="modo-op ctl" title="Trilha: ${n}"><input type="radio" name="trilha" value="${v}"${exibir.destaque === v ? " checked" : ""}>${icone(ic)}<span class="rot">${n}</span></label>`).join("")}</div>
-        ${exibir.destaque !== "desligado" ? LEGENDA_DESTAQUE : ""}
+          `<label class="modo-op ctl" title="Trilha: ${n}"><input type="radio" name="trilha" value="${v}"${S.exibir.destaque === v ? " checked" : ""}>${icone(ic)}<span class="rot">${n}</span></label>`).join("")}</div>
+        ${S.exibir.destaque !== "desligado" ? LEGENDA_DESTAQUE : ""}
       </div>
-      ${niveis.length && exibir.dificuldade ? `<div class="ferr-grupo filtro-nivel" role="group" aria-label="Dificuldade"><span class="ferr-rot" aria-hidden="true">Dificuldade</span>
+      ${niveis.length && S.exibir.dificuldade ? `<div class="ferr-grupo filtro-nivel" role="group" aria-label="Dificuldade"><span class="ferr-rot" aria-hidden="true">Dificuldade</span>
         ${niveis.map((k) => {   // o filtro por nível é também a legenda: bolinha e nome (Só ícones: só a bolinha; nome no title)
-          const n = M.guia.niveis[k];
-          return `<button type="button" class="ctl aceso nivel" data-nivel="${k}" aria-pressed="${filtroNivel.includes(+k)}" title="${esc(n.nome)}"><span class="nivel-emoji" aria-hidden="true">${n.emoji}</span><span class="rot">${esc(n.nome)}</span></button>`;
+          const n = S.M.guia.niveis[k];
+          return `<button type="button" class="ctl aceso nivel" data-nivel="${k}" aria-pressed="${S.filtroNivel.includes(+k)}" title="${esc(n.nome)}"><span class="nivel-emoji" aria-hidden="true">${n.emoji}</span><span class="rot">${esc(n.nome)}</span></button>`;
         }).join("")}
       </div>` : ""}`;
   }
@@ -972,7 +972,7 @@
     box.innerHTML = `<header><span class="cat-pill">Tags</span><button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
       <h3>Tags de cor</h3>
       <p class="det-meta">Cada tag pinta as disciplinas e diz como elas entram na barra de progresso.</p>
-      <ul class="lista tags-edit">${tags.map((t, k) => `<li>
+      <ul class="lista tags-edit">${S.tags.map((t, k) => `<li>
         <input type="color" value="${esc(t.cor)}" data-tagcor="${k}" aria-label="Cor da tag ${esc(t.nome)}">
         <input class="campo campo-sm" value="${esc(t.nome)}" data-tagnome="${k}" aria-label="Nome da tag ${k + 1}">
         <select class="campo campo-sm" data-tagstatus="${k}" aria-label="Como a tag ${esc(t.nome)} conta no progresso">${Object.entries(CONTA_COMO).map(([v, n]) => `<option value="${v}" ${t.status === v ? "selected" : ""}>${n}</option>`).join("")}</select>
@@ -989,7 +989,7 @@
     const a = document.activeElement, box = $("#detalhes");
     const attr = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith("data-tag")) : null;
     const k = attr && attr.value, id = a && box.contains(a) && a.id;
-    save("tags", tags); render(); abreEditorTags();
+    save("tags", S.tags); render(); abreEditorTags();
     // Sem o controle (ex.: a opção da barra some ao virar "Não conta"), o foco fica no tipo da mesma tag.
     const alvo = (attr && (box.querySelector(`[${attr.name}="${CSS.escape(k)}"]`) || box.querySelector(`[data-tagstatus="${CSS.escape(k)}"]`)))
       || (id && document.getElementById(id));
@@ -998,12 +998,12 @@
 
   // ---------- Vista: Grade ----------
   function renderGrade() {
-    const n = window.semesters || Math.max(...M.grade.map((c) => c.semester));
+    const n = window.semesters || Math.max(...S.M.grade.map((c) => c.semester));
     const fill = preenchimentoBlocos();
     const aConfirmarACE = resumoExtensao().aConfirmar;
     let html = "";
     for (let s = 1; s <= n; s++) {
-      const cs = M.grade.filter((c) => c.semester === s);
+      const cs = S.M.grade.filter((c) => c.semester === s);
       let feitos = 0, visiveis = 0;
       const foco = focoAtivo();
       const cards = cs.map((c) => {
@@ -1018,9 +1018,9 @@
           if (foco && st === "aprovado") return "";      // Foco: o concluído some (previstas ficam)
           visiveis++;
           return card({
-            idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: seletorECI, semIcone: modoClassico || !exibir.situacao, semMeta: modoClassico,
+            idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: S.seletorECI, semIcone: S.modoClassico || !S.exibir.situacao, semMeta: S.modoClassico,
             meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
-            sub: modoClassico ? "" : nomes, fill: modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo) },
+            sub: S.modoClassico ? "" : nomes, fill: S.modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo) },
           });
         }
         if (concluido(statusDe(c.code))) feitos++;
@@ -1029,7 +1029,7 @@
         return cardLimpo(c);
       }).join("");
       if (foco && !visiveis) continue;   // Foco: período da grade todo concluído
-      const comChip = perfil && !modoClassico;   // Clássico: só cor e nome, sem a contagem do período
+      const comChip = S.perfil && !S.modoClassico;   // Clássico: só cor e nome, sem a contagem do período
       const chip = comChip ? `<span class="chip ${feitos === cs.length ? "chip-ok" : ""}">${feitos}/${cs.length}</span>` : "";
       html += coluna(`${s}º período`, chip, cards, comChip && feitos === cs.length ? "col-completa" : "");
     }
@@ -1051,9 +1051,9 @@
    * sem ele, fica no bloco. Só exibição: o prazo (D-03), os requisitos (D-08) e as contagens não mudam.
    */
   function colunasTimeline() {
-    const cols = M.periodos.map((p) => ({ p, nome: p.nome, semestre: p.semestre, tipo: p.tipo, itens: [] }));
+    const cols = S.M.periodos.map((p) => ({ p, nome: p.nome, semestre: p.semestre, tipo: p.tipo, itens: [] }));
     const proprias = cols.slice(), porNome = new Map(cols.map((c) => [c.nome, c]));
-    M.periodos.forEach((p, k) => {
+    S.M.periodos.forEach((p, k) => {
       const ano = p.semestre == null ? anoDoBloco(p.nome) : null;
       p.itens.forEach((it) => {
         // Aprovação registrada por você com semestre: vai para a coluna dele, com etiqueta; sem semestre, fica na própria.
@@ -1081,7 +1081,7 @@
   }
 
   function renderTimeline() {
-    if (!M.periodos.length) return semPerfil("A linha do tempo mostra as disciplinas no período em que você cursou (ou planeja cursar).");
+    if (!S.M.periodos.length) return semPerfil("A linha do tempo mostra as disciplinas no período em que você cursou (ou planeja cursar).");
     let html = "";
     colunasTimeline().forEach((colOriginal) => {
       let col = colOriginal;
@@ -1104,7 +1104,7 @@
         if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
         const subs = bloco != null ? [`<span class="etq-transferida">transferida · bloco ${bloco}</span>`]
           : decl ? [`<span class="etq-transferida etq-declarada">${iconeEstado(ICONE_DECLARADA, 12)} registrada por você${it.semestreDeclarado ? "" : " · sem semestre"}</span>`] : [];
-        if (it.equivale && M.curr[it.equivale]) subs.push(`${icone("equivalencias", 12)} ${esc(it.equivale)} ${esc(M.curr[it.equivale].name)}`);
+        if (it.equivale && S.M.curr[it.equivale]) subs.push(`${icone("equivalencias", 12)} ${esc(it.equivale)} ${esc(S.M.curr[it.equivale].name)}`);
         if (it.dispensas.length) subs.push("dispensa " + it.dispensas.map(esc).join(", "));
         // Alertas pelo tipo do registro de origem: a transferida é histórico aprovado, mesmo na coluna do atual ou de um plano.
         const tipo = bloco != null || decl ? "cursado" : p.tipo;
@@ -1126,7 +1126,7 @@
     });
 
     const tot = totais();
-    const falta = M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+    const falta = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
     let cards = falta.map((c) => card({
       code: c.code, name: c.name, cat: c.category, status: "pendente",
       meta: metaDe(c.code, c.credits, c.category), sub: `recomendada no ${c.semester}º período`,
@@ -1145,7 +1145,7 @@
     const s = statusDe(i.code);
     if (concluido(s)) return { cls: "feita", txt: `${ROTULO[s]}${periodoDe(i.code, concluido).length ? " em " + periodoDe(i.code, concluido).pop() : ""}` };
     if (emCurso(s)) return { cls: "plan", txt: `${ROTULO[s]} em ${periodoDe(i.code, emCurso).pop()}` };
-    if (s === "analise") { const e = M.pendEq[i.code]; return { cls: "plan", txt: `Equivalência ${e.status || "a pedir"} (com ${cursadasDe(e).map((c) => c.code).join(" + ")})` }; }
+    if (s === "analise") { const e = S.M.pendEq[i.code]; return { cls: "plan", txt: `Equivalência ${e.status || "a pedir"} (com ${cursadasDe(e).map((c) => c.code).join(" + ")})` }; }
     const f = faltamHoje(i);
     if (!f.length) return { cls: "livre", txt: "Liberada" };
     const futuros = f.filter((r) => emCurso(statusDe(r)));
@@ -1154,41 +1154,41 @@
   }
 
   function renderOptativas() {
-    if (!M.catalogo.length) return `<div class="sem-perfil"><h2>Sem catálogo de optativas</h2><p>Inclua <code>js/optativas.js</code> com <code>window.optativas[${M.cursoId}]</code>.</p></div>`;
+    if (!S.M.catalogo.length) return `<div class="sem-perfil"><h2>Sem catálogo de optativas</h2><p>Inclua <code>js/optativas.js</code> com <code>window.optativas[${S.M.cursoId}]</code>.</p></div>`;
     const tot = totais();
-    const lista = M.catalogo.filter((o) => (o.category || 2) == filtros.grupo);
+    const lista = S.M.catalogo.filter((o) => (o.category || 2) == S.filtros.grupo);
     const prefixos = [...new Set(lista.map((o) => o.code.slice(0, 3)))].sort();
-    const q = filtros.busca.trim().toLowerCase();
+    const q = S.filtros.busca.trim().toLowerCase();
     const futuros = periodosFuturos();
-    if (!futuros.some((p) => p.nome === filtros.alvo)) filtros.alvo = futuros.length ? futuros[0].nome : "";
-    const alvo = filtros.alvo;
+    if (!futuros.some((p) => p.nome === S.filtros.alvo)) S.filtros.alvo = futuros.length ? futuros[0].nome : "";
+    const alvo = S.filtros.alvo;
     const encaixe = (code) => {
       const of = ofertaDe(code, alvo);
       if (!of) return { of: null };
       return { of, choques: chocaCom(of, alvo, code) };
     };
-    const itens = lista.map((o) => M.info(o.code)).filter((i) => {
-      if (filtros.prefixo && !i.code.startsWith(filtros.prefixo)) return false;
-      if (filtros.ativas && M.ref && !ativa(i.code) && !concluido(statusDe(i.code)) && !emCurso(statusDe(i.code))) return false;
+    const itens = lista.map((o) => S.M.info(o.code)).filter((i) => {
+      if (S.filtros.prefixo && !i.code.startsWith(S.filtros.prefixo)) return false;
+      if (S.filtros.ativas && S.M.ref && !ativa(i.code) && !concluido(statusDe(i.code)) && !emCurso(statusDe(i.code))) return false;
       if (q && !(i.name.toLowerCase().includes(q) || i.code.toLowerCase().includes(q))) return false;
       const s = statusDe(i.code);
-      if (filtros.ocultarFeitas && concluido(s)) return false;
-      if (filtros.liberadas && !concluido(s) && !emCurso(s) && faltamHoje(i).length) return false;
-      if (filtros.cabe && alvo) { const e = encaixe(i.code); if (!e.of || e.choques.length) return false; }
+      if (S.filtros.ocultarFeitas && concluido(s)) return false;
+      if (S.filtros.liberadas && !concluido(s) && !emCurso(s) && faltamHoje(i).length) return false;
+      if (S.filtros.cabe && alvo) { const e = encaixe(i.code); if (!e.of || e.choques.length) return false; }
       return true;
     });
     // "Todas acesas" só tira o esmaecimento das inativas: habilitado quando há uma inativa na lista (inclusive as
     // cursadas e planejadas que "só ativas" mantém); desabilitado, a preferência fica guardada.
-    const temInativa = !!M.ref && itens.some((i) => !paridadesOferta(i.code).length);
+    const temInativa = !!S.M.ref && itens.some((i) => !paridadesOferta(i.code).length);
     // Filtros: botões que acendem. Indisponível, o botão fica com aria-disabled e o motivo em texto (anunciado ao clicar);
     // a preferência salva continua e o aria-pressed a acompanha.
     const filtroOpt = (k, ic, txt, motivo = "", dica = txt) => motivo
-      ? `<button type="button" class="ctl aceso" data-fcheck="${k}" aria-pressed="${!!filtros[k]}" aria-disabled="true" aria-describedby="fmotivo-${k}" title="${esc(dica)}">${rotulo(icone(ic, 16), txt)}</button><span class="sr" id="fmotivo-${k}">${esc(motivo)}</span>`
-      : botaoAceso(`data-fcheck="${k}"`, filtros[k], ic, txt, dica);
-    const T = tot[filtros.grupo] || tot[2];
+      ? `<button type="button" class="ctl aceso" data-fcheck="${k}" aria-pressed="${!!S.filtros[k]}" aria-disabled="true" aria-describedby="fmotivo-${k}" title="${esc(dica)}">${rotulo(icone(ic, 16), txt)}</button><span class="sr" id="fmotivo-${k}">${esc(motivo)}</span>`
+      : botaoAceso(`data-fcheck="${k}"`, S.filtros[k], ic, txt, dica);
+    const T = tot[S.filtros.grupo] || tot[2];
     const resumoPlan = futuros.map((p) => {
-      const v = p.itens.filter((it) => it.category == filtros.grupo).reduce((a, it) => a + (filtros.grupo == 5 ? it.horas || 0 : it.credits), 0);
-      return `<span class="chip chip-plan">${esc(p.nome)}: ${fmt(v)} ${CATS[filtros.grupo].un}</span>`;
+      const v = p.itens.filter((it) => it.category == S.filtros.grupo).reduce((a, it) => a + (S.filtros.grupo == 5 ? it.horas || 0 : it.credits), 0);
+      return `<span class="chip chip-plan">${esc(p.nome)}: ${fmt(v)} ${CATS[S.filtros.grupo].un}</span>`;
     }).join("");
 
     const cards = itens.map((i) => {
@@ -1199,10 +1199,10 @@
         return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(i.code)}" title="${dentro ? "Remover de" : "Planejar em"} ${esc(p.nome)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
       }).join("");
       const pars = paridadesOferta(i.code);
-      const selo = M.ref ? (pars.length
+      const selo = S.M.ref ? (pars.length
         ? `<span class="selo ativa" title="Tem turma na referência (Notion)">ativa · ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" ")}</span>`
         : `<span class="selo inativa" title="Sem turma na referência (Notion)">inativa</span>`) : "";
-      return `<div class="opt s-${s} opt-${sit.cls}${M.ref && !pars.length ? " opt-inativa" : ""}" data-code="${esc(i.code)}">
+      return `<div class="opt s-${s} opt-${sit.cls}${S.M.ref && !pars.length ? " opt-inativa" : ""}" data-code="${esc(i.code)}">
         <button type="button" class="opt-corpo" data-abrir="${esc(i.code)}">
           <span class="nome">${esc(i.name)}${selo}</span>
           <span class="meta">${seloGuia(i.code)} ${esc(metaDe(i.code, valorCat(i), i.category))}${i.workload && i.category != 5 ? ` · ${i.workload} h` : ""}${textoPresenca(i.code) ? " · " + esc(textoPresenca(i.code)) : ""}</span>
@@ -1217,36 +1217,36 @@
       </div>`;
     }).join("");
 
-    return `<div class="optativas${M.ref && filtros.acesas ? " acesas" : ""}">
+    return `<div class="optativas${S.M.ref && S.filtros.acesas ? " acesas" : ""}">
       <div class="filtros">
-        <div class="seg seg-sm" role="group" aria-label="Grupo de optativas">${Object.entries(GRUPOS_OPT).map(([k, n]) => `<button type="button" class="ctl" data-fgrupo="${k}" aria-pressed="${filtros.grupo == k}" title="${n}">${rotulo(icone(ICONE_GRUPO[k], 16), n)}</button>`).join("")}</div>
-        <input type="search" class="campo busca" id="busca-opt" aria-label="Buscar optativas por nome ou código" placeholder="Buscar por nome ou código…" value="${esc(filtros.busca)}">
-        ${M.ref ? filtroOpt("ativas", "raio", "Só ativas") : ""}
+        <div class="seg seg-sm" role="group" aria-label="Grupo de optativas">${Object.entries(GRUPOS_OPT).map(([k, n]) => `<button type="button" class="ctl" data-fgrupo="${k}" aria-pressed="${S.filtros.grupo == k}" title="${n}">${rotulo(icone(ICONE_GRUPO[k], 16), n)}</button>`).join("")}</div>
+        <input type="search" class="campo busca" id="busca-opt" aria-label="Buscar optativas por nome ou código" placeholder="Buscar por nome ou código…" value="${esc(S.filtros.busca)}">
+        ${S.M.ref ? filtroOpt("ativas", "raio", "Só ativas") : ""}
         ${filtroOpt("liberadas", "cadeado-aberto", "Só liberadas")}
         ${filtroOpt("ocultarFeitas", "lista-x", "Ocultar cursadas")}
         ${futuros.length ? `<label class="check ctl" title="Horários de ${esc(alvo)}">${rotulo(icone("relogio", 16), "Horários de")}
           <select class="campo campo-sm" data-falvo>${futuros.map((p) => `<option ${p.nome === alvo ? "selected" : ""}>${esc(p.nome)}</option>`).join("")}</select></label>
           ${filtroOpt("cabe", "calendario-check", `Só as que cabem em ${esc(alvo)}`)}` : ""}
-        ${M.ref ? filtroOpt("acesas", "eci", "Todas acesas", temInativa ? "" : "Nenhuma optativa inativa na lista.",
+        ${S.M.ref ? filtroOpt("acesas", "eci", "Todas acesas", temInativa ? "" : "Nenhuma optativa inativa na lista.",
           temInativa ? "Todas acesas: tira o esmaecimento das optativas inativas" : "Todas acesas: nenhuma optativa inativa na lista") : ""}
       </div>
       <div class="chips prefixos">
-        <button type="button" class="chip chip-btn${!filtros.prefixo ? " on" : ""}" data-fprefixo="">todas</button>
-        ${prefixos.map((p) => `<button type="button" class="chip chip-btn${filtros.prefixo === p ? " on" : ""}" data-fprefixo="${p}">${p}</button>`).join("")}
+        <button type="button" class="chip chip-btn${!S.filtros.prefixo ? " on" : ""}" data-fprefixo="">todas</button>
+        ${prefixos.map((p) => `<button type="button" class="chip chip-btn${S.filtros.prefixo === p ? " on" : ""}" data-fprefixo="${p}">${p}</button>`).join("")}
       </div>
-      <p class="resumo-opt"><b>${CATS[filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan))} sem período ${resumoPlan}
+      <p class="resumo-opt"><b>${CATS[S.filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[S.filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan))} sem período ${resumoPlan}
         <span class="dica">${itens.length} de ${lista.length} disciplinas</span></p>
       ${futuros.length ? "" : `<p class="dica">Crie um período planejado (na aba Cronograma) para poder planejar optativas.</p>`}
       <div class="opt-grid">${cards || `<p class="vazio">Nenhuma disciplina com esses filtros.</p>`}</div>
       ${(() => {
         const par = paridade(alvo);
-        const extras = (M.ref && M.ref.semCodigo && par && M.ref.semCodigo[par]) || [];
+        const extras = (S.M.ref && S.M.ref.semCodigo && par && S.M.ref.semCodigo[par]) || [];
         if (!extras.length) return "";
         return `<h3 class="sub-titulo">Outras turmas na referência de ${esc(alvo)} (sem código no currículo)</h3>
           <ul class="lista sem-codigo">${extras.map((x) => { const ch = chocaCom(x.horarios, alvo);
             return `<li><span>${esc(x.name)}</span><small class="${ch.length ? "choca" : "cabe"}">${esc(x.horarios.join(", "))} · ${ch.length ? "choca com " + esc(ch.join(", ")) : "cabe"}</small></li>`; }).join("")}</ul>`;
       })()}
-      ${M.ref ? `<p class="dica nota-estimativa">${esc(notaRA20())}</p>` : ""}
+      ${S.M.ref ? `<p class="dica nota-estimativa">${esc(notaRA20())}</p>` : ""}
     </div>`;
   }
   G.vistas.registra("optativas", { rotulo: "Optativas", noFoco: false, render: renderOptativas });
@@ -1256,12 +1256,12 @@
   // Base do prazo de 5 anos (CR-04): semestre real, ou só o ano de um bloco de transferidos (`anoDoBloco`).
   // Com só o ano, a idade fica entre `min` e `max`; `aprovadaEm` (data original) não conta para o prazo (D-03), só para requisitos (D-08).
   // Perfis antigos podem trazer historicoAtual "duvida"; os gerados agora nunca gravam esse valor (PC-05).
-  const papelEmDuvida = () => !!(perfil && perfil.fonte && perfil.fonte.historicoAtual === "duvida");
+  const papelEmDuvida = () => !!(S.perfil && S.perfil.fonte && S.perfil.fonte.historicoAtual === "duvida");
   function baseDoPrazo(code) {
-    const r = window.PROGRESSO.aprovacaoDoPrazo(M.regs[code], M.periodos);   // ordem fixa, não a dos períodos
+    const r = window.PROGRESSO.aprovacaoDoPrazo(S.M.regs[code], S.M.periodos);   // ordem fixa, não a dos períodos
     if (!r) return null;
     // D-03 (js/progresso.js): transferida pelo ano do bloco; declarada sem semestre sem data; pedida pela origem mais tardia.
-    const b = window.PROGRESSO.prazoDoRegistro(r, M.periodos);
+    const b = window.PROGRESSO.prazoDoRegistro(r, S.M.periodos);
     if (!b) return null;      // declarada sem semestre: "Data de aprovação não confirmada" (sem idade)
     return { ano: b.ano, min: (semAtual() - b.ate) / 2, max: (semAtual() - b.de) / 2, aprovadaEm: r.origens ? null : r.aprovadaEm || null, declarado: !!b.declarado,
       fonte: b.fonte, misto: !!r.origens && r.origem === "declarado" && b.fonte !== "declarado" };
@@ -1273,7 +1273,7 @@
    */
   function numerosLivreEscolha(t = totais()) {
     const grade = t[3].ok + t[3].prev;
-    const boa = M.boa, lista = (boa && boa.naoExplicitadas) || [];
+    const boa = S.M.boa, lista = (boa && boa.naoExplicitadas) || [];
     const presente = !!boa && (boa.naoExplicitadasPresente === true || (boa.naoExplicitadasPresente == null && lista.length > 0));
     return { grade, presente, soma: presente ? lista.reduce((a, d) => a + (Number(d.credits) || 0), 0) : null,
       emissao: (boa && boa.emissao) || null,
@@ -1291,29 +1291,29 @@
    * Detalhamento: o cartão "Livre escolha" tem o mesmo formato dos outros; o ⓘ pequeno ao lado do título mostra os
    * dois números rotulados e a nota de RA-13 (clique, toque ou teclado). Sem BOA importado, só a estimativa da Grade.
    */
-  const botaoInfoLivre = () => `<button type="button" class="info-btn" id="livre-info-btn" aria-expanded="${infoLivreAberta}"
+  const botaoInfoLivre = () => `<button type="button" class="info-btn" id="livre-info-btn" aria-expanded="${S.infoLivreAberta}"
       aria-controls="livre-info" aria-label="Como ler os números da livre escolha" title="Como ler estes números">${icone("info", 16)}</button>`;
   function htmlInfoLivre(t) {
     const n = numerosLivreEscolha(t);
     const iso = (d) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : d; };
-    const boa = !M.boa ? "" : n.presente
+    const boa = !S.M.boa ? "" : n.presente
       ? `<li>BOA, soma das não explicitadas: <b>${fmt(n.soma)} cr</b>${n.emissao ? ` <small>(BOA de ${esc(iso(n.emissao))})</small>` : ""}</li>`
       : `<li>BOA: <b>indisponível</b> <small>(${esc(n.motivo)})</small></li>`;
-    return `<div class="livre-info" id="livre-info"${infoLivreAberta ? "" : " hidden"}>
-        <ul class="livre-numeros"><li>Grade: <b>${fmt(n.grade)} cr</b> <small>(estimativa)</small></li>${boa}</ul>${M.boa ? notaHtml(NOTA_RA13) : ""}</div>`;
+    return `<div class="livre-info" id="livre-info"${S.infoLivreAberta ? "" : " hidden"}>
+        <ul class="livre-numeros"><li>Grade: <b>${fmt(n.grade)} cr</b> <small>(estimativa)</small></li>${boa}</ul>${S.M.boa ? notaHtml(NOTA_RA13) : ""}</div>`;
   }
   // Notas de estimativa de D-06 (textos em docs/REGRAS-ACADEMICAS.md#textos-de-aviso). A data de RA-20 vem de `consultado`.
   const dataBR = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || ""); };
   const NOTA_RA13 = "Estimativa da Grade. No BOA, os créditos usados em equivalências podem continuar aparecendo na livre escolha.";
   const NOTA_RA09 = "Idade estimada pelo semestre de aprovação. Para quem reingressou, a data que vale pode ser outra; confira com a coordenação.";
   const NOTA_RA19 = "Período atual deduzido do histórico. Confira e corrija na prévia, se precisar.";
-  const notaRA20 = () => `Horários de referência mantidos por alunos (Notion${M.ref && M.ref.consultado ? `, consultado em ${dataBR(M.ref.consultado)}` : ""}). Podem mudar; confira no SIGA antes da inscrição.`;
+  const notaRA20 = () => `Horários de referência mantidos por alunos (Notion${S.M.ref && S.M.ref.consultado ? `, consultado em ${dataBR(S.M.ref.consultado)}` : ""}). Podem mudar; confira no SIGA antes da inscrição.`;
   const notaHtml = (t) => `<p class="nota-estimativa">${esc(t)}</p>`;
   /** Horas de extensão ainda sem identidade certa: o mesmo texto na barra, no bloco da Grade, no progresso e nos Pedidos. */
   const textoAConfirmar = (T5) => (T5 && T5.aConfirmar ? `+${fmt(T5.aConfirmar)} h a confirmar` : "");
   /** Aviso de origem reutilizada em mais de uma dispensa (D-07). `origem` limita o aviso a uma disciplina. */
   function avisoReuso(origem) {
-    const lista = M.reutilizadas.filter((x) => !origem || x.origem === origem);
+    const lista = S.M.reutilizadas.filter((x) => !origem || x.origem === origem);
     if (!lista.length) return "";
     return `<p class="aviso-dispensa alerta" role="note">⚠ ${lista.map((x) => `${esc(x.origem)} aparece como origem de ${x.alvos.length} dispensas (${x.alvos.map(esc).join(", ")}).`).join(" ")}
       A Resolução CEG 01/2017, art. 46, II, veda reutilizar a mesma origem. Os alvos contam como no histórico; os créditos da origem não são somados de novo.</p>`;
@@ -1329,13 +1329,13 @@
     if (b.aprovadaEm) frases.push(`Aprovação original em ${b.aprovadaEm}: não conta para o prazo.`);
     return frases.join(" ");
   }
-  const boaDe = (c) => ((M.boa && M.boa.naoExplicitadas) || []).find((d) => d.code === c) || null;
-  const chDe = (c) => { const b = boaDe(c); if (b && b.ch) return b.ch; const i = M.info(c); return i ? (i.workload || 0) : 0; };
-  const crDe = (c) => { const b = boaDe(c); if (b) return b.credits; const i = M.info(c); return i ? i.credits || 0 : 0; };
+  const boaDe = (c) => ((S.M.boa && S.M.boa.naoExplicitadas) || []).find((d) => d.code === c) || null;
+  const chDe = (c) => { const b = boaDe(c); if (b && b.ch) return b.ch; const i = S.M.info(c); return i ? (i.workload || 0) : 0; };
+  const crDe = (c) => { const b = boaDe(c); if (b) return b.credits; const i = S.M.info(c); return i ? i.credits || 0 : 0; };
   // Quem usa cada cursada: dispensa automática ou pedido (exceto indeferidos)
   function usosDe(code, ignorar) {
     const u = [];
-    if (M.dispensou[code]) u.push({ tipo: "dispensa", txt: `dispensou ${M.dispensou[code].join(", ")}` });
+    if (S.M.dispensou[code]) u.push({ tipo: "dispensa", txt: `dispensou ${S.M.dispensou[code].join(", ")}` });
     getEq().forEach((e, k) => {
       if (k === ignorar || (e.status || "a pedir") === "indeferido") return;
       const c = cursadasDe(e).find((x) => x.code === code);
@@ -1345,7 +1345,7 @@
   }
 
   function descr(code) {
-    const i = M.info(code);
+    const i = S.M.info(code);
     if (!i) return `<b>${esc(code)}</b> <small class="alerta">não encontrada</small>`;
     const quando = periodoDe(code, concluido).pop();
     const b = boaDe(code);
@@ -1356,7 +1356,7 @@
 
   // Checagens automáticas de um pedido
   function analisaPedido(e) {
-    const cs = cursadasDe(e), pi = M.info(e.pedida);
+    const cs = cursadasDe(e), pi = S.M.info(e.pedida);
     const ch = cs.reduce((a, c) => a + chDe(c.code), 0);
     const chPed = pi ? pi.workload || 0 : 0;
     const idades = cs.map((c) => ({ code: c.code, base: baseDoPrazo(c.code) }));
@@ -1366,7 +1366,7 @@
     const cr = cs.reduce((a, c) => a + crDe(c.code), 0);
     const semConteudo = !cs.some((c) => c.papel !== "horas");
     const repetidas = (e.status || "a pedir") === "indeferido" ? [] : cs.filter((c) => usosDe(c.code, getEq().indexOf(e)).length).map((c) => c.code);
-    const pedidaFeita = concluido((M.regs[e.pedida] || []).reduce((a, r) => (FORCA[r.status] > FORCA[a] ? r.status : a), "pendente")) && (e.status || "") !== "deferido";
+    const pedidaFeita = concluido((S.M.regs[e.pedida] || []).reduce((a, r) => (FORCA[r.status] > FORCA[a] ? r.status : a), "pendente")) && (e.status || "") !== "deferido";
     const semCarga = cs.filter((c) => !chDe(c.code)).map((c) => c.code);   // carga indisponível: a soma não a inclui
     return { cs, ch, chPed, semCarga, velhas, imprecisas, semData, cr, semConteudo, repetidas, pedidaFeita };
   }
@@ -1375,14 +1375,14 @@
     const resumo = resumoExtensao();
     const tot = totais(resumo);
     const eqs = getEq(), ext = getExt();
-    const boaNE = (M.boa && M.boa.naoExplicitadas) || null;
+    const boaNE = (S.M.boa && S.M.boa.naoExplicitadas) || null;
     const neCodes = boaNE ? boaNE.map((d) => d.code)
-      : Object.keys(M.regs).filter((c) => { const i = M.info(c); return i && i.fonte === "perfil" && i.category == 3 && concluido(statusDe(c)); });
+      : Object.keys(S.M.regs).filter((c) => { const i = S.M.info(c); return i && i.fonte === "perfil" && i.category == 3 && concluido(statusDe(c)); });
 
     // ----- contas -----
     const livreExig = tot[3].total;
     const livreHoje = tot[3].ok + tot[3].prev;
-    const reservado = [...M.pendConsumo].filter((c) => !M.consumidas.has(c) && (M.info(c) || {}).category == 3).reduce((a, c) => a + crDe(c), 0);
+    const reservado = [...S.M.pendConsumo].filter((c) => !S.M.consumidas.has(c) && (S.M.info(c) || {}).category == 3).reduce((a, c) => a + crDe(c), 0);
     const livreDepois = livreHoje - reservado;
     const cenario = (k) => {
       const T = tot[k];
@@ -1437,7 +1437,7 @@
         a.semData.length ? `<li class="alerta">Data de aprovação não confirmada: ${a.semData.map((v) => esc(v.code) + (fonteDe(v.code) === "declarado" ? " (aprovação registrada por você, sem semestre)" : "")).join(", ")}</li>` : "",
         a.cs.some((c) => baseDoPrazo(c.code)) ? `<li class="nota-estimativa">${esc(NOTA_RA09)}</li>` : "",
         a.repetidas.length ? `<li class="alerta">⚠ já usada em outro pedido/dispensa: ${a.repetidas.map(esc).join(", ")}</li>` : "",
-        M.pedidosComConflito.has(e) ? `<li class="alerta">Créditos fora da soma até resolver o uso em duplicidade.</li>` : "",
+        S.M.pedidosComConflito.has(e) ? `<li class="alerta">Créditos fora da soma até resolver o uso em duplicidade.</li>` : "",
         a.pedidaFeita ? `<li class="alerta">⚠ a pedida já está aprovada/prevista</li>` : "",
         `<li>usa ${fmt(a.cr)} cr de livre escolha</li>`,
       ].join("");
@@ -1449,17 +1449,17 @@
         <td><button type="button" class="x" data-eqdel="${k}" title="Remover pedido" aria-label="Remover o pedido ${k + 1}">${icone("fechar", 16)}</button></td></tr>`;
     }).join("");
 
-    const cursadasOpc = neCodes.map((c) => { const u = usosDe(c); return `<option value="${esc(c)}">${esc(c)} — ${esc((boaDe(c) || M.info(c) || {}).name || "")}${u.length ? ` (${esc(u.map((x) => x.txt).join("; "))})` : ""}</option>`; }).join("");
-    const pedidasOpc = M.catalogo.filter((o) => !concluido(statusDe(o.code)) && o.category != 5)
+    const cursadasOpc = neCodes.map((c) => { const u = usosDe(c); return `<option value="${esc(c)}">${esc(c)} — ${esc((boaDe(c) || S.M.info(c) || {}).name || "")}${u.length ? ` (${esc(u.map((x) => x.txt).join("; "))})` : ""}</option>`; }).join("");
+    const pedidasOpc = S.M.catalogo.filter((o) => !concluido(statusDe(o.code)) && o.category != 5)
       .map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${GRUPOS_OPT[o.category] || ""}, ${o.workload || "?"} h${ativa(o.code) ? ", ativa" : ""})</option>`).join("");
-    const aceOpc = M.catalogo.filter((o) => o.category == 5).map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${o.horas} h)</option>`).join("");
+    const aceOpc = S.M.catalogo.filter((o) => o.category == 5).map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${o.horas} h)</option>`).join("");
 
     // ----- livre escolha: de onde vem e para onde vai -----
     let somaUsada = 0;
     const linhasLivre = neCodes.map((c) => {
       const cr = crDe(c);
       const u = usosDe(c);
-      const usada = M.consumidas.has(c);
+      const usada = S.M.consumidas.has(c);
       if (usada) somaUsada += cr;
       const base = baseDoPrazo(c);
       const idade = !base ? "—" : base.ano != null
@@ -1498,7 +1498,7 @@
         <p class="dica">A primeira cursada entra como "conteúdo" e as demais como "só horas"; dá para trocar depois.</p>
       </section>
       <section class="sec">
-        <h2>Livre escolha ${M.boa ? `<small>cursadas não explicitadas no BOA${M.boa.emissao ? ` de ${esc(M.boa.emissao)}` : ""}</small>` : ""}</h2>
+        <h2>Livre escolha ${S.M.boa ? `<small>cursadas não explicitadas no BOA${S.M.boa.emissao ? ` de ${esc(S.M.boa.emissao)}` : ""}</small>` : ""}</h2>
         ${htmlNumerosLivre(tot)}
         <p class="dica">Exigido ${fmt(livreExig)} cr · já consumidos por deferimento ${fmt(somaUsada)} cr · reservados por pedidos pendentes ${fmt(reservado)} cr.</p>
         <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Livre escolha: cursadas e uso (tabela)"><table class="tabela"><thead><tr><th>Disciplina</th><th>Cursada há</th><th>Uso</th></tr></thead><tbody>${linhasLivre}</tbody></table></div>
@@ -1532,11 +1532,11 @@
 
   function candidatos(p) {
     const par = paridade(p.nome);
-    const of = (M.ref && par && M.ref[par]) || {};
+    const of = (S.M.ref && par && S.M.ref[par]) || {};
     const need = necessidades();
     const lista = [];
     Object.keys(of).forEach((code) => {
-      const i = M.info(code); if (!i) return;
+      const i = S.M.info(code); if (!i) return;
       const s = statusDe(code);
       if (concluido(s) || emCurso(s) || s === "analise") return;
       const obrig = i.fonte === "grade" && i.category == 1;
@@ -1564,8 +1564,8 @@
     });
     // sem horário fixo (PG, estágio) entram no último período planejado
     if (ultimoPlanejado() === p) {
-      M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado && !paridadesOferta(c.code).length
-        && reqsOk(M.info(c.code), p.semestre)).forEach((c) => itens.push({ code: c.code, name: c.name, cr: c.credits, cat: 1, semHorario: true }));
+      S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado && !paridadesOferta(c.code).length
+        && reqsOk(S.M.info(c.code), p.semestre)).forEach((c) => itens.push({ code: c.code, name: c.name, cr: c.credits, cat: 1, semHorario: true }));
     }
     return { periodo: p.nome, itens, falta: need };
   }
@@ -1577,7 +1577,7 @@
     const need = necessidades();
     const tot = totais();
     // pendências para formar
-    const semPeriodo = M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+    const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
     const avisosPlan = [];
     periodosPlanejaveis().forEach((q) => q.itens.forEach((it) => {
       if (it.status === "reprovado") return;
@@ -1599,14 +1599,14 @@
 
     // sugestões (com busca por horário)
     let cands = candidatos(p);
-    if (cronoSlot != null) cands = cands.filter((c) => c.cel.has(cronoSlot));
+    if (S.cronoSlot != null) cands = cands.filter((c) => c.cel.has(S.cronoSlot));
     const sug = cands.map((c) => `<li class="${c.choques.length ? "choca" : "cabe"}">
         <span>${seloGuia(c.code, true)} <b>${esc(c.code)}</b> ${esc(c.i.name)} <small>${esc(metaDe(null, valorCat(c.i), c.i.category))} · ${c.obrig ? "obrigatória" : esc(GRUPOS_OPT[c.i.category] || "")}</small><br>
         <small>${textoPresenca(c.code) ? esc(textoPresenca(c.code)) + " · " : ""}${icone("relogio", 13)} ${esc(c.horarios.join(", "))}${c.choques.length ? ` · choca com ${esc(c.choques.join(", "))}` : " · cabe"}</small></span>
         <button type="button" class="mini-btn" data-sugadd="${esc(c.code)}">${icone("mais", 14)} ${esc(p.nome)}</button></li>`).join("");
-    const slotTxt = cronoSlot != null ? `${DIAS_NOME[Math.floor(cronoSlot / 100)]} ${pad(cronoSlot % 100)}h` : "";
+    const slotTxt = S.cronoSlot != null ? `${DIAS_NOME[Math.floor(S.cronoSlot / 100)]} ${pad(S.cronoSlot % 100)}h` : "";
 
-    const prop = proposta && proposta.periodo === p.nome ? proposta : null;
+    const prop = S.proposta && S.proposta.periodo === p.nome ? S.proposta : null;
     const propHtml = prop ? `<div class="proposta">
         <h4>Proposta para ${esc(p.nome)} (${fmt(prop.itens.reduce((a, x) => a + (x.cat == 5 ? 0 : x.cr), 0))} cr)</h4>
         <ul>${prop.itens.map((x) => `<li>${seloGuia(x.code, true)} <b>${esc(x.code)}</b> ${esc(x.name)} <small>${x.semHorario ? "sem horário fixo" : esc(x.horarios.join(", "))}</small></li>`).join("") || "<li>Nada novo cabe sem choque.</li>"}</ul>
@@ -1622,7 +1622,7 @@
       </div>
       <div class="plano-col">
         <h3>Sugestões para ${esc(p.nome)} ${slotTxt ? `<span class="chip chip-plan">${esc(slotTxt)} <button type="button" class="x-chip" id="slot-limpar" aria-label="Limpar o horário escolhido" title="Limpar o horário escolhido">${icone("fechar", 14)}</button></span>` : ""}</h3>
-        <p class="dica">Só turmas ativas na referência, com requisitos cumpridos antes de ${esc(p.nome)} e que ainda fazem falta. ${cronoSel ? "" : "Clique numa célula vazia da grade para buscar por horário."}</p>
+        <p class="dica">Só turmas ativas na referência, com requisitos cumpridos antes de ${esc(p.nome)} e que ainda fazem falta. ${S.cronoSel ? "" : "Clique numa célula vazia da grade para buscar por horário."}</p>
         <button type="button" class="btn btn-sm" id="prop-gerar">${icone("brilho", 16)} Sugerir combinação sem choques</button>
         ${propHtml}
         <ul class="lista-sug">${sug || `<li class="vazio">Nenhuma turma${slotTxt ? " nesse horário" : ""}.</li>`}</ul>
@@ -1633,10 +1633,10 @@
   // ---------- Vista: Cronograma ----------
   function renderCronograma() {
     const ps = periodosPlanejaveis();
-    if (!ps.length && !perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
-    if (!ps.some((p) => p.nome === cronoPeriodo)) cronoPeriodo = (periodosFuturos()[0] || ps[0] || {}).nome || null;
-    const p = M.periodos.find((x) => x.nome === cronoPeriodo);
-    const abas = ps.map((x) => `<button type="button" data-cperiodo="${esc(x.nome)}" aria-pressed="${x.nome === cronoPeriodo}">${esc(x.nome)}${x.tipo === "atual" ? " · atual" : ""}</button>`).join("");
+    if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
+    if (!ps.some((p) => p.nome === S.cronoPeriodo)) S.cronoPeriodo = (periodosFuturos()[0] || ps[0] || {}).nome || null;
+    const p = S.M.periodos.find((x) => x.nome === S.cronoPeriodo);
+    const abas = ps.map((x) => `<button type="button" data-cperiodo="${esc(x.nome)}" aria-pressed="${x.nome === S.cronoPeriodo}">${esc(x.nome)}${x.tipo === "atual" ? " · atual" : ""}</button>`).join("");
     const topo = `<div class="crono-topo">
         <div class="seg seg-sm" role="group" aria-label="Período">${abas}</div>
         <button type="button" class="btn btn-sm ctl" id="novo-periodo" title="Adicionar período" aria-label="Adicionar período">${rotulo(icone("mais", 16), "Período")}</button>
@@ -1650,7 +1650,7 @@
 
     const cor = {};
     p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
-    if (cronoSel && !p.itens.some((it) => it.code === cronoSel)) cronoSel = null;
+    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
 
     // ocupação e choques
     const ocup = {};
@@ -1669,7 +1669,7 @@
       hs += it.cel.size;
       const aviso = p.tipo !== "cursado" && it.status !== "reprovado" ? avisos(it.alvo, p.semestre) : [];
       const oferta = p.tipo === "planejado" && it.status !== "reprovado" ? avisoOferta(it.alvo, p.nome) : null;
-      return `<li class="crono-item${cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
+      return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
         <button type="button" class="crono-pick" data-csel="${esc(it.code)}">
           <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${esc(metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category))}${it.status !== "planejado" ? " · " + ROTULO[it.status].toLowerCase() : ""}${textoPresenca(it.alvo) ? " · " + esc(textoPresenca(it.alvo)) : ""}</small>
           <small class="${it.cel.size ? "" : "alerta"}">${it.cel.size ? `${formataHorarios(it.cel).join(", ")} · ${it.cel.size} h/sem` : "sem horário"}</small>
@@ -1689,14 +1689,14 @@
 
     // opções para adicionar: obrigatórias pendentes + catálogo ainda não feitas
     const jaNo = new Set(p.itens.map((it) => it.alvo));
-    const opcoes = M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
+    const opcoes = S.M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
       .map((c) => `<option value="${esc(c.code)}">${esc(c.code)} — ${esc(c.name)} (obrigatória)</option>`)
-      .concat(M.catalogo.filter((o) => !concluido(statusDe(o.code)) && !jaNo.has(o.code))
+      .concat(S.M.catalogo.filter((o) => !concluido(statusDe(o.code)) && !jaNo.has(o.code))
         .map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${GRUPOS_OPT[o.category] || "optativa"})</option>`)).join("");
 
     // grade semanal
     const linhas = H_FIM - H_INI;
-    const celFoco = celTab != null && celTab % 100 >= H_INI && celTab % 100 < H_FIM && celTab < DIAS.length * 100 ? celTab : H_INI;
+    const celFoco = S.celTab != null && S.celTab % 100 >= H_INI && S.celTab % 100 < H_FIM && S.celTab < DIAS.length * 100 ? S.celTab : H_INI;
     let celulas = "";
     for (let h = H_INI; h < H_FIM; h++) {
       celulas += `<div class="hora" style="grid-row:${h - H_INI + 2}">${pad(h)}h</div>`;
@@ -1704,8 +1704,8 @@
         const c = di * 100 + h;
         const donos = ocup[c] || [];
         const estado = donos.length > 1 ? `choque entre ${donos.join(" e ")}` : donos.length ? donos[0] : "livre";
-        const pressionado = cronoSel ? ` aria-pressed="${donos.includes(cronoSel)}"` : (!donos.length ? ` aria-pressed="${cronoSlot === c}"` : "");
-        celulas += `<button type="button" class="cel${donos.length > 1 ? " choque" : ""}${cronoSlot === c ? " slot" : ""}" data-cel="${c}" tabindex="${c === celFoco ? 0 : -1}"
+        const pressionado = S.cronoSel ? ` aria-pressed="${donos.includes(S.cronoSel)}"` : (!donos.length ? ` aria-pressed="${S.cronoSlot === c}"` : "");
+        celulas += `<button type="button" class="cel${donos.length > 1 ? " choque" : ""}${S.cronoSlot === c ? " slot" : ""}" data-cel="${c}" tabindex="${c === celFoco ? 0 : -1}"
           aria-label="${DIAS_NOME[di]} ${pad(h)}h: ${esc(estado)}"${pressionado} style="grid-row:${h - H_INI + 2};grid-column:${di + 2}"></button>`;
       });
     }
@@ -1734,7 +1734,7 @@
         const n = Math.max(...sobrep.map((o) => o.lane)) + 1;
         const ini = Math.max(r.ini, H_INI), fim = Math.min(r.fim, H_FIM);
         if (fim <= ini) return;
-        blocos += `<div class="bloco-aula${sobrep.length > 1 ? " conflito" : ""}${cronoSel === r.it.code ? " sel" : ""} s-${esc(r.it.status)}"
+        blocos += `<div class="bloco-aula${sobrep.length > 1 ? " conflito" : ""}${S.cronoSel === r.it.code ? " sel" : ""} s-${esc(r.it.status)}"
           style="grid-column:${di + 2};grid-row:${ini - H_INI + 2} / ${fim - H_INI + 2};--cor:${cor[r.it.code]};--lane:${r.lane};--lanes:${n}">
           <b>${seloGuia(r.it.alvo, true)} ${esc(r.it.code)}</b><span>${esc(r.it.name)}</span><small>${pad(ini)}–${pad(fim)}h</small></div>`;
       });
@@ -1747,15 +1747,15 @@
         <aside class="crono-lista">
           <h3>${esc(p.nome)} <small>${fmt(cr)} cr · ${hs} h/sem</small></h3>
           ${(() => {
-            if (!M.guia) return "";
+            if (!S.M.guia) return "";
             const cont = {};
             p.itens.forEach((it) => { const g = guiaDe(it.alvo); if (g && g.nivel && it.status !== "reprovado") cont[g.nivel] = (cont[g.nivel] || 0) + 1; });
             const ks = Object.keys(cont).sort();
-            return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
+            return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${S.M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
           })()}
-          <p class="dica">${cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(cronoSel)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
+          <p class="dica">${S.cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(S.cronoSel)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
           <ul>${lista || `<li class="vazio">Nenhuma disciplina.</li>`}</ul>
-          ${M.ref && p.tipo !== "cursado" ? notaHtml(notaRA20()) : ""}
+          ${S.M.ref && p.tipo !== "cursado" ? notaHtml(notaRA20()) : ""}
           <div class="add">
             <input class="campo" list="opcoes-add" id="add-code" aria-label="Adicionar disciplina ao período (código ou nome)" placeholder="Adicionar disciplina (código ou nome)…">
             <datalist id="opcoes-add">${opcoes}</datalist>
@@ -1765,7 +1765,7 @@
         <div class="crono-grade-wrap">
           ${choques.length ? `<div class="choques">⚠ Choque de horário: ${Object.entries(textoChoques).map(([k, cs]) => `<b>${esc(k)}</b> (${formataHorarios(new Set(cs)).join(", ")})`).join(" · ")}</div>` : `<div class="choques ok">Sem choques de horário.</div>`}
           ${foraFaixa.length ? `<p class="dica">Fora da faixa ${H_INI}h–${H_FIM}h: ${foraFaixa.map((it) => esc(it.code)).join(", ")}</p>` : ""}
-          <div class="crono-grade${cronoSel ? " editando" : " buscando"}" role="group" aria-label="Horários da semana: setas movem entre as células, Espaço ou Enter marca" style="--linhas:${linhas}">
+          <div class="crono-grade${S.cronoSel ? " editando" : " buscando"}" role="group" aria-label="Horários da semana: setas movem entre as células, Espaço ou Enter marca" style="--linhas:${linhas}">
             <div class="canto"></div>
             ${DIAS_NOME.map((d, i) => `<div class="dia" style="grid-column:${i + 2}">${d}</div>`).join("")}
             ${celulas}${blocos}
@@ -1795,10 +1795,10 @@
       </div>`;
     }).join("")
       // PC-02/03: a aprovação pelo pincel é identificada no detalhamento, com o mesmo ícone do cartão.
-      + (Object.keys(marcacoes).some(aprovacaoManual)
+      + (Object.keys(S.marcacoes).some(aprovacaoManual)
         ? `<p class="leg-manual">${iconeEstado(ICONE_MARCACAO)} Aprovação por marcação manual (pincel): simulação, não é registro importado.</p>` : "")
       + (() => {
-        const n = Object.keys(M.regs).filter((c) => !aprovacaoManual(c) && fonteDe(c) === "declarado").length;
+        const n = Object.keys(S.M.regs).filter((c) => !aprovacaoManual(c) && fonteDe(c) === "declarado").length;
         return n ? `<p class="leg-manual leg-declarada">${iconeEstado(ICONE_DECLARADA)} ${n} ${n === 1 ? "aprovação registrada" : "aprovações registradas"} por você: ${n === 1 ? "conta" : "contam"} para fase e conquistas, não ${n === 1 ? "é" : "são"} registro do SIGA.</p>` : "";
       })();
   }
@@ -1815,14 +1815,14 @@
 
   /** "Usando o perfil importado do SIGA (BOA de …)" ou "Usando o perfil salvo" (aviso e Configurações). */
   function textoPerfilSalvo() {
-    const doSiga = /^siga/i.test((perfilImportado && perfilImportado.fonte && perfilImportado.fonte.geradoPor) || "");
-    return `${doSiga ? "Usando o perfil importado do SIGA" : "Usando o perfil salvo"}${perfilImportado && perfilImportado.fonte && perfilImportado.fonte.boaEmissao ? ` (BOA de ${esc(perfilImportado.fonte.boaEmissao)})` : ""}`;
+    const doSiga = /^siga/i.test((S.perfilImportado && S.perfilImportado.fonte && S.perfilImportado.fonte.geradoPor) || "");
+    return `${doSiga ? "Usando o perfil importado do SIGA" : "Usando o perfil salvo"}${S.perfilImportado && S.perfilImportado.fonte && S.perfilImportado.fonte.boaEmissao ? ` (BOA de ${esc(S.perfilImportado.fonte.boaEmissao)})` : ""}`;
   }
   function renderAvisoPerfil() {
     const el = $("#aviso-perfil");
-    el.hidden = !avisosPerfil.size && !avisoDeclaradas;
-    el.textContent = [...avisosPerfil].map(([origem, erro]) =>
-      `Não foi possível usar ${origem}. Campo inválido: ${erro}.`).concat(avisoDeclaradas ? [avisoDeclaradas] : []).join(" ");
+    el.hidden = !S.avisosPerfil.size && !S.avisoDeclaradas;
+    el.textContent = [...S.avisosPerfil].map(([origem, erro]) =>
+      `Não foi possível usar ${origem}. Campo inválido: ${erro}.`).concat(S.avisoDeclaradas ? [S.avisoDeclaradas] : []).join(" ");
   }
 
   /** Nome pessoal do perfil: campo "nome" ou, em perfis antigos, o "Fulano" de "Grade ECI — Fulano". */
@@ -1834,7 +1834,7 @@
   }
   /** Logo + "Grade ECI — Nome" (nome e progresso só com perfil válido). A aba do navegador fica "Grade ECI". */
   function renderCabecalho() {
-    const nome = nomeDoPerfil(perfil);
+    const nome = nomeDoPerfil(S.perfil);
     const h1 = $("#titulo");
     h1.textContent = TITULO;
     if (nome) {
@@ -1842,22 +1842,22 @@
       s.className = "nome-perfil"; s.textContent = ` — ${nome}`;
       h1.append(s);
     }
-    $("#subtitulo").textContent = (perfil && texto(perfil.subtitulo) && perfil.subtitulo) || "Fluxograma interativo do curso";
+    $("#subtitulo").textContent = (S.perfil && texto(S.perfil.subtitulo) && S.perfil.subtitulo) || "Fluxograma interativo do curso";
     document.title = TITULO;
-    document.body.classList.toggle("com-perfil", !!perfil);
-    document.body.classList.toggle("sem-perfil-valido", !perfil);
+    document.body.classList.toggle("com-perfil", !!S.perfil);
+    document.body.classList.toggle("sem-perfil-valido", !S.perfil);
     renderAtalhos();
   }
 
   // ---------- Foco: fase do curso, previsão de formatura e conquistas (regras em js/conquistas.js) ----------
   const CQ = () => window.CONQUISTAS;
-  const TOTAIS_CR = () => { const t = {}; ["1", "2", "3", "4"].forEach((k) => { t[k] = M.grade.filter((c) => String(c.category) === k).reduce((a, c) => a + c.credits, 0); }); return t; };
+  const TOTAIS_CR = () => { const t = {}; ["1", "2", "3", "4"].forEach((k) => { t[k] = S.M.grade.filter((c) => String(c.category) === k).reduce((a, c) => a + c.credits, 0); }); return t; };
   /** Contexto explícito para js/conquistas.js: fonte de cada aprovação, créditos e horas por fonte, Histórico e plano. */
   function contextoConquistas() {
-    const codigos = [...new Set([...Object.keys(M.regs), ...Object.keys(marcacoes)])].filter((c) => !M.consumidas.has(c) && !M.origensDispensa.has(c));
+    const codigos = [...new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)])].filter((c) => !S.M.consumidas.has(c) && !S.M.origensDispensa.has(c));
     const creditos = {}, ace = {};
     codigos.forEach((code) => {
-      const i = M.info(code), f = fonteDe(code); if (!i || !f) return;
+      const i = S.M.info(code), f = fonteDe(code); if (!i || !f) return;
       if (i.category == 5) return;
       const k = String(i.category); creditos[k] = creditos[k] || {}; creditos[k][f] = (creditos[k][f] || 0) + valorCat(i);
     });
@@ -1865,19 +1865,19 @@
       const f = a.origem || "importado";     // a origem da própria ocorrência, não a do código
       ace[f] = (ace[f] || 0) + a.horas;
     });
-    const historico = M.periodos.filter((p) => p.tipo === "cursado" && p.semestre != null && !p.declarado)
+    const historico = S.M.periodos.filter((p) => p.tipo === "cursado" && p.semestre != null && !p.declarado)
       .map((p) => ({ nome: p.nome, itens: p.itens.map((it) => ({ code: it.alvo, status: it.status })) }));
     const semDe = (r) => semestreDoRegistro(r);
-    const fenixImportado = Object.keys(M.regs).some((code) => {
-      const rs = M.regs[code].filter((r) => r.origem !== "declarado");
+    const fenixImportado = Object.keys(S.M.regs).some((code) => {
+      const rs = S.M.regs[code].filter((r) => r.origem !== "declarado");
       return rs.some((a) => a.status === "aprovado" && semDe(a) != null && rs.some((r) => r.status === "reprovado" && semDe(r) != null && semDe(r) < semDe(a)));
     });
-    const fenixDeclarado = Object.entries(M.declaradas.notas).some(([code, n]) => n.tipo === "reprovacao-antes" && fonteDe(code) === "declarado");
+    const fenixDeclarado = Object.entries(S.M.declaradas.notas).some(([code, n]) => n.tipo === "reprovacao-antes" && fonteDe(code) === "declarado");
     const cob = coberturaDoPlano(creditos, ace);
-    return { fonte: fonteDe, codigos, nivel: (code) => { const g = guiaDe(code); return g ? g.nivel : null; }, deps: M.deps, grade: M.grade,
-      creditos, totais: TOTAIS_CR(), ace, aceTotal: M.grade.filter((c) => c.category == 5).reduce((a, c) => a + c.credits, 0) || 405,
+    return { fonte: fonteDe, codigos, nivel: (code) => { const g = guiaDe(code); return g ? g.nivel : null; }, deps: S.M.deps, grade: S.M.grade,
+      creditos, totais: TOTAIS_CR(), ace, aceTotal: S.M.grade.filter((c) => c.category == 5).reduce((a, c) => a + c.credits, 0) || 405,
       historico, fenix: { importado: fenixImportado, declarado: fenixDeclarado }, planejamentoCompleto: cob.disciplinasPlanejadas,
-      nomeDe: (code) => (M.info(code) || {}).name || code, semestres: historico.filter((p) => p.itens.length).length, cobertura: cob };
+      nomeDe: (code) => (S.M.info(code) || {}).name || code, semestres: historico.filter((p) => p.itens.length).length, cobertura: cob };
   }
   /**
    * O que falta e o que o plano cobre (js/conquistas.js). O cumprido é só o registrado (importado e registrado por
@@ -1887,16 +1887,16 @@
     const reg = (o) => (o.importado || 0) + (o.declarado || 0);
     const grupos = {};
     Object.keys(CATS).forEach((k) => {
-      const total = M.grade.filter((c) => String(c.category) === k).reduce((a, c) => a + c.credits, 0);
+      const total = S.M.grade.filter((c) => String(c.category) === k).reduce((a, c) => a + c.credits, 0);
       if (total) grupos[k] = { nome: CATS[k].nome, un: CATS[k].un, total, cumprido: k === "5" ? reg(ace) : reg(creditos[k] || {}) };
     });
     const cumprida = (code) => ["importado", "declarado"].includes(fonteDe(code));
-    const obrigatorias = M.grade.filter((c) => c.code && c.category === 1 && !cumprida(c.code)).map((c) => ({ code: c.code, nome: c.name }));
+    const obrigatorias = S.M.grade.filter((c) => c.code && c.category === 1 && !cumprida(c.code)).map((c) => ({ code: c.code, nome: c.name }));
     // Itens do plano (js/progresso.js, itensDoPlano): atual e planejados, e a pedida prevista com as origens no atual ou
     // no futuro; o consumido por um pedido deferido não conta de novo. O que ficou num período passado não cobre nada.
-    const itens = window.PROGRESSO.itensDoPlano(M, { cumprida });
+    const itens = window.PROGRESSO.itensDoPlano(S.M, { cumprida });
     const horasAce = getExt().filter((a) => a.status !== "validada" && Number(a.horas) > 0).map((a) => ({ horas: Number(a.horas), semestre: semIdx(a.periodo) }));
-    const atual = M.periodos.find((p) => p.tipo === "atual" && p.semestre != null);
+    const atual = S.M.periodos.find((p) => p.tipo === "atual" && p.semestre != null);
     return CQ().coberturaDoPlano({ grupos, obrigatorias, itens, horasAce, semestreAtual: atual ? atual.semestre : semAtual() });
   }
   function calculaMotivacao() {
@@ -1904,7 +1904,7 @@
     const pctImportado = CQ().percentual(c.creditos, c.totais, 0), pctComDeclaradas = CQ().percentual(c.creditos, c.totais, 1);
     const fase = CQ().faseDoCurso({ pctImportado, pctComDeclaradas, semestres: c.semestres });
     const selos = CQ().avaliaSelos(c);
-    const previsao = CQ().previsaoFormatura({ perfil: !!perfil, temAtual: M.periodos.some((p) => p.tipo === "atual"), grupos: c.cobertura.grupos,
+    const previsao = CQ().previsaoFormatura({ perfil: !!S.perfil, temAtual: S.M.periodos.some((p) => p.tipo === "atual"), grupos: c.cobertura.grupos,
       obrigatoriasSemPlano: c.cobertura.semPlano, ultimoSemestre: c.cobertura.primeiro, semDataNecessaria: c.cobertura.semData,
       noPassado: c.cobertura.noPassado, nomeDoSemestre: window.PROGRESSO.nomeDoSemestre });
     return { fase, selos, proximo: CQ().proximoMarco(selos), previsao, semestres: c.semestres, pctImportado, pctComDeclaradas, totalCr: Object.values(c.totais).reduce((a, b) => a + b, 0) };
@@ -1913,12 +1913,12 @@
   const FASES = { calouro: ["🌱", "Calouro"], meio: ["🏋️", "Meio do curso"], veterano: ["🎓", "Veterano"] };
   /** Disciplina que mais destrava entre as candidatas: [código, liberadas]. */
   function maisDestrava(codes) {
-    return codes.map((c) => [c, (M.deps[c] || []).filter((d) => !concluido(statusDe(d)))]).sort((a, b) => b[1].length - a[1].length)[0] || null;
+    return codes.map((c) => [c, (S.M.deps[c] || []).filter((d) => !concluido(statusDe(d)))]).sort((a, b) => b[1].length - a[1].length)[0] || null;
   }
-  const htmlLibera = (lib) => lib.slice(0, 2).map((d) => `<span class="chip">🔓 ${esc((M.info(d) || {}).name || d)}</span>`).join("") + (lib.length > 2 ? `<span class="chip">+${lib.length - 2}</span>` : "");
-  const cursandoAgora = () => Object.keys(M.regs).filter((c) => statusDe(c) === "cursando" && !M.consumidas.has(c));
+  const htmlLibera = (lib) => lib.slice(0, 2).map((d) => `<span class="chip">🔓 ${esc((S.M.info(d) || {}).name || d)}</span>`).join("") + (lib.length > 2 ? `<span class="chip">+${lib.length - 2}</span>` : "");
+  const cursandoAgora = () => Object.keys(S.M.regs).filter((c) => statusDe(c) === "cursando" && !S.M.consumidas.has(c));
   /** Fração do curso que o período em curso acrescenta se tudo for aprovado (estimativa). */
-  const ganhoDoPeriodo = (m) => cursandoAgora().reduce((a, c) => { const i = M.info(c); return a + (i && i.category != 5 ? valorCat(i) : 0); }, 0) / m.totalCr;
+  const ganhoDoPeriodo = (m) => cursandoAgora().reduce((a, c) => { const i = S.M.info(c); return a + (i && i.category != 5 ? valorCat(i) : 0); }, 0) / m.totalCr;
   /** Barra da fase: o registrado e, listrado, o que o período em curso acrescenta (estimativa). */
   function barraDaFase(m) {
     const pct = Math.min(1, m.fase.pct), ganho = Math.max(0, Math.min(1 - pct, ganhoDoPeriodo(m)));
@@ -1926,29 +1926,29 @@
     return `<div class="cq-barra" role="img" aria-label="${esc(texto)}" title="${esc(texto)}"><i class="cq-ok" style="width:${pct * 100}%"></i><i class="cq-prev" style="width:${ganho * 100}%"></i></div>`;
   }
   function htmlCartaoFase(m) {
-    const z = tom === "zoeira";
+    const z = S.tom === "zoeira";
     const { fase } = m, [emoji, nome] = FASES[fase.fase];
     const T = totais(), cr = (k) => T[k] ? T[k] : { ok: 0, total: 0, plan: 0, cur: 0 };
     const feitoCr = fase.pct * m.totalCr;
     const marco = (alvo) => Math.max(0, Math.ceil(alvo * m.totalCr - feitoCr - 1e-9));
     const partes = [];
     if (fase.fase === "calouro") {
-      const pend = M.grade.filter((c) => c.code && c.category === 1 && !concluido(statusDe(c.code)));
+      const pend = S.M.grade.filter((c) => c.code && c.category === 1 && !concluido(statusDe(c.code)));
       const menor = Math.min(...pend.map((c) => c.semester));
       const base = maisDestrava(pend.filter((c) => c.semester === menor).map((c) => c.code));
-      if (base && base[1].length) partes.push(`<h4>${z ? "Base que destrava tudo" : "Base do curso"}</h4><p>Passando em <b>${esc(M.info(base[0]).name)}</b>, você libera ${base[1].length} ${base[1].length === 1 ? "matéria" : "matérias"} nos próximos períodos.</p><p class="chips">${htmlLibera(base[1])}</p>`);
+      if (base && base[1].length) partes.push(`<h4>${z ? "Base que destrava tudo" : "Base do curso"}</h4><p>Passando em <b>${esc(S.M.info(base[0]).name)}</b>, você libera ${base[1].length} ${base[1].length === 1 ? "matéria" : "matérias"} nos próximos períodos.</p><p class="chips">${htmlLibera(base[1])}</p>`);
       const alvo = fase.pct < 0.1 ? 0.1 : 0.25;
       partes.push(`<h4>Primeiro marco 🏁</h4><p>${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}% do curso.</p>`);
-      const temPlano = M.periodos.some((p) => p.tipo === "planejado" && p.itens.length);
-      const temOpt = M.periodos.some((p) => p.tipo === "planejado" && p.itens.some((it) => it.category == 2 || it.category == 4));
-      const doSiga = /^siga/i.test((perfil.fonte && perfil.fonte.geradoPor) || "");
+      const temPlano = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.length);
+      const temOpt = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.some((it) => it.category == 2 || it.category == 4));
+      const doSiga = /^siga/i.test((S.perfil.fonte && S.perfil.fonte.geradoPor) || "");
       partes.push(`<h4>Primeiros passos</h4><ul class="checklist">${[[doSiga, "Importar o histórico"], [temPlano, "Planejar o próximo período"], [temOpt, "Dar uma olhada nas optativas"]]
         .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": feito" : ": a fazer"}</span></li>`).join("")}</ul>`);
     } else if (fase.fase === "meio") {
       const cursando = cursandoAgora(), ganho = ganhoDoPeriodo(m);
       if (ganho > 0) partes.push(`<h4>Andamento do período</h4><p>Passando em tudo, você avança +${pctTela(ganho)}: ${pctTela(fase.pct)} → ${pctTela(Math.min(1, fase.pct + ganho))} no fim do período (estimativa).</p>`);
       const d = maisDestrava(cursando);
-      if (d && d[1].length) partes.push(`<h4>O que você destrava</h4><p>Passando em <b>${esc(M.info(d[0]).name)}</b>:</p><p class="chips">${htmlLibera(d[1])}</p>`);
+      if (d && d[1].length) partes.push(`<h4>O que você destrava</h4><p>Passando em <b>${esc(S.M.info(d[0]).name)}</b>:</p><p class="chips">${htmlLibera(d[1])}</p>`);
       const alvo = fase.pct < 0.5 ? 0.5 : 0.75;
       partes.push(`<h4>${alvo === 0.5 ? "Metade do caminho ⛰️" : "Rumo à reta final 🏁"}</h4><p>${z ? "🐢 Devagar e sempre. " : ""}${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}%. Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr${z ? "; escolha pelo que te interessa" : ""}.</p>`);
     } else {
@@ -1962,7 +1962,7 @@
         .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": cumprido" : ": falta"}</span></li>`).join("")}</ul>`);
     }
     // Período do plano com duas ou mais 🟠/🔴: dá para planejar (frase da tabela de conquistas).
-    M.periodos.filter((p) => p.tipo === "planejado" || p.tipo === "atual").forEach((p) => {
+    S.M.periodos.filter((p) => p.tipo === "planejado" || p.tipo === "atual").forEach((p) => {
       const n = p.itens.filter((it) => it.status !== "reprovado" && ((guiaDe(it.alvo) || {}).nivel || 0) >= 4).length;
       if (n >= 2) partes.push(`<p class="frase-dificeis">${z ? `🧘 Calma, Calabreso. Período ${esc(p.nome)} com ${n} matérias difíceis: dá para planejar.`
         : `O período ${esc(p.nome)} tem ${n} matérias difíceis. Vale planejar com folga.`}</p>`);
@@ -1974,33 +1974,33 @@
       ${barraDaFase(m)}
       ${partes.join("")}</article>`;
   }
-  let avisoSelos = "";   // conquistas novas ainda não anunciadas
-  let avisoAba = "";     // a aba Conquistas sumiu com ela selecionada
-  let avisoTempo = null;
+  S.avisoSelos = "";   // conquistas novas ainda não anunciadas
+  S.avisoAba = "";     // a aba Conquistas sumiu com ela selecionada
+  S.avisoTempo = null;
   /** Os avisos saem depois do desenho, juntos; se uma ação já vai anunciar algo (ex.: ligar o Foco), entram nela. */
   function agendaAvisos() {
-    if (avisoTempo) return;
-    avisoTempo = setTimeout(() => {
-      avisoTempo = null;
-      const t = [avisoAba, avisoSelos].filter(Boolean).join(" ");
-      avisoAba = avisoSelos = "";
+    if (S.avisoTempo) return;
+    S.avisoTempo = setTimeout(() => {
+      S.avisoTempo = null;
+      const t = [S.avisoAba, S.avisoSelos].filter(Boolean).join(" ");
+      S.avisoAba = S.avisoSelos = "";
       if (t) anuncia(t);
     }, 0);
   }
   /** Identidade local opaca do perfil: chave dos avisos de conquistas (nunca nome, matrícula ou código do aluno). */
   function idDoPerfil() {
     let id = load("perfilId", null, (v) => typeof v === "string" && /^[a-z0-9]{8,}$/.test(v));
-    if (!id && perfil) { id = Array.from({ length: 16 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join(""); save("perfilId", id); }
+    if (!id && S.perfil) { id = Array.from({ length: 16 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join(""); save("perfilId", id); }
     return id;
   }
-  const selosNovos = new Set();   // obtidos e já anunciados, ainda não vistos na aba (aparecem como .novo)
-  let selosNaTela = false;
+  S.selosNovos = new Set();   // obtidos e já anunciados, ainda não vistos na aba (aparecem como .novo)
+  S.selosNaTela = false;
   /**
    * Anúncio de conquista nova, separado do desenho (T10): só no Planejador, com a aba disponível (Foco ligado ou
    * "também fora do Foco"), mesmo com a aba fechada. A deduplicação por perfil (perfilId e selosAvisados) continua.
    */
   function anunciaSelosNovos() {
-    if (!abaConquistas() || !perfil) return;
+    if (!abaConquistas() || !S.perfil) return;
     const id = idDoPerfil(); if (!id) return;
     const m = calculaMotivacao();
     const salvo = load("selosAvisados", null, (v) => objeto(v) && typeof v.id === "string" && Array.isArray(v.vistos));
@@ -2008,18 +2008,18 @@
     const novos = m.selos.filter((x) => x.estado === "obtido" && !vistos.has(x.id));
     if (!novos.length) return;
     save("selosAvisados", { id, vistos: [...vistos, ...novos.map((x) => x.id)] });
-    novos.forEach((x) => selosNovos.add(x.id));
+    novos.forEach((x) => S.selosNovos.add(x.id));
     const lista = novos.map((x) => `${x.emoji} ${x.titulo}`).join(", ");
-    avisoSelos = novos.length === 1 ? `${tom === "zoeira" ? "Receba! " : ""}Nova conquista: ${lista}.` : `${novos.length} novas conquistas: ${lista}.`;
+    S.avisoSelos = novos.length === 1 ? `${S.tom === "zoeira" ? "Receba! " : ""}Nova conquista: ${lista}.` : `${novos.length} novas conquistas: ${lista}.`;
     agendaAvisos();
   }
   /** Conquistas em cartões grandes por grupo: emoji, nome, regra, progresso e "· declarado" ou "quase lá" quando couber. */
   function htmlEstante(m) {
     const obtidos = m.selos.filter((x) => x.estado === "obtido");
-    selosNaTela = true;
+    S.selosNaTela = true;
     const prox = m.proximo;
     const pc = (x) => (x.estado === "obtido" ? 100 : Math.round(Math.max(0, Math.min(1, Number(x.progresso) || 0)) * 100));
-    const item = (x) => `<li class="selo s-${x.estado}${selosNovos.has(x.id) ? " novo" : ""}">
+    const item = (x) => `<li class="selo s-${x.estado}${S.selosNovos.has(x.id) ? " novo" : ""}">
       <span class="selo-emoji" aria-hidden="true">${x.emoji}</span>
       <span class="selo-texto"><b>${esc(x.titulo)}</b>${x.estado === "obtido" && x.declarado ? ` <span class="marca-declarado">· declarado</span>` : ""}
         <small>${x.estado === "obtido" ? esc(x.regra) + (x.nota ? ` · ${esc(x.nota)}` : "")
@@ -2038,10 +2038,10 @@
         ${n ? "" : `<p class="cq-vazio cq-vazio-obtidas">Nenhuma ainda neste grupo</p>`}${n === sel.length ? `<p class="cq-vazio cq-vazio-faltam">Todas obtidas</p>` : ""}</section>`;
     }).join("");
     const rotFiltro = { todas: "Todas", obtidas: `Obtidas · ${obtidos.length}`, faltam: `Faltam · ${m.selos.length - obtidos.length}` };
-    return `<section class="estante" aria-labelledby="estante-titulo" data-filtro="${filtroCq}">
+    return `<section class="estante" aria-labelledby="estante-titulo" data-filtro="${S.filtroCq}">
       <div class="estante-cabeca"><h2 id="estante-titulo">Conquistas</h2>
         <div class="seletor-modo seletor-filtro-cq" role="group" aria-label="Mostrar">${FILTROS_CQ.map((f) =>
-          `<button type="button" class="modo-op" data-filtro-cq="${f}" aria-pressed="${filtroCq === f}">${rotFiltro[f]}</button>`).join("")}</div></div>
+          `<button type="button" class="modo-op" data-filtro-cq="${f}" aria-pressed="${S.filtroCq === f}">${rotFiltro[f]}</button>`).join("")}</div></div>
       <p class="estante-resumo">${obtidos.length} ${obtidos.length === 1 ? "conquista" : "conquistas"}${obtidos.length ? ` <span aria-hidden="true">${obtidos.map((x) => x.emoji).join(" ")}</span>` : ""}${prox ? ` · próxima: ${prox.emoji} ${esc(prox.titulo)} (${esc(prox.falta)})` : ""}</p>
       ${grupos}</section>`;
   }
@@ -2050,8 +2050,8 @@
    * próprio com orientação. Tom zoeira: "Bora, [nome] 💪"; discreto: "Situação · [nome]". O nome passa por esc().
    */
   function renderConquistas() {
-    const z = tom === "zoeira", nome = nomeDoPerfil(perfil);
-    if (!perfil) {
+    const z = S.tom === "zoeira", nome = nomeDoPerfil(S.perfil);
+    if (!S.perfil) {
       return `<div class="conquistas sem-dados"><section class="cq-situacao" aria-labelledby="cq-titulo">
         <h2 id="cq-titulo" class="cq-cabeca">${z ? "Bora 💪" : "Situação"}</h2>
         <p>Crie ou importe um perfil no Planejador para ver a sua fase do curso, o progresso, as conquistas e a previsão de formatura.</p>
@@ -2070,7 +2070,7 @@
   function infoAtalho(id) {
     const escuro = temaAtual() === "escuro";
     return {
-      perfil: { btn: "btn-perfil", ic: perfil ? "perfil" : "perfil-novo", rot: perfil ? "Editar perfil" : "Criar perfil", nome: "Perfil" },
+      perfil: { btn: "btn-perfil", ic: S.perfil ? "perfil" : "perfil-novo", rot: S.perfil ? "Editar perfil" : "Criar perfil", nome: "Perfil" },
       importar: { btn: "btn-importar", ic: "importar", rot: "Importar do SIGA", nome: "Importar do SIGA" },
       tema: { btn: "btn-tema", ic: escuro ? "sol" : "lua", rot: escuro ? "Modo claro" : "Modo escuro", aria: escuro ? "Ativar modo claro" : "Ativar modo escuro", nome: "Tema" },
       privacidade: { btn: "btn-privacidade", ic: "privacidade", rot: "Privacidade", nome: "Privacidade" },
@@ -2086,7 +2086,7 @@
   /** Foco: aria-pressed; sem perfil, aria-disabled com o motivo em texto. No Clássico, oculto (a preferência fica guardada). */
   function renderBotaoFoco() {
     const b = $("#btn-foco");
-    const motivo = !perfil ? "Importe ou crie um perfil para usar o Foco." : "";
+    const motivo = !S.perfil ? "Importe ou crie um perfil para usar o Foco." : "";
     b.setAttribute("aria-pressed", String(focoAtivo()));
     if (motivo) { b.setAttribute("aria-disabled", "true"); b.setAttribute("aria-describedby", "btn-foco-motivo"); }
     else { b.removeAttribute("aria-disabled"); b.removeAttribute("aria-describedby"); }
@@ -2096,37 +2096,37 @@
   function alternaFoco() {
     const b = $("#btn-foco");
     if (b.getAttribute("aria-disabled") === "true") return anuncia($("#btn-foco-motivo").textContent);
-    foco = !foco; save("foco", foco);
-    let msg = foco ? "Foco ligado: o que já foi concluído fica escondido." : "Foco desligado.";
-    if (foco && !VISTAS_FOCO.includes(vistaAtual)) {
-      msg = `Foco ligado. A aba ${NOMES_VISTA[vistaAtual] || vistaAtual} fica escondida; você está na Linha do tempo.`;
-      vistaAtual = "timeline"; save("vista", vistaAtual); fechaDetalhes();
+    S.foco = !S.foco; save("foco", S.foco);
+    let msg = S.foco ? "Foco ligado: o que já foi concluído fica escondido." : "Foco desligado.";
+    if (S.foco && !VISTAS_FOCO.includes(S.vistaAtual)) {
+      msg = `Foco ligado. A aba ${NOMES_VISTA[S.vistaAtual] || S.vistaAtual} fica escondida; você está na Linha do tempo.`;
+      S.vistaAtual = "timeline"; save("vista", S.vistaAtual); fechaDetalhes();
     }
     render();
     $("#btn-foco").focus();
-    anuncia([msg, avisoAba, avisoSelos].filter(Boolean).join(" ")); avisoAba = avisoSelos = "";
+    anuncia([msg, S.avisoAba, S.avisoSelos].filter(Boolean).join(" ")); S.avisoAba = S.avisoSelos = "";
   }
   function renderAtalhos() {
     renderBotaoFoco();
     // Clássico (só pintar): no topo, só o seletor de modo e o tema. Os dois aparecem mesmo com o seletor oculto ou o
     // atalho do tema desfixado em Configurações, e essas preferências continuam salvas para o Planejador.
-    $("#seletor-modo").hidden = ocultarSeletor && !modoClassico;
-    $("#btn-config").hidden = modoClassico;
-    $("#btn-foco").hidden = modoClassico;
-    const vis = modoClassico ? ["tema"] : ATALHOS.filter((id) => atalhos.includes(id) || (!perfil && (id === "perfil" || id === "importar")));
+    $("#seletor-modo").hidden = S.ocultarSeletor && !S.modoClassico;
+    $("#btn-config").hidden = S.modoClassico;
+    $("#btn-foco").hidden = S.modoClassico;
+    const vis = S.modoClassico ? ["tema"] : ATALHOS.filter((id) => S.atalhos.includes(id) || (!S.perfil && (id === "perfil" || id === "importar")));
     const box = $("#atalhos");
-    const chave = `${modoClassico ? "classico" : "planejador"}|${vis.join(",")}|${!!perfil}|${temaAtual()}`;
+    const chave = `${S.modoClassico ? "classico" : "planejador"}|${vis.join(",")}|${!!S.perfil}|${temaAtual()}`;
     if (box.dataset.chave === chave) return;
     const foco = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
     box.dataset.chave = chave;
     box.innerHTML = vis.map((id) => {
-      const a = infoAtalho(id), primario = !modoClassico && !perfil && !atalhos.includes(id);
+      const a = infoAtalho(id), primario = !S.modoClassico && !S.perfil && !S.atalhos.includes(id);
       return `<button type="button" id="${a.btn}" class="btn btn-icone btn-atalho${primario ? " btn-primario-topo" : ""}" title="${esc(a.aria || a.rot)}"${a.aria ? ` aria-label="${esc(a.aria)}"` : ""}>${icone(a.ic)}<span class="rot">${esc(a.rot)}</span></button>`;
     }).join("");
     if (foco && document.getElementById(foco)) document.getElementById(foco).focus();
   }
   function linhaAtalho(id, rotulo) {
-    const a = infoAtalho(id), fix = atalhos.includes(id);
+    const a = infoAtalho(id), fix = S.atalhos.includes(id);
     return `<div class="cfg-linha">
       ${rotulo ? `<span class="cfg-rot">${rotulo}</span>` : `<button type="button" class="btn btn-sm cfg-abrir" data-abrir-atalho="${id}">${icone(a.ic, 16)} ${esc(a.rot)}</button>`}
       <button type="button" class="btn btn-sm cfg-fixar" data-fixar="${id}" aria-pressed="${fix}" title="${fix ? "Fixado na barra: clique para desafixar" : "Mostrar também na barra do topo"}">${icone("fixar", 15)}<span>${fix ? "Fixado" : "Fixar"}</span><span class="sr"> ${esc(a.nome)} na barra</span></button>
@@ -2142,9 +2142,9 @@
       <p class="dlg-texto">As escolhas valem na hora e ficam salvas neste navegador. Fixe um item para ele aparecer também na barra do topo; ele continua aqui.</p>
       <section class="cfg-sec" aria-labelledby="cfg-h-perfil"><h2 id="cfg-h-perfil">Perfil e dados</h2>
         ${linhaAtalho("perfil")}${linhaAtalho("importar")}${linhaAtalho("privacidade")}
-        ${perfilImportado ? `<div class="cfg-linha cfg-perfil-salvo"><span class="dica">${textoPerfilSalvo()}, guardado neste navegador.</span>
+        ${S.perfilImportado ? `<div class="cfg-linha cfg-perfil-salvo"><span class="dica">${textoPerfilSalvo()}, guardado neste navegador.</span>
           <button type="button" class="btn btn-sm" id="baixar-importado">${icone("baixar", 16)} Baixar perfil.js</button>
-          <button type="button" class="btn btn-sm btn-perigo-ghost" id="descartar-importado">${perfilArquivo ? "Voltar ao perfil/perfil.js" : "Descartar perfil salvo"}</button></div>` : ""}
+          <button type="button" class="btn btn-sm btn-perigo-ghost" id="descartar-importado">${S.perfilArquivo ? "Voltar ao perfil/perfil.js" : "Descartar perfil salvo"}</button></div>` : ""}
         <div class="cfg-linha">${botaoRegistrar("btn btn-sm cfg-abrir", "cfg-registrar")}
           <span class="dica">Grava as marcações aprovadas do pincel como aprovações registradas por você.</span></div>
         ${htmlListaDeclaradas()}
@@ -2157,10 +2157,10 @@
           <p class="dica">Vale para a barra do topo, o seletor de modo, as abas e os controles. Só ícones mantém o nome ao passar o mouse e no leitor de tela.</p>
         </fieldset>
         <fieldset class="opcoes"><legend>Tom das mensagens do Foco</legend>
-          ${radio("tom", "zoeira", "Zoeira", tom === "zoeira")}${radio("tom", "discreto", "Discreto", tom === "discreto")}
+          ${radio("tom", "zoeira", "Zoeira", S.tom === "zoeira")}${radio("tom", "discreto", "Discreto", S.tom === "discreto")}
         </fieldset>
         <fieldset class="opcoes"><legend>Conquistas</legend>
-          ${radio("conquistas", "foco", "Mostrar a aba só no Foco", !conquistasFora)}${radio("conquistas", "sempre", "Mostrar a aba também fora do Foco", conquistasFora)}
+          ${radio("conquistas", "foco", "Mostrar a aba só no Foco", !S.conquistasFora)}${radio("conquistas", "sempre", "Mostrar a aba também fora do Foco", S.conquistasFora)}
           <p class="dica">A aba fica no Planejador, depois de Cronograma.</p>
         </fieldset>
         <fieldset class="opcoes"><legend>Tema</legend>
@@ -2168,20 +2168,20 @@
           ${linhaAtalho("tema", "Botão sol/lua na barra")}
         </fieldset>
         <fieldset class="opcoes"><legend>Modo</legend>
-          ${radio("modo", "classico", "Clássico: só a grade e a paleta", modoClassico)}${radio("modo", "completo", "Planejador: com as abas", !modoClassico)}
-          <label class="opcao"><input type="checkbox" id="cfg-seletor"${ocultarSeletor ? "" : " checked"}> Mostrar o seletor de modo no topo</label>
+          ${radio("modo", "classico", "Clássico: só a grade e a paleta", S.modoClassico)}${radio("modo", "completo", "Planejador: com as abas", !S.modoClassico)}
+          <label class="opcao"><input type="checkbox" id="cfg-seletor"${S.ocultarSeletor ? "" : " checked"}> Mostrar o seletor de modo no topo</label>
         </fieldset>
       </section>
       <section class="cfg-sec" aria-labelledby="cfg-h-grade"><h2 id="cfg-h-grade">Grade</h2>
         <fieldset class="opcoes"><legend>Exibir nos cartões</legend>
           ${EXIBIR.map(([k, n]) =>
-            `<label class="opcao"><input type="checkbox" data-exibir="${k}"${exibir[k] ? " checked" : ""}> ${n}</label>`).join("")}
+            `<label class="opcao"><input type="checkbox" data-exibir="${k}"${S.exibir[k] ? " checked" : ""}> ${n}</label>`).join("")}
         </fieldset>
         <fieldset class="opcoes"><legend>Trilha dos requisitos</legend>
-          ${radio("destaque", "desligado", "Desligado", exibir.destaque === "desligado")}${radio("destaque", "segurar", "Ao segurar: clique e segure (ou toque e segure) numa disciplina; soltar apaga", exibir.destaque === "segurar")}${radio("destaque", "foco", "Ao passar o mouse: ao passar o mouse ou focar, os requisitos e o que ela libera acendem", exibir.destaque === "foco")}
+          ${radio("destaque", "desligado", "Desligado", S.exibir.destaque === "desligado")}${radio("destaque", "segurar", "Ao segurar: clique e segure (ou toque e segure) numa disciplina; soltar apaga", S.exibir.destaque === "segurar")}${radio("destaque", "foco", "Ao passar o mouse: ao passar o mouse ou focar, os requisitos e o que ela libera acendem", S.exibir.destaque === "foco")}
           <p class="dica">Vale na Grade, no Clássico e no Planejador.</p>
         </fieldset>
-        <label class="opcao"><input type="checkbox" id="cfg-cadeado"${cadeado ? " checked" : ""}> Proteger as disciplinas cursadas (cadeado da paleta)</label>
+        <label class="opcao"><input type="checkbox" id="cfg-cadeado"${S.cadeado ? " checked" : ""}> Proteger as disciplinas cursadas (cadeado da paleta)</label>
         ${linhaAtalho("tags")}
       </section>
       <section class="cfg-sec" aria-labelledby="cfg-h-ref"><h2 id="cfg-h-ref">Referências</h2>
@@ -2190,19 +2190,19 @@
       ${htmlSobre()}
       <div class="dlg-acoes"><button type="button" class="btn btn-escuro fecha-config">Fechar</button></div>`;
   }
-  let selDecl = new Set();   // seleção da lista de Configurações (só nesta visita)
+  S.selDecl = new Set();   // seleção da lista de Configurações (só nesta visita)
   /** Configurações → Perfil e dados: as aprovações registradas por você, com remoção em lote. */
   function htmlListaDeclaradas() {
     const decl = getDecl();
     if (!decl.length) return "";
-    selDecl = new Set([...selDecl].filter((c) => decl.some((d) => d.code === c)));
-    const conf = decl.filter((d) => M.declaradas.confirmadas[d.code]).map((d) => d.code);
+    S.selDecl = new Set([...S.selDecl].filter((c) => decl.some((d) => d.code === c)));
+    const conf = decl.filter((d) => S.M.declaradas.confirmadas[d.code]).map((d) => d.code);
     const bot = (id, txt, n, motivo) => `<button type="button" class="btn btn-sm btn-perigo-ghost" id="${id}"${n ? "" : ` aria-disabled="true" aria-describedby="${id}-motivo"`}>${txt} (${n})</button>${n ? "" : `<span id="${id}-motivo" class="sr">${motivo}</span>`}`;
     return `<fieldset class="opcoes cfg-declaradas"><legend>Aprovações registradas por você (${decl.length})</legend>
       <p class="dica">Não são registro do SIGA. As confirmadas pelo SIGA ficam guardadas, fora da conta.</p>
-      <ul class="lista">${decl.map((d) => `<li><label class="opcao"><input type="checkbox" data-decl-sel="${esc(d.code)}"${selDecl.has(d.code) ? " checked" : ""}>
-        ${esc(d.code)} · ${esc((M.info(d.code) || {}).name || d.code)} · ${d.semestre ? esc(d.semestre) : "sem semestre"}${M.declaradas.confirmadas[d.code] ? " · confirmada pelo SIGA" : M.declaradas.conflitos[d.code] ? " · em conflito com o SIGA" : ""}</label></li>`).join("")}</ul>
-      <div class="cfg-linha">${bot("decl-remover-sel", "Remover selecionadas", selDecl.size, "Marque pelo menos uma.")}
+      <ul class="lista">${decl.map((d) => `<li><label class="opcao"><input type="checkbox" data-decl-sel="${esc(d.code)}"${S.selDecl.has(d.code) ? " checked" : ""}>
+        ${esc(d.code)} · ${esc((S.M.info(d.code) || {}).name || d.code)} · ${d.semestre ? esc(d.semestre) : "sem semestre"}${S.M.declaradas.confirmadas[d.code] ? " · confirmada pelo SIGA" : S.M.declaradas.conflitos[d.code] ? " · em conflito com o SIGA" : ""}</label></li>`).join("")}</ul>
+      <div class="cfg-linha">${bot("decl-remover-sel", "Remover selecionadas", S.selDecl.size, "Marque pelo menos uma.")}
         ${bot("decl-remover-conf", "Remover as já confirmadas pelo SIGA", conf.length, "Nenhuma confirmada pelo SIGA.")}</div></fieldset>`;
   }
   /** Seção "Sobre" de Configurações (texto aprovado pela manutenção em 2026-11-26; D-09). */
@@ -2248,22 +2248,22 @@
     const el = sel && d.querySelector(sel); if (el) el.focus();
   }
   function defineModo(classico) {
-    consultado = null;
-    modoClassico = classico; save("modoClassico", modoClassico);
-    if (!modoClassico) pincel = null;   // no Planejador o clique volta a abrir detalhes
-    seletorECI = false;
+    S.consultado = null;
+    S.modoClassico = classico; save("modoClassico", S.modoClassico);
+    if (!S.modoClassico) S.pincel = null;   // no Planejador o clique volta a abrir detalhes
+    S.seletorECI = false;
     fechaDetalhes(); render();
   }
   function limpaDados() {
-    const temImportado = !perfilArquivo && perfilLocalAntigo();
+    const temImportado = !S.perfilArquivo && perfilLocalAntigo();
     const nd = declaradasNoNavegador();
     if (!confirm("Apagar tudo o que foi salvo neste navegador (marcações manuais, edições de planejamento" + (temImportado ? ", perfil importado" : "")
       + (nd ? `, ${textoDeclaradas(nd)}` : "") + ")?" + (nd ? " Use Exportar perfil.js antes, se quiser guardar uma cópia." : ""))) return;
-    marcacoes = {}; creditosManuais = {}; plano = { periodos: {}, novos: [] }; proposta = null; cronoSlot = null;
+    S.marcacoes = {}; S.creditosManuais = {}; S.plano = { periodos: {}, novos: [] }; S.proposta = null; S.cronoSlot = null;
     ["manual", "marcacoes", "creditos", "plano", "perfilImportado", "perfilId", "selosAvisados", "avisoImportadoVisto"].forEach((k) => save(k, null));
-    avisosPerfil.delete("perfil importado");
-    if (perfilImportado) { perfilImportado = null; perfil = perfilArquivo || perfilLocalAntigo(); }
-    if (temImportado) { save("perfil", null); perfil = null; }
+    S.avisosPerfil.delete("perfil importado");
+    if (S.perfilImportado) { S.perfilImportado = null; S.perfil = S.perfilArquivo || perfilLocalAntigo(); }
+    if (temImportado) { save("perfil", null); S.perfil = null; }
     montaModelo(); render(); atualizaConfig();
   }
 
@@ -2277,11 +2277,11 @@
   ];
   function abreReferencias() {
     const box = $("#detalhes");
-    const ref = (M.ref && M.ref.fonte) || "Notion — Grades de ECI (Editável)";
+    const ref = (S.M.ref && S.M.ref.fonte) || "Notion — Grades de ECI (Editável)";
     box.innerHTML = `<header><span class="cat-pill">${icone("referencias", 14)} Referências</span><button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
       <h3>De onde vêm os dados</h3>
       <ul class="lista refs">
-        <li><span><b>Horários de referência e guia dos alunos</b><br><small>${esc(ref)}${M.ref && M.ref.consultado ? `, consultado em ${esc(M.ref.consultado)}` : ""}.
+        <li><span><b>Horários de referência e guia dos alunos</b><br><small>${esc(ref)}${S.M.ref && S.M.ref.consultado ? `, consultado em ${esc(S.M.ref.consultado)}` : ""}.
           Página mantida por alunos de ECI; os horários mudam a cada semestre. Confira sempre no SIGA.</small></span></li>
         <li><span><b>Currículo e catálogo de optativas</b><br><small>Copiados do currículo oficial no SIGA para js/database.js e js/optativas.js.</small></span></li>
       </ul>
@@ -2292,32 +2292,32 @@
     box.dataset.alvo = "referencias";
   }
 
-  let abaSumiu = false;
+  S.abaSumiu = false;
   function render() {
     // A aba Conquistas pode sumir com ela selecionada (T11): o foco fica no controle que causou a mudança; só vai para a
     // aba Grade se estava na aba ou no painel removido.
     const a = document.activeElement, painel = $("#painel");
-    const naAba = !!a && (a.id === "aba-conquistas" || (vistaAtual === "conquistas" && painel.contains(a)));
-    abaSumiu = false;
+    const naAba = !!a && (a.id === "aba-conquistas" || (S.vistaAtual === "conquistas" && painel.contains(a)));
+    S.abaSumiu = false;
     const r = preservaFoco(desenha, () => focaTitulo($("#painel")));
-    if (abaSumiu) { if (naAba) $("#aba-grade").focus(); agendaAvisos(); }
+    if (S.abaSumiu) { if (naAba) $("#aba-grade").focus(); agendaAvisos(); }
     return r;
   }
   function desenha() {
-    if (pressao) { clearTimeout(pressao.timer); pressao = null; }   // troca de tela cancela a pressão longa
+    if (S.pressao) { clearTimeout(S.pressao.timer); S.pressao = null; }   // troca de tela cancela a pressão longa
     // Modo clássico: força a aba Grade e mantém um pincel sempre ativo
-    document.body.classList.toggle("classico", modoClassico);
-    $("#modo-classico").checked = modoClassico; $("#modo-planejador").checked = !modoClassico;
-    if (modoClassico) { if (pincel === null) pincel = (tags[0] || {}).id || ""; }
+    document.body.classList.toggle("classico", S.modoClassico);
+    $("#modo-classico").checked = S.modoClassico; $("#modo-planejador").checked = !S.modoClassico;
+    if (S.modoClassico) { if (S.pincel === null) S.pincel = (S.tags[0] || {}).id || ""; }
     const emFoco = focoAtivo();
     document.body.classList.toggle("em-foco", emFoco);
-    if (emFoco && !VISTAS_FOCO.includes(vistaAtual)) vistaAtual = "timeline";
+    if (emFoco && !VISTAS_FOCO.includes(S.vistaAtual)) S.vistaAtual = "timeline";
     const comConquistas = abaConquistas();
-    if (vistaAtual === "conquistas" && !comConquistas) {   // vista salva normalizada: a aba ficou indisponível
-      vistaAtual = "grade"; save("vista", vistaAtual); abaSumiu = true;
-      avisoAba = "A aba Conquistas fica escondida; você está na Grade.";
+    if (S.vistaAtual === "conquistas" && !comConquistas) {   // vista salva normalizada: a aba ficou indisponível
+      S.vistaAtual = "grade"; save("vista", S.vistaAtual); S.abaSumiu = true;
+      S.avisoAba = "A aba Conquistas fica escondida; você está na Grade.";
     }
-    const vista = modoClassico ? "grade" : vistaAtual;
+    const vista = S.modoClassico ? "grade" : S.vistaAtual;
     renderCabecalho();
     document.querySelectorAll(".abas [data-vista]").forEach((b) => {
       b.hidden = (emFoco && !VISTAS_FOCO.includes(b.dataset.vista)) || (b.dataset.vista === "conquistas" && !comConquistas);
@@ -2325,27 +2325,27 @@
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
     });
     // O painel é o tabpanel da aba ativa (no modo clássico as abas não aparecem e o painel é só a Grade).
-    if (modoClassico) { painelRef.removeAttribute("role"); painelRef.removeAttribute("aria-labelledby"); }
+    if (S.modoClassico) { painelRef.removeAttribute("role"); painelRef.removeAttribute("aria-labelledby"); }
     else { painelRef.setAttribute("role", "tabpanel"); painelRef.setAttribute("aria-labelledby", `aba-${vista}`); }
-    document.body.classList.toggle("pintando", pincel !== null);
+    document.body.classList.toggle("pintando", S.pincel !== null);
     // Barra e Detalhes do progresso só na Grade e na Linha do tempo do Planejador; sem perfil ou no Clássico, ocultos.
-    const comProgresso = !!perfil && !modoClassico && (vista === "grade" || vista === "timeline");
+    const comProgresso = !!S.perfil && !S.modoClassico && (vista === "grade" || vista === "timeline");
     $("#barra-geral").hidden = !comProgresso;
     if (comProgresso) renderBarraGeral();
     const mini = minimalista();
     document.body.classList.toggle("minimalista", mini);
     // O Minimalista não tem o detalhamento do progresso (nem a soma da lista do BOA, PC-04): volta ao sair dele.
-    const detalhado = comProgresso && progressoAberto && !mini;
+    const detalhado = comProgresso && S.progressoAberto && !mini;
     $("#progresso").hidden = !detalhado;
     const mostraLegenda = vista === "timeline";   // a escala de dificuldade fica junto a Exibir → Dificuldade (Planejador)
     $("#legenda").hidden = !mostraLegenda;
     if (detalhado) renderProgresso();
-    if (vista !== "conquistas" && selosNaTela) { selosNovos.clear(); selosNaTela = false; }   // .novo só até a aba ser vista
+    if (vista !== "conquistas" && S.selosNaTela) { S.selosNovos.clear(); S.selosNaTela = false; }   // .novo só até a aba ser vista
     if (mostraLegenda) renderLegenda();
-    $("#ferramentas").hidden = vista !== "grade" || modoClassico;
-    if (vista === "grade" && !modoClassico) $("#ferramentas").innerHTML = mini ? `
-      <button type="button" class="btn btn-icone ferr-mais" id="ferr-mais" aria-expanded="${ferrAberto}" aria-controls="ferr-painel" title="Ferramentas">${icone("reticencias")}<span class="sr">Ferramentas</span></button>
-      <div class="ferr-painel" id="ferr-painel" role="group" aria-label="Ferramentas"${ferrAberto ? "" : " hidden"}>${renderFerramentas()}</div>` : renderFerramentas();
+    $("#ferramentas").hidden = vista !== "grade" || S.modoClassico;
+    if (vista === "grade" && !S.modoClassico) $("#ferramentas").innerHTML = mini ? `
+      <button type="button" class="btn btn-icone ferr-mais" id="ferr-mais" aria-expanded="${S.ferrAberto}" aria-controls="ferr-painel" title="Ferramentas">${icone("reticencias")}<span class="sr">Ferramentas</span></button>
+      <div class="ferr-painel" id="ferr-painel" role="group" aria-label="Ferramentas"${S.ferrAberto ? "" : " hidden"}>${renderFerramentas()}</div>` : renderFerramentas();
     $("#paleta").hidden = vista !== "grade";
     if (vista === "grade") $("#paleta").innerHTML = renderPaleta();
     const imp = $("#aviso-importado");
@@ -2353,9 +2353,9 @@
     // O aviso do perfil salvo aparece uma vez por perfil: "OK, entendi" fecha e guarda a identidade opaca do perfil
     // (avisoImportadoVisto = perfilId); outro perfil importado ou carregado traz o aviso de volta. Baixar e descartar
     // ficam em Configurações → Perfil e dados. O Clássico é só para pintar: sem o aviso.
-    const avisoVisto = !!perfilImportado && load("avisoImportadoVisto", null) === idDoPerfil();
-    imp.hidden = !perfilImportado || modoClassico || avisoVisto;
-    if (perfilImportado && !imp.hidden) imp.innerHTML = `${textoPerfilSalvo()}, guardado neste navegador. Baixar e descartar ficam em Configurações → Perfil e dados.
+    const avisoVisto = !!S.perfilImportado && load("avisoImportadoVisto", null) === idDoPerfil();
+    imp.hidden = !S.perfilImportado || S.modoClassico || avisoVisto;
+    if (S.perfilImportado && !imp.hidden) imp.innerHTML = `${textoPerfilSalvo()}, guardado neste navegador. Baixar e descartar ficam em Configurações → Perfil e dados.
       <button type="button" class="btn btn-sm" id="aviso-importado-ok">OK, entendi</button>`;
     const painel = $("#painel");
     const scroll = painel.dataset.vista === vista ? { x: painel.scrollLeft, y: window.scrollY } : null;
@@ -2380,7 +2380,7 @@
   // ---------- Detalhes ----------
   const painelRef = document.querySelector("#painel");
   function linhaCurso(code, requisito = false) {
-    const i = M.info(code), s = statusDe(code);
+    const i = S.M.info(code), s = statusDe(code);
     const origem = requisito && aprovacaoManual(code) ? " por marcação manual (pincel)" : "";
     return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
   }
@@ -2389,21 +2389,21 @@
     const box = $("#detalhes");
     let html = "";
     if (alvo.code) {
-      const code = alvo.code, i = M.info(code);
+      const code = alvo.code, i = S.M.info(code);
       if (!i) return;
       const s = statusDe(code);
-      const hist = (M.regs[code] || []).map((r) =>
-        `<li><b>${esc(M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || "Semestre não informado") : M.periodos[r.pi]?.nome ?? "Período não confirmado")}</b> — ${ROTULO[r.status]}${r.nota != null ? ` · nota ${esc(r.nota)}` : ""}${r.via ? `<br><small>${esc(r.via)}</small>` : ""}</li>`).join("");
-      const ds = M.deps[code] || [];
+      const hist = (S.M.regs[code] || []).map((r) =>
+        `<li><b>${esc(S.M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || "Semestre não informado") : S.M.periodos[r.pi]?.nome ?? "Período não confirmado")}</b> — ${ROTULO[r.status]}${r.nota != null ? ` · nota ${esc(r.nota)}` : ""}${r.via ? `<br><small>${esc(r.via)}</small>` : ""}</li>`).join("");
+      const ds = S.M.deps[code] || [];
       const fonte = i.fonte === "grade" ? `${i.semester}º período recomendado` : i.fonte === "catalogo" ? (GRUPOS_OPT[i.category] || "optativa") : "fora do currículo";
       const futuros = periodosFuturos();
       // Cartão da Linha do tempo: primeiro o semestre, a situação e a origem dessa ocorrência; depois, o resumo.
-      const regs = M.regs[code] || [];
+      const regs = S.M.regs[code] || [];
       // O índice do registro é só uma pista: o modelo pode ter sido remontado (remover, mover, planejar) com o painel
       // aberto. Vale o registro que corresponde ao cartão (semestre, situação e, se transferida, bloco com aprovadaEm);
       // se a ocorrência deixou de existir, a linha some.
-      const nomeDe = (r) => M.periodos[r.pi]?.nome;
-      const casa = (r) => !!r && (alvo.status == null || r.status === alvo.status) && (alvo.declarada ? r.origem === "declarado" && M.periodos[r.pi]?.declarado
+      const nomeDe = (r) => S.M.periodos[r.pi]?.nome;
+      const casa = (r) => !!r && (alvo.status == null || r.status === alvo.status) && (alvo.declarada ? r.origem === "declarado" && S.M.periodos[r.pi]?.declarado
         : alvo.transferida ? r.aprovadaEm === alvo.periodo && anoDoBloco(nomeDe(r)) != null : nomeDe(r) === alvo.periodo);
       const oc = !alvo.periodo ? null : casa(regs[alvo.reg]) ? regs[alvo.reg] : regs.find(casa) || null;
       const blocoOc = oc && alvo.transferida ? nomeDe(oc) : null;
@@ -2414,7 +2414,7 @@
         ${oc ? `<p class="det-ocorrencia s-${oc.status}"><b>${esc(alvo.declarada && !oc.semestreDeclarado ? "Sem semestre" : alvo.periodo)}</b>: ${ROTULO[oc.status]} · ${oc.origem === "declarado" ? ORIGEM_DECL : "perfil"}${oc.nota != null ? ` · nota ${esc(oc.nota)}` : ""}${blocoOc ? ` (transferida, ${esc(blocoOc)})` : ""}</p>` : ""}
         <p class="det-meta">${esc(metaDe(code, valorCat(i), i.category))}${i.workload ? ` · ${i.workload} h` : ""} · ${esc(fonte)}</p>
         <p class="det-status s-${s}"><i class="dot s-${s}"></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
-          : Object.prototype.hasOwnProperty.call(marcacoes, code) ? " (marcada com o pincel)" : s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : ""}</p>
+          : Object.prototype.hasOwnProperty.call(S.marcacoes, code) ? " (marcada com o pincel)" : s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : ""}</p>
         ${htmlDeclarada(code)}
         ${(() => {
           const por = requisitosPorMarcacao(code);
@@ -2432,14 +2432,14 @@
         })()}
         ${(() => {
           const g = guiaDe(code); if (!g) return "";
-          const n = g.nivel ? M.guia.niveis[g.nivel] : null;
+          const n = g.nivel ? S.M.guia.niveis[g.nivel] : null;
           return `<h4>Guia dos alunos</h4><div class="guia">
             ${n ? `<p><b>${n.emoji} ${esc(n.nome)}</b> — ${esc(n.texto)}</p>` : ""}
             ${g.presenca ? `<p>👤 ${esc(PRESENCA[g.presenca])}</p>` : ""}
             ${g.descricao ? `<p>${esc(g.descricao)}</p>` : ""}
             ${g.avaliacao ? `<p><b>Avaliação:</b> ${esc(g.avaliacao)}</p>` : ""}
             ${g.dicas ? `<p><b>Dicas:</b> ${esc(g.dicas)}</p>` : ""}
-            <p class="dica">Fonte: ${esc(M.guia.fonte || "")}. Opinião geral de alunos — não tome como lei.</p></div>`;
+            <p class="dica">Fonte: ${esc(S.M.guia.fonte || "")}. Opinião geral de alunos — não tome como lei.</p></div>`;
         })()}
         ${hist ? `<h4>Histórico</h4><ul class="lista">${hist}</ul>` : ""}
         ${i.req.length ? `<h4>Pré-requisitos</h4><ul class="lista">${i.req.map((r) => linhaCurso(r, true)).join("")}</ul>` : ""}
@@ -2450,9 +2450,9 @@
           return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
         }).join("")}</div>` : ""}
         <h4>Tag</h4>${protegida(code) ? `<p class="det-meta">${icone("cadeado", 14)} Protegida pelo cadeado: desligue o cadeado na paleta para alterar.</p>` : ""}
-        <div class="chips">${tags.map((t) => `<button type="button" class="chip chip-btn tag-chip${tagDe(code) === t ? " on" : ""}" style="--tag:${esc(t.cor)}" data-settag="${esc(code)}" data-tag="${esc(t.id)}"${protegida(code) ? " disabled" : ""}><i></i>${esc(t.nome)}</button>`).join("")}
+        <div class="chips">${S.tags.map((t) => `<button type="button" class="chip chip-btn tag-chip${tagDe(code) === t ? " on" : ""}" style="--tag:${esc(t.cor)}" data-settag="${esc(code)}" data-tag="${esc(t.id)}"${protegida(code) ? " disabled" : ""}><i></i>${esc(t.nome)}</button>`).join("")}
           <button type="button" class="chip chip-btn" data-settag="${esc(code)}" data-tag=""${protegida(code) ? " disabled" : ""}>sem tag</button></div>
-        ${Object.prototype.hasOwnProperty.call(marcacoes, code) && !protegida(code) ? `<button type="button" class="btn btn-ghost" data-reset="${esc(code)}">Voltar ao que o perfil diz</button>` : ""}`;
+        ${Object.prototype.hasOwnProperty.call(S.marcacoes, code) && !protegida(code) ? `<button type="button" class="btn btn-ghost" data-reset="${esc(code)}">Voltar ao que o perfil diz</button>` : ""}`;
       box.dataset.alvo = "c:" + code;
       box.dataset.periodo = oc ? alvo.periodo : "";
       box.dataset.reg = oc && alvo.reg != null ? String(alvo.reg) : "";
@@ -2460,9 +2460,9 @@
       box.dataset.transferida = oc && alvo.transferida ? "1" : "";
       box.dataset.declarada = oc && alvo.declarada ? "1" : "";
     } else if (alvo.idx != null) {
-      const c = M.grade[+alvo.idx];
+      const c = S.M.grade[+alvo.idx];
       const f = preenchimentoBlocos()[c.idx] || { nomes: [] };
-      const v = creditosManuais[c.category] || 0;
+      const v = S.creditosManuais[c.category] || 0;
       html = `
         <header><span class="cat-pill cat-${c.category}">${CATS[c.category] ? CATS[c.category].nome : ""}</span>
           <button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
@@ -2483,7 +2483,7 @@
   function htmlDeclarada(code) {
     const d = getDecl().find((x) => x.code === code);
     if (!d) return "";
-    const c = M.declaradas.confirmadas[code], k = M.declaradas.conflitos[code], n = M.declaradas.notas[code];
+    const c = S.M.declaradas.confirmadas[code], k = S.M.declaradas.conflitos[code], n = S.M.declaradas.notas[code];
     const futuro = d.semestre && semIdx(d.semestre) > semAtual();
     const linhas = [
       `<p class="det-meta">${iconeEstado(ICONE_DECLARADA)} Registrada por você${d.registradoEm ? ` em ${esc(d.registradoEm)}` : ""} · ${d.semestre ? `semestre ${esc(d.semestre)}` : "semestre não informado"}. Não é registro do SIGA.</p>`,
@@ -2505,8 +2505,8 @@
   }
 
   // Foco do painel de detalhes: entra no título quando aberto pelo teclado e volta ao disparador ao fechar.
-  let gatilho = null;
-  const guardaGatilho = (el) => { gatilho = chaveFoco(el); };
+  S.gatilho = null;
+  const guardaGatilho = (el) => { S.gatilho = chaveFoco(el); };
   function focaPainel() { const h = focaTitulo($("#detalhes h3") || $("#detalhes header")); if (h) h.focus(); }
   /**
    * Abre e fecha o painel #detalhes por um caminho só (T5). Em telas de até 720 px ele vira uma folha que sobe de baixo,
@@ -2549,8 +2549,8 @@
     box.hidden = true;
     aplicaFolha();   // tira o inert antes de devolver o foco
     if (!tinhaFoco) return;
-    let alvo = gatilho && document.querySelector(gatilho);
-    gatilho = null;
+    let alvo = S.gatilho && document.querySelector(S.gatilho);
+    S.gatilho = null;
     // O atalho do importador some depois de Usar quando não está fixado: o retorno vai a Configurações.
     if (!(alvo && alvo.getClientRects().length) && box.dataset.alvo === "importar") alvo = $("#btn-config");
     (alvo && alvo.getClientRects().length ? alvo : focaTitulo($("#titulo"))).focus();
@@ -2572,40 +2572,40 @@
 
   /** Cadeado ligado: aprovadas pelo perfil ou marcadas como Cursada (tag que conta como concluída) não mudam. */
   function protegida(code) {
-    if (!cadeado || !code) return false;
+    if (!S.cadeado || !code) return false;
     if (statusPerfil(code) === "aprovado") return true;
-    return Object.prototype.hasOwnProperty.call(marcacoes, code) && statusDaTag(marcacoes[code]) === "aprovado";
+    return Object.prototype.hasOwnProperty.call(S.marcacoes, code) && statusDaTag(S.marcacoes[code]) === "aprovado";
   }
-  let anuncioTempo = null;
+  S.anuncioTempo = null;
   function anuncia(msg) {
     const el = $("#anuncio");
     // Abaixo da barra do topo, para não cobrir botões (com a página rolada, a barra saiu da tela: volta ao alto).
     const topo = $(".topo").getBoundingClientRect();
     el.style.top = `${Math.max(14, Math.round(topo.bottom) + 8)}px`;
     el.textContent = msg; el.classList.add("visivel");
-    clearTimeout(anuncioTempo);
-    anuncioTempo = setTimeout(() => { el.classList.remove("visivel"); }, 3500);
+    clearTimeout(S.anuncioTempo);
+    S.anuncioTempo = setTimeout(() => { el.classList.remove("visivel"); }, 3500);
   }
   /** Aplica a tag `id` (ou "" = sem tag) à disciplina; null remove a marcação e volta ao perfil. */
   function marca(code, id) {
     if (protegida(code)) { anuncia(`${code} está protegida pelo cadeado. Desligue o cadeado na paleta para alterar.`); return; }
-    if (id === null) delete marcacoes[code]; else marcacoes[code] = id;
-    save("marcacoes", marcacoes);
+    if (id === null) delete S.marcacoes[code]; else S.marcacoes[code] = id;
+    save("marcacoes", S.marcacoes);
     render(); reabreDetalhes();
   }
   /** Clique com o pincel: aplica a tag; clicar de novo com a mesma tag tira a tag. */
   function pinta(code) {
     if (protegida(code)) {   // Planejador: o clique continua mostrando os detalhes e o destaque; Clássico: só o anúncio
-      if (!modoClassico) { destaca(code); abreDetalhes({ code }); }
+      if (!S.modoClassico) { destaca(code); abreDetalhes({ code }); }
       anuncia(`${code} está protegida pelo cadeado. Desligue o cadeado na paleta para alterar.`);
       return;
     }
     const atual = tagDe(code);
-    marca(code, atual && atual.id === pincel ? "" : pincel);
+    marca(code, atual && atual.id === S.pincel ? "" : S.pincel);
   }
 
   function alternaPlano(nome, code) {
-    const p = M.periodos.find((x) => x.nome === nome); if (!p) return;
+    const p = S.M.periodos.find((x) => x.nome === nome); if (!p) return;
     const atual = p.itens.find((it) => it.alvo === code);
     if (atual) removeDoPeriodo(nome, atual.code); else adicionaAoPeriodo(nome, code);
     reabreDetalhes();
@@ -2657,15 +2657,15 @@
   // ---------- Importar do SIGA (PDFs) ----------
   // Usa js/siga.js (mesmas regras de ferramentas/gerar_perfil.py) sobre o texto extraído pelo pdf.js.
   // Tudo roda no navegador: os PDFs não saem do computador.
-  let resultadoImportacao = null;
-  let previaObsoleta = false;
+  S.resultadoImportacao = null;
+  S.previaObsoleta = false;
   const PREVIA_OBSOLETA = "Os dados da Grade mudaram. Escolha os PDFs e gere uma nova prévia.";
   const MSG_PDF_ILEGIVEL = "não consegui ler um dos PDFs. Confira se são o Histórico e o BOA em PDF baixados do SIGA, sem senha nem edição, e escolha os arquivos e tente de novo.";
 
   function invalidaPrevia() {
-    if (!resultadoImportacao) return;
-    resultadoImportacao = null;
-    previaObsoleta = true;
+    if (!S.resultadoImportacao) return;
+    S.resultadoImportacao = null;
+    S.previaObsoleta = true;
     if ($("#detalhes").dataset.alvo === "importar") {
       $("#detalhes .resumo-import")?.remove();
       $("#siga-status").textContent = PREVIA_OBSOLETA;
@@ -2679,10 +2679,10 @@
       document.head.appendChild(el);
     });
   }
-  let carregamentoPdf = null;
+  S.carregamentoPdf = null;
   function carregaPdfJs() {
-    carregamentoPdf ??= iniciaLeitorPdf().catch((e) => { carregamentoPdf = null; throw e; });
-    return carregamentoPdf;
+    S.carregamentoPdf ??= iniciaLeitorPdf().catch((e) => { S.carregamentoPdf = null; throw e; });
+    return S.carregamentoPdf;
   }
 
   async function iniciaLeitorPdf() {
@@ -2746,7 +2746,7 @@
   }
 
   function abreImportador() {
-    const r = resultadoImportacao;
+    const r = S.resultadoImportacao;
     const box = $("#detalhes");
     box.innerHTML = `<header><span class="cat-pill">Importar</span><button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
       <h3>Importar do SIGA</h3>
@@ -2758,7 +2758,7 @@
       <p class="aviso-pdf" id="siga-aviso-pdf">${icone("cadeado", 16)} <span>O BOA e o Histórico são lidos neste navegador. Os PDFs não são enviados ao GitHub.</span></p>
       <input type="file" id="siga-pdfs" accept="application/pdf,.pdf" multiple class="campo" aria-label="Arquivos PDF do Histórico e do BOA" aria-describedby="siga-aviso-pdf">
       <button type="button" class="btn btn-primario" id="siga-gerar">Gerar perfil</button>
-      <p class="dica" id="siga-status" role="status">${previaObsoleta ? PREVIA_OBSOLETA : "Os PDFs são processados neste navegador. Os cabeçalhos com dados pessoais são descartados."}</p>
+      <p class="dica" id="siga-status" role="status">${S.previaObsoleta ? PREVIA_OBSOLETA : "Os PDFs são processados neste navegador. Os cabeçalhos com dados pessoais são descartados."}</p>
       ${r ? `<div class="resumo-import">
         <h4>Resumo</h4>
         <ul class="lista">
@@ -2803,7 +2803,7 @@
   function htmlDeclaradasPrevia(r) {
     const decl = window.PROGRESSO.normalizaDeclaradas(r.perfil.aprovacoesDeclaradas || []).itens;
     if (!decl.length) return "";
-    const d = montaRegistros({ grade: M.grade, catalogo: M.catalogo, periodos: r.perfil.periodos.map((x) => ({ ...x })),
+    const d = montaRegistros({ grade: S.M.grade, catalogo: S.M.catalogo, periodos: r.perfil.periodos.map((x) => ({ ...x })),
       pedidos: r.perfil.equivalencias || [], declaradas: decl }).declaradas;
     const confirmadas = Object.keys(d.confirmadas);
     const divergentes = Object.keys(d.conflitos).concat(confirmadas.filter((c) => d.confirmadas[c].diverge));
@@ -2820,7 +2820,7 @@
     const status = $("#siga-status");
     if (!arquivos.length) { status.textContent = "Escolha pelo menos um PDF."; return; }
     if ($("#siga-gerar").disabled) return;
-    resultadoImportacao = null;
+    S.resultadoImportacao = null;
     $("#detalhes .resumo-import")?.remove();
     $("#siga-gerar").disabled = true;
     status.textContent = "Lendo PDFs…";
@@ -2836,8 +2836,8 @@
         lidos.push({ tipo, linhas });
       }
       const curriculo = {}, catalogo = {};
-      M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
-      M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
+      S.M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
+      S.M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
       const lidosHistorico = lidos.filter((x) => x.tipo === "Histórico").map((x) => window.SIGA.lerHistorico(x.linhas));
       const ignoradas = lidosHistorico.reduce((n, h) => n + h.ignoradas, 0);
       const historicos = lidosHistorico.filter((h) => h.registros.length);
@@ -2851,12 +2851,12 @@
       const base = boa ? { ...anterior, periodos: anterior.periodos.filter((p) => !p.atual) } : anterior;
       const semCategoria = [...new Set((boa?.cursando || [])
         .filter((c) => c.ncc && !curriculo[c.code] && !catalogo[c.code]).map((c) => c.code))].sort();
-      previaObsoleta = false;
-      resultadoImportacao = { boa, semCategoria, ignoradas, historicos: historicos.length,
+      S.previaObsoleta = false;
+      S.resultadoImportacao = { boa, semCategoria, ignoradas, historicos: historicos.length,
         entrada: { historicos, boa, curriculo, catalogo, base, anterior, atualAnterior },
         atualAnterior, conflito: null, atualEditado: false, descartarPlanos: false };
-      derivaPrevia(resultadoImportacao, null);
-      avaliaImportacao(resultadoImportacao);
+      derivaPrevia(S.resultadoImportacao, null);
+      avaliaImportacao(S.resultadoImportacao);
       abreImportador();
       // A prévia substitui o conteúdo do painel: o foco vai para o resultado e a região viva estável avisa.
       const resumo = focaTitulo($(".resumo-import h4")); if (resumo) resumo.focus();
@@ -2867,7 +2867,7 @@
       if (status.isConnected) {
         const eraFoco = document.activeElement === document.body || document.activeElement === $("#siga-gerar");
         $("#siga-gerar").disabled = false;
-        if (eraFoco && !resultadoImportacao) $("#siga-gerar").focus();     // desativado durante a leitura, o botão perdeu o foco
+        if (eraFoco && !S.resultadoImportacao) $("#siga-gerar").focus();     // desativado durante a leitura, o botão perdeu o foco
       }
     }
   }
@@ -2969,10 +2969,10 @@
   }
   function abreDialogoPerfil() {
     const d = $("#dlg-perfil");
-    const rot = perfil ? "Editar perfil" : "Criar perfil";
+    const rot = S.perfil ? "Editar perfil" : "Criar perfil";
     $("#dlg-perfil-titulo").textContent = rot;
-    $("#perfil-nome").value = nomeDoPerfil(perfil);
-    const atual = perfil && (perfil.periodos || []).find((p) => p.atual);
+    $("#perfil-nome").value = nomeDoPerfil(S.perfil);
+    const atual = S.perfil && (S.perfil.periodos || []).find((p) => p.atual);
     $("#perfil-semestre").value = atual && semestreValido(atual.nome) ? atual.nome : "";
     mensagemCampo("#perfil-semestre", "");
     if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
@@ -3011,15 +3011,15 @@
   // ---------- Registrar marcações (aprovações registradas por você) ----------
   // O pincel continua simulação. Este fluxo grava as marcações aprovadas como "Aprovação registrada por você" no perfil
   // (aprovacoesDeclaradas), com o semestre opcional, e tira essas marcações do pincel. Sem perfil, cria um no próprio fluxo.
-  let registro = null;   // { fase: "escolha" | "resultado", marcadas: Set, gatilho, antes, gravadas }
+  S.registro = null;   // { fase: "escolha" | "resultado", marcadas: Set, gatilho, antes, gravadas }
   const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const nomeSemestre = (i) => window.PROGRESSO.nomeDoSemestre(i);
   /** Marcações aprovadas do pincel separadas pelo que acontece com cada uma no registro. */
   function gruposRegistro() {
     const decl = new Set(getDecl().map((d) => d.code));
     const g = { gravar: [], emCurso: [], jaAprovadas: [], jaRegistradas: [], naoReconhecidas: [] };
-    Object.keys(marcacoes).filter(aprovacaoManual).sort().forEach((code) => {
-      if (!M.info(code)) return g.naoReconhecidas.push(code);
+    Object.keys(S.marcacoes).filter(aprovacaoManual).sort().forEach((code) => {
+      if (!S.M.info(code)) return g.naoReconhecidas.push(code);
       if (decl.has(code)) return g.jaRegistradas.push(code);
       if (fonteDe(code) === "importado") return g.jaAprovadas.push(code);
       if (emCurso(statusPerfil(code))) return g.emCurso.push(code);
@@ -3038,7 +3038,7 @@
   /** Reprovação importada no semestre do registro ou depois (sem semestre: o de hoje): a declarada seria conflito. */
   function conflitoRegistro(code, semestre) {
     const limite = semIdx(semestre) ?? window.PROGRESSO.semestreDaData(hojeISO());
-    const rs = (M.regs[code] || []).filter((r) => r.status === "reprovado" && r.origem !== "declarado")
+    const rs = (S.M.regs[code] || []).filter((r) => r.status === "reprovado" && r.origem !== "declarado")
       .map(semestreDoRegistro).filter((x) => x != null && x >= limite);
     return rs.length ? nomeSemestre(Math.min(...rs)) : null;
   }
@@ -3050,7 +3050,7 @@
   }
   function abreRegistro(gatilho) {
     if (!elegiveisRegistro()) return anuncia(MOTIVO_REGISTRAR);
-    registro = { fase: "escolha", marcadas: new Set(gruposRegistro().gravar), gatilho: chaveFoco(gatilho) };
+    S.registro = { fase: "escolha", marcadas: new Set(gruposRegistro().gravar), gatilho: chaveFoco(gatilho) };
     const d = $("#dlg-registrar");
     renderRegistro();
     if (!d.open) d.showModal();
@@ -3059,8 +3059,8 @@
   function renderRegistro() {
     const corpo = $("#registrar-corpo");
     const titulo = `<h1 id="dlg-registrar-titulo" class="dlg-titulo" tabindex="-1">Registrar marcações</h1>`;
-    if (registro.fase === "resultado") {
-      const n = registro.gravadas;
+    if (S.registro.fase === "resultado") {
+      const n = S.registro.gravadas;
       corpo.innerHTML = `${titulo}
         <p id="reg-resultado" class="reg-resultado" role="status" tabindex="-1">${n} ${n === 1 ? "aprovação registrada" : "aprovações registradas"} por você.</p>
         <p class="dlg-texto">${n === 1 ? "Ela conta" : "Elas contam"} para fase e conquistas, com a marca "declarado". Não ${n === 1 ? "é" : "são"} registro do SIGA. Edite o semestre ou remova nos detalhes da disciplina.</p>
@@ -3069,15 +3069,15 @@
     }
     const g = gruposRegistro();
     const linha = (code) => {
-      const i = M.info(code);
-      return `<li data-reg-linha="${esc(code)}"><label class="check reg-item"><input type="checkbox" data-reg-code="${esc(code)}"${registro.marcadas.has(code) ? " checked" : ""}>
+      const i = S.M.info(code);
+      return `<li data-reg-linha="${esc(code)}"><label class="check reg-item"><input type="checkbox" data-reg-code="${esc(code)}"${S.registro.marcadas.has(code) ? " checked" : ""}>
         <span>${esc(code)} · ${esc(i.name)}</span></label><small class="reg-motivo" id="reg-motivo-${esc(code)}"></small></li>`;
     };
     const outros = [...g.jaAprovadas.map((c) => [c, "já aprovada no perfil"]), ...g.jaRegistradas.map((c) => [c, "já registrada por você"]),
       ...g.naoReconhecidas.map((c) => [c, "não reconhecida no currículo nem no catálogo"])];
     corpo.innerHTML = `${titulo}
       <p class="dlg-texto">As disciplinas marcadas como aprovadas com o pincel passam a ser "Aprovação registrada por você" no perfil. Não é registro do SIGA.</p>
-      ${perfil ? "" : `<fieldset class="opcoes reg-criar"><legend>Criar perfil</legend>
+      ${S.perfil ? "" : `<fieldset class="opcoes reg-criar"><legend>Criar perfil</legend>
         <p class="dica">Um perfil novo será criado neste navegador. Os dois campos são opcionais.</p>
         <label class="rotulo" for="reg-nome">Nome <span class="opcional">opcional</span></label>
         <input id="reg-nome" class="campo" maxlength="60" autocomplete="off" spellcheck="false">
@@ -3105,13 +3105,13 @@
     $("#reg-semestre").toggleAttribute("aria-invalid", !!erro);
     document.querySelectorAll("#registrar-corpo [data-reg-code]").forEach((cx) => {
       const code = cx.dataset.regCode, k = erro ? null : conflitoRegistro(code, sem);
-      if (k) registro.marcadas.delete(code);
-      cx.checked = registro.marcadas.has(code);
+      if (k) S.registro.marcadas.delete(code);
+      cx.checked = S.registro.marcadas.has(code);
       if (k) { cx.setAttribute("aria-disabled", "true"); cx.setAttribute("aria-describedby", `reg-motivo-${code}`); }
       else { cx.removeAttribute("aria-disabled"); cx.removeAttribute("aria-describedby"); }
       $(`#reg-motivo-${CSS.escape(code)}`).textContent = k ? `O SIGA traz reprovação em ${k}, no semestre ou depois deste registro. Informe um semestre posterior ou deixe em branco.` : "";
     });
-    const n = registro.marcadas.size;
+    const n = S.registro.marcadas.size;
     $("#reg-contagem").textContent = n === 1 ? "Será gravada 1 aprovação." : `Serão gravadas ${n} aprovações.`;
     const b = $("#reg-gravar");
     b.textContent = `Gravar ${n} ${n === 1 ? "aprovação" : "aprovações"}`;
@@ -3121,31 +3121,31 @@
   }
   function gravaRegistro() {
     const sem = ($("#reg-semestre").value || "").trim();
-    if (erroSemestreRegistro(sem) || !registro.marcadas.size) { atualizaRegistro(); return anuncia($("#reg-gravar-motivo").textContent); }
-    const codes = [...registro.marcadas].sort().filter((c) => !conflitoRegistro(c, sem));
+    if (erroSemestreRegistro(sem) || !S.registro.marcadas.size) { atualizaRegistro(); return anuncia($("#reg-gravar-motivo").textContent); }
+    const codes = [...S.registro.marcadas].sort().filter((c) => !conflitoRegistro(c, sem));
     const itens = codes.map((code) => ({ code, registradoEm: hojeISO(), ...(sem ? { semestre: sem } : {}) }));
-    const antes = { perfilImportado, perfil, plano: clone(plano), marcacoes: clone(marcacoes), tags: clone(tags), vistaAtual };
-    const resto = clone(marcacoes); codes.forEach((c) => { delete resto[c]; });
-    if (!perfil) {
+    const antes = { perfilImportado: S.perfilImportado, perfil: S.perfil, plano: clone(S.plano), marcacoes: clone(S.marcacoes), tags: clone(S.tags), vistaAtual: S.vistaAtual };
+    const resto = clone(S.marcacoes); codes.forEach((c) => { delete resto[c]; });
+    if (!S.perfil) {
       // Perfil novo: as declaradas entram nele e as marcações convertidas saem (marcacoes explícito, mesmo vazio).
       const erro = salvaPerfilCriado($("#reg-nome").value, $("#reg-atual").value, (novo) => { novo.aprovacoesDeclaradas = itens; novo.marcacoes = resto; });
       if (erro) { mensagemCampo("#reg-atual", erro); $("#reg-atual").focus(); return; }
     } else {
       // Com perfil: grava as declaradas antes de limpar as marcações do pincel.
-      plano.aprovacoesDeclaradas = getDecl().concat(itens); save("plano", plano);
-      marcacoes = resto; save("marcacoes", marcacoes);
+      S.plano.aprovacoesDeclaradas = getDecl().concat(itens); save("plano", S.plano);
+      S.marcacoes = resto; save("marcacoes", S.marcacoes);
       montaModelo(); render();
     }
-    Object.assign(registro, { fase: "resultado", antes, gravadas: itens.length });
+    Object.assign(S.registro, { fase: "resultado", antes, gravadas: itens.length });
     renderRegistro();
     $("#reg-resultado").focus();
   }
   function desfazRegistro() {
-    const a = registro.antes;
-    ({ perfilImportado, perfil, plano, marcacoes, tags, vistaAtual } = a);
-    save("perfilImportado", perfilImportado); save("plano", plano); save("marcacoes", marcacoes); save("tags", tags); save("vista", vistaAtual);
+    const a = S.registro.antes;
+    ({ perfilImportado: S.perfilImportado, perfil: S.perfil, plano: S.plano, marcacoes: S.marcacoes, tags: S.tags, vistaAtual: S.vistaAtual } = a);
+    save("perfilImportado", S.perfilImportado); save("plano", S.plano); save("marcacoes", S.marcacoes); save("tags", S.tags); save("vista", S.vistaAtual);
     montaModelo(); render();
-    registro = { fase: "escolha", marcadas: new Set(gruposRegistro().gravar), gatilho: registro.gatilho };
+    S.registro = { fase: "escolha", marcadas: new Set(gruposRegistro().gravar), gatilho: S.registro.gatilho };
     renderRegistro();
     $("#dlg-registrar-titulo").focus();
     anuncia("Registro desfeito. As marcações do pincel voltaram.");
@@ -3157,9 +3157,9 @@
     devolveFocoRegistro();
   }
   function devolveFocoRegistro() {
-    if (!registro) return;
-    const g = registro.gatilho;
-    registro = null;
+    if (!S.registro) return;
+    const g = S.registro.gatilho;
+    S.registro = null;
     const alvo = (g && document.querySelector(g)) || $("#btn-registrar") || $("#painel");
     if (alvo) alvo.focus();
   }
@@ -3191,7 +3191,7 @@
     return true;
   }
   /** Declaradas que saem ao limpar os dados do navegador ou trocar de perfil (as do perfil/perfil.js ficam no arquivo). */
-  const declaradasNoNavegador = () => (perfilImportado || plano.aprovacoesDeclaradas ? getDecl().length : 0);
+  const declaradasNoNavegador = () => (S.perfilImportado || S.plano.aprovacoesDeclaradas ? getDecl().length : 0);
   const textoDeclaradas = (n) => `${n} ${n === 1 ? "aprovação registrada" : "aprovações registradas"} por você`;
 
   // ---------- Diálogo de confirmação (substitui o confirm() nas ações destrutivas novas) ----------
@@ -3226,13 +3226,13 @@
     ev.preventDefault();
     const campo = $("#periodo-nome"), nome = campo.value.trim();
     const erro = !nomePeriodo(nome) ? "Informe o nome do período, por exemplo 2028/1."
-      : M.periodos.some((p) => p.nome === nome) || nome === window.PROGRESSO.NOME_DECL ? `O período ${nome} já existe.` : null;
+      : S.M.periodos.some((p) => p.nome === nome) || nome === window.PROGRESSO.NOME_DECL ? `O período ${nome} já existe.` : null;
     if (erro) { $("#periodo-msg").textContent = erro; campo.setAttribute("aria-invalid", "true"); campo.focus(); return; }
     $("#dlg-periodo").close("ok");
-    if ((plano.removidos || []).includes(nome)) plano.removidos = plano.removidos.filter((x) => x !== nome);   // recria vazio
-    else plano.novos = (plano.novos || []).concat([{ nome, planejado: true }]);
-    plano.periodos[nome] = [];
-    cronoPeriodo = nome; save("cronoPeriodo", nome); save("plano", plano); montaModelo(); render();
+    if ((S.plano.removidos || []).includes(nome)) S.plano.removidos = S.plano.removidos.filter((x) => x !== nome);   // recria vazio
+    else S.plano.novos = (S.plano.novos || []).concat([{ nome, planejado: true }]);
+    S.plano.periodos[nome] = [];
+    S.cronoPeriodo = nome; save("cronoPeriodo", nome); save("plano", S.plano); montaModelo(); render();
     focaPeriodo(nome);
   }
   const focaPeriodo = (nome) => {
@@ -3241,14 +3241,14 @@
   };
 
   // ---------- Configurações (aparência e tema) ----------
-  let abriuConfig = null;   // botão que abriu Configurações: recebe o foco de volta ao fechar
+  S.abriuConfig = null;   // botão que abriu Configurações: recebe o foco de volta ao fechar
   /**
    * Sem outro destino (foco no documento ou preso no diálogo fechado), o foco volta ao botão que abriu Configurações;
    * um atalho acionado dentro da janela já levou o foco ao próprio destino e não é desfeito.
    */
   function devolveFocoConfig() {
     const d = $("#dlg-config"), a = document.activeElement, semDestino = !a || a === document.body || d.contains(a);
-    if (!d.open && semDestino && abriuConfig && abriuConfig.isConnected && abriuConfig !== document.body) abriuConfig.focus();
+    if (!d.open && semDestino && S.abriuConfig && S.abriuConfig.isConnected && S.abriuConfig !== document.body) S.abriuConfig.focus();
   }
   /** Fecha Configurações (X, Fechar, Esc e clique fora) e devolve o foco na hora. */
   function fechaConfig() {
@@ -3259,7 +3259,7 @@
   function abreConfiguracoes(botao) {
     const d = $("#dlg-config");
     // No WebKit o clique não foca o botão: guarda quem abriu pelo próprio evento, não pelo foco.
-    abriuConfig = botao || document.activeElement;
+    S.abriuConfig = botao || document.activeElement;
     renderConfig();
     d.showModal();
     d.querySelector(".cfg-abrir").focus();
@@ -3267,19 +3267,19 @@
 
   // ---------- "A ECI por trás da Grade": só leitura do currículo, sem tocar no perfil ----------
   function contextoECI() {
-    const info = (code) => { const i = M.info(code); return i && { code: i.code, name: i.name, semester: i.semester, req: i.req.slice(), coreq: i.coreq.slice() }; };
+    const info = (code) => { const i = S.M.info(code); return i && { code: i.code, name: i.name, semester: i.semester, req: i.req.slice(), coreq: i.coreq.slice() }; };
     const curriculo = {}, catalogo = {};
-    M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
-    M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
-    return { info, esc, icone: window.icone, carregaScript, carregaPdfJs, curriculo, catalogo, anuncia, codigos: Object.keys(M.curr) };
+    S.M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
+    S.M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
+    return { info, esc, icone: window.icone, carregaScript, carregaPdfJs, curriculo, catalogo, anuncia, codigos: Object.keys(S.M.curr) };
   }
   G.vistas.registra("eci", { rotulo: "A ECI por trás da Grade", noFoco: false,
     render: () => window.ECI.renderSecao(contextoECI()), montado: (painel) => window.ECI.montado(painel, contextoECI()) });
 
   // ---------- Excluir período planejado ----------
-  const periodoDoPerfil = (nome) => ((perfil && perfil.periodos) || []).some((p) => p.nome === nome);
+  const periodoDoPerfil = (nome) => ((S.perfil && S.perfil.periodos) || []).some((p) => p.nome === nome);
   async function excluiPeriodo(nome) {
-    const p = M.periodos.find((x) => x.nome === nome);
+    const p = S.M.periodos.find((x) => x.nome === nome);
     if (!p || p.tipo !== "planejado") return;   // atual e cursados ficam protegidos
     const n = p.itens.length;
     const lista = p.itens.map((it) => it.code).join(", ");
@@ -3292,44 +3292,44 @@
     if (!ok) return;
     const ordem = periodosPlanejaveis().map((x) => x.nome);
     const i = ordem.indexOf(nome);
-    plano.novos = (plano.novos || []).filter((x) => x.nome !== nome);
-    delete plano.periodos[nome];
-    if (periodoDoPerfil(nome)) plano.removidos = [...new Set([...(plano.removidos || []), nome])];
-    if (proposta && proposta.periodo === nome) proposta = null;
-    save("plano", plano);
+    S.plano.novos = (S.plano.novos || []).filter((x) => x.nome !== nome);
+    delete S.plano.periodos[nome];
+    if (periodoDoPerfil(nome)) S.plano.removidos = [...new Set([...(S.plano.removidos || []), nome])];
+    if (S.proposta && S.proposta.periodo === nome) S.proposta = null;
+    save("plano", S.plano);
     montaModelo();
     const resta = periodosPlanejaveis().map((x) => x.nome);
     const futuros = periodosFuturos().map((x) => x.nome);
-    cronoPeriodo = futuros.find((x) => ordem.indexOf(x) > i) || futuros.filter((x) => ordem.indexOf(x) < i).pop() || resta[0] || null;
-    save("cronoPeriodo", cronoPeriodo);
-    cronoSel = null; cronoSlot = null;
+    S.cronoPeriodo = futuros.find((x) => ordem.indexOf(x) > i) || futuros.filter((x) => ordem.indexOf(x) < i).pop() || resta[0] || null;
+    save("cronoPeriodo", S.cronoPeriodo);
+    S.cronoSel = null; S.cronoSlot = null;
     render();
-    focaPeriodo(cronoPeriodo);
+    focaPeriodo(S.cronoPeriodo);
   }
 
   function usaPerfilImportado(novo, opcoes = {}) {
     const erro = erroPerfil(novo);
     if (erro) throw new Error(`perfil com campos inválidos (${erro}). Confira a estrutura em docs/PERFIL.md`);
-    const anterior = { perfilImportado, perfil, plano, tags, marcacoes, vistaAtual, M };
-    perfilImportado = perfil = novo;
-    plano = { periodos: {}, novos: [] };
-    tags = normalizaTags(novo.tags) ?? tags;
-    marcacoes = novo.marcacoes ?? marcacoes;
-    if (opcoes.irParaLinhaDoTempo !== false) vistaAtual = "timeline";
+    const anterior = { perfilImportado: S.perfilImportado, perfil: S.perfil, plano: S.plano, tags: S.tags, marcacoes: S.marcacoes, vistaAtual: S.vistaAtual, M: S.M };
+    S.perfilImportado = S.perfil = novo;
+    S.plano = { periodos: {}, novos: [] };
+    S.tags = normalizaTags(novo.tags) ?? S.tags;
+    S.marcacoes = novo.marcacoes ?? S.marcacoes;
+    if (opcoes.irParaLinhaDoTempo !== false) S.vistaAtual = "timeline";
     try {
       montaModelo();
       render();
     } catch (e) {
-      ({ perfilImportado, perfil, plano, tags, marcacoes, vistaAtual, M } = anterior);
+      ({ perfilImportado: S.perfilImportado, perfil: S.perfil, plano: S.plano, tags: S.tags, marcacoes: S.marcacoes, vistaAtual: S.vistaAtual, M: S.M } = anterior);
       render();
       throw e;
     }
-    save("perfilImportado", perfilImportado);
-    save("plano", plano);
-    save("tags", tags);
-    save("marcacoes", marcacoes);
-    save("vista", vistaAtual);
-    avisosPerfil.delete("perfil importado");
+    save("perfilImportado", S.perfilImportado);
+    save("plano", S.plano);
+    save("tags", S.tags);
+    save("marcacoes", S.marcacoes);
+    save("vista", S.vistaAtual);
+    S.avisosPerfil.delete("perfil importado");
     renderAvisoPerfil();
     fechaDetalhes();
   }
@@ -3341,17 +3341,17 @@
   // (Linha do tempo, Optativas), só os contornos, como antes. As setas de "A ECI por trás da Grade" ficam em js/eci.js.
   function destaca(code, segurando = false) {
     const painel = $("#painel"), naGrade = painel.classList.contains("vista-grade");
-    if (naGrade && exibir.destaque === "segurar" && !segurando) return;   // nenhum outro gatilho acende nem apaga
+    if (naGrade && S.exibir.destaque === "segurar" && !segurando) return;   // nenhum outro gatilho acende nem apaga
     limpaDestaque();
     if (!code) return;
-    const i = M.info(code); if (!i) return;
-    if (naGrade && exibir.destaque === "desligado") return;
+    const i = S.M.info(code); if (!i) return;
+    if (naGrade && S.exibir.destaque === "desligado") return;
     const marca = (c, cls) => painel.querySelectorAll(`[data-code="${CSS.escape(c)}"]`).forEach((el) => el.classList.add(cls));
     i.req.forEach((r) => marca(r, "hl-req"));
     i.coreq.forEach((r) => marca(r, "hl-coreq"));
-    (M.deps[code] || []).forEach((d) => marca(d, "hl-dep"));
+    (S.M.deps[code] || []).forEach((d) => marca(d, "hl-dep"));
     // quem a exige como co-requisito também é liberado por ela, com o contorno tracejado do co-requisito
-    Object.keys(M.curr).filter((c) => M.info(c).coreq.includes(code)).forEach((d) => { marca(d, "hl-dep"); marca(d, "hl-coreq"); });
+    Object.keys(S.M.curr).filter((c) => S.M.info(c).coreq.includes(code)).forEach((d) => { marca(d, "hl-dep"); marca(d, "hl-coreq"); });
     marca(code, "hl-self");
     painel.classList.toggle("destacando", naGrade);
     // Na Grade, o que ela libera ganha a etiqueta "libera" em texto, dentro do cartão e abaixo do nome.
@@ -3371,13 +3371,13 @@
   // ---------- Eventos ----------
   // Toque: não há hover nem `title`. A primeira ativação de um cartão só consulta (situação e origem em texto,
   // no próprio painel da paleta); a segunda, no mesmo cartão, aplica o pincel. Mouse e teclado marcam de uma vez.
-  let toqueEm = 0;
+  S.toqueEm = 0;
   // Trilha Ao segurar (T6): pressão longa num cartão da Grade. { code, el, x, y, id, timer, ativa }
-  let pressao = null;
-  let semCliqueAte = 0;   // carimbo: o clique que fecha uma pressão longa não pinta nem abre Detalhes
-  const porToque = () => Date.now() - toqueEm < 1200;
+  S.pressao = null;
+  S.semCliqueAte = 0;   // carimbo: o clique que fecha uma pressão longa não pinta nem abre Detalhes
+  const porToque = () => Date.now() - S.toqueEm < 1200;
   function consulta(code) {
-    consultado = code;
+    S.consultado = code;
     destaca(code);
     $("#paleta").innerHTML = renderPaleta();
     const so = situacaoOrigem(code);
@@ -3390,8 +3390,8 @@
 
   // dono: recursos/paleta
   G.acoes.aoLigar(10, () => {
-    document.addEventListener("touchstart", () => { toqueEm = Date.now(); }, { capture: true, passive: true });
-    document.addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch") toqueEm = Date.now(); }, true);
+    document.addEventListener("touchstart", () => { S.toqueEm = Date.now(); }, { capture: true, passive: true });
+    document.addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch") S.toqueEm = Date.now(); }, true);
   });
   // dono: nucleo/casca
   G.acoes.aoLigar(30, () => {
@@ -3400,19 +3400,19 @@
   });
 
   // dono: vistas/cronograma
-  let arrasto = null; // { modo: true (adicionar) / false (remover), visit }
+  S.arrasto = null; // { modo: true (adicionar) / false (remover), visit }
   // dono: vistas/cronograma
   function adicionaPorTexto() {
     const v = ($("#add-code").value || "").trim(); if (!v) return;
     let code = v.split(/\s|—/)[0].toUpperCase();
-    if (!M.info(code)) {
+    if (!S.M.info(code)) {
       const q = v.toLowerCase();
-      const achado = M.grade.find((c) => c.code && c.name.toLowerCase().includes(q)) || M.catalogo.find((o) => o.name.toLowerCase().includes(q));
+      const achado = S.M.grade.find((c) => c.code && c.name.toLowerCase().includes(q)) || S.M.catalogo.find((o) => o.name.toLowerCase().includes(q));
       if (!achado) return alert("Não encontrei essa disciplina no currículo nem no catálogo de optativas.");
       code = achado.code;
     }
-    cronoSel = code;
-    adicionaAoPeriodo(cronoPeriodo, code);
+    S.cronoSel = code;
+    adicionaAoPeriodo(S.cronoPeriodo, code);
   }
 
   // dono: vistas/optativas
@@ -3422,50 +3422,50 @@
     if (plan) return alternaPlano(plan.dataset.plan, plan.dataset.pcode);
     const abrir = t.closest("[data-abrir]");
     if (abrir) {
-      if (pincel !== null) { consultado = null; return pinta(abrir.dataset.abrir); }
+      if (S.pincel !== null) { S.consultado = null; return pinta(abrir.dataset.abrir); }
       destaca(abrir.dataset.abrir); return abrePainel(ev, () => abreDetalhes({ code: abrir.dataset.abrir }));
     }
     const fc = t.closest("[data-fcheck]");
     if (fc) {
       if (fc.getAttribute("aria-disabled") === "true") return anuncia($(`#fmotivo-${fc.dataset.fcheck}`).textContent);
-      filtros[fc.dataset.fcheck] = !filtros[fc.dataset.fcheck]; save("filtros", filtros); return render();
+      S.filtros[fc.dataset.fcheck] = !S.filtros[fc.dataset.fcheck]; save("filtros", S.filtros); return render();
     }
     const fg = t.closest("[data-fgrupo]");
-    if (fg) { filtros.grupo = fg.dataset.fgrupo; filtros.prefixo = ""; save("filtros", filtros); return render(); }
+    if (fg) { S.filtros.grupo = fg.dataset.fgrupo; S.filtros.prefixo = ""; save("filtros", S.filtros); return render(); }
     const fp = t.closest("[data-fprefixo]");
-    if (fp) { filtros.prefixo = fp.dataset.fprefixo; save("filtros", filtros); return render(); }
+    if (fp) { S.filtros.prefixo = fp.dataset.fprefixo; save("filtros", S.filtros); return render(); }
     return SEGUE;
   });
   // dono: vistas/cronograma
   G.acoes.naCadeia("painel:click", 20, (ev, t) => {
     // cronograma
     const cp = t.closest("[data-cperiodo]");
-    if (cp) { cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", cronoPeriodo); cronoSel = null; cronoSlot = null; return render(); }
+    if (cp) { S.cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", S.cronoPeriodo); S.cronoSel = null; S.cronoSlot = null; return render(); }
     const cs = t.closest("[data-csel]");
-    if (cs) { cronoSel = cronoSel === cs.dataset.csel ? null : cs.dataset.csel; return render(); }
+    if (cs) { S.cronoSel = S.cronoSel === cs.dataset.csel ? null : cs.dataset.csel; return render(); }
     const cr = t.closest("[data-cremove]");
-    if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${cronoPeriodo}?`)) removeDoPeriodo(cronoPeriodo, cr.dataset.cremove); return; }
+    if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${S.cronoPeriodo}?`)) removeDoPeriodo(S.cronoPeriodo, cr.dataset.cremove); return; }
     if (t.closest("#add-btn")) return adicionaPorTexto();
     // planejamento
     const sa = t.closest("[data-sugadd]");
-    if (sa) { cronoSel = sa.dataset.sugadd; return adicionaAoPeriodo(cronoPeriodo, sa.dataset.sugadd); }
-    if (t.closest("#slot-limpar")) { cronoSlot = null; return render(); }
-    if (t.closest("#prop-gerar")) { proposta = montaProposta(M.periodos.find((x) => x.nome === cronoPeriodo)); return render(); }
-    if (t.closest("#prop-fechar")) { proposta = null; return render(); }
-    if (t.closest("#prop-aplicar") && proposta) {
-      const arr = itensBrutos(proposta.periodo);
-      proposta.itens.forEach((x) => { if (!arr.some((y) => y.code === x.code)) arr.push(x.horarios ? { code: x.code, horarios: x.horarios } : { code: x.code }); });
-      proposta = null; return gravaItens(cronoPeriodo, arr);
+    if (sa) { S.cronoSel = sa.dataset.sugadd; return adicionaAoPeriodo(S.cronoPeriodo, sa.dataset.sugadd); }
+    if (t.closest("#slot-limpar")) { S.cronoSlot = null; return render(); }
+    if (t.closest("#prop-gerar")) { S.proposta = montaProposta(S.M.periodos.find((x) => x.nome === S.cronoPeriodo)); return render(); }
+    if (t.closest("#prop-fechar")) { S.proposta = null; return render(); }
+    if (t.closest("#prop-aplicar") && S.proposta) {
+      const arr = itensBrutos(S.proposta.periodo);
+      S.proposta.itens.forEach((x) => { if (!arr.some((y) => y.code === x.code)) arr.push(x.horarios ? { code: x.code, horarios: x.horarios } : { code: x.code }); });
+      S.proposta = null; return gravaItens(S.cronoPeriodo, arr);
     }
     return SEGUE;
   });
   // dono: vistas/pedidos
   G.acoes.naCadeia("painel:click", 40, (ev, t) => {
     // equivalências / extensão
-    const ne = (M.boa && M.boa.naoExplicitadas) || null;
+    const ne = (S.M.boa && S.M.boa.naoExplicitadas) || null;
     const validaCursada = (c) => {
       if (ne && !ne.some((d) => d.code === c)) { alert(`${c} não está entre as disciplinas cursadas e não explicitadas do seu BOA.`); return false; }
-      if (!M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
+      if (!S.M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
       return true;
     };
     if (t.closest("#eq-add")) {
@@ -3473,7 +3473,7 @@
       const q = (($("#eq-p").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
       if (!cods.length || !q) return alert("Informe a(s) cursada(s) e a eletiva pedida.");
       if (!cods.every(validaCursada)) return;
-      if (!M.info(q)) return alert(`Código ${q} não encontrado.`);
+      if (!S.M.info(q)) return alert(`Código ${q} não encontrado.`);
       const cursadas = [...new Set(cods)].map((c, j) => ({ code: c, papel: j === 0 ? "conteudo" : "horas" }));
       return setLista("equivalencias", clone(getEq()).concat([{ cursadas, pedida: q, status: "a pedir" }]));
     }
@@ -3510,7 +3510,7 @@
   // dono: vistas/cronograma
   G.acoes.naCadeia("painel:click", 50, (ev, t) => {
     const ur = t.closest("[data-usaref]");
-    if (ur) return usaReferencia(cronoPeriodo, ur.dataset.usaref);
+    if (ur) return usaReferencia(S.cronoPeriodo, ur.dataset.usaref);
     return SEGUE;
   });
   // dono: recursos/perfil
@@ -3521,18 +3521,18 @@
   // dono: recursos/periodos
   G.acoes.naCadeia("painel:click", 70, (ev, t) => {
     if (t.closest("#descartar")) {
-      const nome = cronoPeriodo;
+      const nome = S.cronoPeriodo;
       confirma({ titulo: `Descartar as edições de ${nome}?`, texto: "O período volta ao conteúdo original do perfil. As outras edições continuam.", ok: "Descartar edições" })
         .then((sim) => {
           if (!sim) return;
-          delete plano.periodos[nome];
-          save("plano", plano); montaModelo(); render(); focaPeriodo(nome);
+          delete S.plano.periodos[nome];
+          save("plano", S.plano); montaModelo(); render(); focaPeriodo(nome);
         });
       return;
     }
-    if (t.closest("#excluir-periodo")) { excluiPeriodo(cronoPeriodo); return; }
+    if (t.closest("#excluir-periodo")) { excluiPeriodo(S.cronoPeriodo); return; }
     if (t.closest("#novo-periodo")) {
-      const ult = M.periodos.filter((p) => !p.declarado).pop();
+      const ult = S.M.periodos.filter((p) => !p.declarado).pop();
       let sug = "";
       if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
       return abreDialogoPeriodo(sug);
@@ -3550,18 +3550,18 @@
     // cartões
     const el = t.closest(".card"); if (!el) return;
     // "ECI por trás" e o pincel só agem na Grade; nas outras vistas o clique abre os detalhes.
-    const naGrade = modoClassico || vistaAtual === "grade";
-    if (seletorECI && naGrade && el.dataset.code && window.ECI.tem(el.dataset.code)) return window.ECI.abre(el.dataset.code, contextoECI(), el);
-    if (pincel !== null && el.dataset.code && naGrade) {
-      if (porToque() && consultado !== el.dataset.code && !protegida(el.dataset.code)) return consulta(el.dataset.code);
-      consultado = null; return pinta(el.dataset.code);
+    const naGrade = S.modoClassico || S.vistaAtual === "grade";
+    if (S.seletorECI && naGrade && el.dataset.code && window.ECI.tem(el.dataset.code)) return window.ECI.abre(el.dataset.code, contextoECI(), el);
+    if (S.pincel !== null && el.dataset.code && naGrade) {
+      if (porToque() && S.consultado !== el.dataset.code && !protegida(el.dataset.code)) return consulta(el.dataset.code);
+      S.consultado = null; return pinta(el.dataset.code);
     }
     return SEGUE;
   });
   // dono: recursos/detalhes
   G.acoes.naCadeia("painel:click", 100, (ev, t) => {
     const el = t.closest(".card");
-    if (modoClassico && !el.dataset.code) return;   // Clássico (só pintar): os blocos sem código não abrem Detalhes
+    if (S.modoClassico && !el.dataset.code) return;   // Clássico (só pintar): os blocos sem código não abrem Detalhes
     destaca(el.dataset.code);
     abrePainel(ev, () => abreDetalhes(el.dataset.code ? { code: el.dataset.code, periodo: el.dataset.periodo || null, reg: el.dataset.reg != null ? +el.dataset.reg : null,
       status: el.dataset.status || null, transferida: el.hasAttribute("data-transferida"), declarada: el.hasAttribute("data-declarada") } : { idx: el.dataset.idx }));
@@ -3570,19 +3570,19 @@
   // dono: vistas/cronograma
   // Horários: mouse e toque (mousedown, com arrasto) e teclado (Espaço/Enter, que chegam como clique sem detalhe).
   function ativaCelula(c, comArrasto) {
-    celTab = c;
-    const p = M.periodos.find((x) => x.nome === cronoPeriodo); if (!p) return;
-    if (!cronoSel) {
+    S.celTab = c;
+    const p = S.M.periodos.find((x) => x.nome === S.cronoPeriodo); if (!p) return;
+    if (!S.cronoSel) {
       const dono = p.itens.find((it) => it.cel.has(c));
-      if (dono) { cronoSel = dono.code; cronoSlot = null; }
-      else cronoSlot = cronoSlot === c ? null : c;
+      if (dono) { S.cronoSel = dono.code; S.cronoSlot = null; }
+      else S.cronoSlot = S.cronoSlot === c ? null : c;
       render();
       return;
     }
-    const it = p.itens.find((x) => x.code === cronoSel); if (!it) return;
+    const it = p.itens.find((x) => x.code === S.cronoSel); if (!it) return;
     const modo = !it.cel.has(c);
-    if (comArrasto) arrasto = { modo, visit: new Set([c]) };
-    alteraCelula(cronoPeriodo, cronoSel, c, modo);
+    if (comArrasto) S.arrasto = { modo, visit: new Set([c]) };
+    alteraCelula(S.cronoPeriodo, S.cronoSel, c, modo);
   }
   // dono: vistas/cronograma
   G.acoes.aoLigar(50, () => {
@@ -3606,7 +3606,7 @@
       const alvo = destino != null && painel.querySelector(`.cel[data-cel="${destino}"]`);
       if (!alvo) return;
       painel.querySelectorAll('.cel[tabindex="0"]').forEach((x) => { x.tabIndex = -1; });
-      alvo.tabIndex = 0; celTab = destino; alvo.focus();
+      alvo.tabIndex = 0; S.celTab = destino; alvo.focus();
     });
   });
 
@@ -3617,79 +3617,79 @@
   // dono: recursos/destaque
   const SEGURAR_MS = 400, TOLERANCIA = 10;
   // dono: recursos/destaque
-  const segurarAtivo = () => $("#painel").classList.contains("vista-grade") && exibir.destaque === "segurar";
+  const segurarAtivo = () => $("#painel").classList.contains("vista-grade") && S.exibir.destaque === "segurar";
   // Depois que a trilha acendeu, o gesto fica marcado até soltar: cancelar o destaque (movimento, saída do alvo,
   // rolagem, perda de foco) não libera a ativação; o clique que vier com a soltura é consumido, seja quando for.
   // dono: recursos/destaque
-  let consumir = null;   // id do gesto (ponteiro ou "teclado") cuja soltura não deve ativar o cartão
+  S.consumir = null;   // id do gesto (ponteiro ou "teclado") cuja soltura não deve ativar o cartão
   // dono: recursos/destaque
   function encerraPressao() {
-    if (!pressao) return;
-    clearTimeout(pressao.timer);
-    if (pressao.ativa) { limpaDestaque(); consumir = pressao.id; }
-    pressao = null;
+    if (!S.pressao) return;
+    clearTimeout(S.pressao.timer);
+    if (S.pressao.ativa) { limpaDestaque(); S.consumir = S.pressao.id; }
+    S.pressao = null;
   }
   // dono: recursos/destaque
   function soltou(id) {
-    if (pressao && pressao.id === id) encerraPressao();
-    if (consumir === id) { consumir = null; semCliqueAte = Date.now() + 700; }
+    if (S.pressao && S.pressao.id === id) encerraPressao();
+    if (S.consumir === id) { S.consumir = null; S.semCliqueAte = Date.now() + 700; }
   }
   // dono: recursos/destaque
   function iniciaPressao(el, x, y, id, toque = false) {
     encerraPressao();
-    const p = pressao = { code: el.dataset.code, el, x, y, id, toque, sx: window.scrollX, sy: window.scrollY, ativa: false };
-    p.timer = setTimeout(() => { if (pressao !== p) return; p.ativa = true; destaca(p.code, true); }, SEGURAR_MS);
+    const p = S.pressao = { code: el.dataset.code, el, x, y, id, toque, sx: window.scrollX, sy: window.scrollY, ativa: false };
+    p.timer = setTimeout(() => { if (S.pressao !== p) return; p.ativa = true; destaca(p.code, true); }, SEGURAR_MS);
   }
   // dono: recursos/destaque
-  let espacoPressionado = false;
+  S.espacoPressionado = false;
   // dono: recursos/destaque
   G.acoes.aoLigar(70, () => {
     const painel = $("#painel");
     // Um gesto novo recomeça: tira o carimbo antigo e a marca do gesto anterior do mesmo ponteiro.
-    document.addEventListener("pointerdown", (ev) => { semCliqueAte = 0; if (consumir === ev.pointerId) consumir = null; }, true);
+    document.addEventListener("pointerdown", (ev) => { S.semCliqueAte = 0; if (S.consumir === ev.pointerId) S.consumir = null; }, true);
     painel.addEventListener("pointerdown", (ev) => {
       if (!segurarAtivo() || ev.button !== 0) return;
       const el = ev.target.closest(".card[data-code]"); if (!el || el.inert) return;
       iniciaPressao(el, ev.clientX, ev.clientY, ev.pointerId, ev.pointerType === "touch");
     });
     document.addEventListener("pointermove", (ev) => {
-      if (pressao && pressao.id === ev.pointerId && Math.hypot(ev.clientX - pressao.x, ev.clientY - pressao.y) > TOLERANCIA) encerraPressao();
+      if (S.pressao && S.pressao.id === ev.pointerId && Math.hypot(ev.clientX - S.pressao.x, ev.clientY - S.pressao.y) > TOLERANCIA) encerraPressao();
     });
     document.addEventListener("pointerup", (ev) => soltou(ev.pointerId));
     document.addEventListener("pointercancel", (ev) => soltou(ev.pointerId));
     document.addEventListener("pointerout", (ev) => {
-      if (pressao && pressao.id === ev.pointerId && ev.target === pressao.el && !pressao.el.contains(ev.relatedTarget)) encerraPressao();
+      if (S.pressao && S.pressao.id === ev.pointerId && ev.target === S.pressao.el && !S.pressao.el.contains(ev.relatedTarget)) encerraPressao();
     });
     // Rolagem: no toque, qualquer rolagem cancela (a pessoa está rolando a página); com o mouse e o teclado, só uma
     // rolagem da página maior que a tolerância (uma rolagem atrasada de poucos pixels não apaga a pressão).
     window.addEventListener("scroll", () => {
-      if (pressao && (pressao.toque || Math.abs(window.scrollX - pressao.sx) > TOLERANCIA || Math.abs(window.scrollY - pressao.sy) > TOLERANCIA)) encerraPressao();
+      if (S.pressao && (S.pressao.toque || Math.abs(window.scrollX - S.pressao.sx) > TOLERANCIA || Math.abs(window.scrollY - S.pressao.sy) > TOLERANCIA)) encerraPressao();
     }, { capture: true, passive: true });
     window.addEventListener("blur", encerraPressao);
     document.addEventListener("visibilitychange", encerraPressao);
     // O menu do sistema (toque longo) fica bloqueado só durante a pressão.
-    document.addEventListener("contextmenu", (ev) => { if (pressao && pressao.el.contains(ev.target)) ev.preventDefault(); });
+    document.addEventListener("contextmenu", (ev) => { if (S.pressao && S.pressao.el.contains(ev.target)) ev.preventDefault(); });
     // Teclado: Espaço curto continua ativando (o clique nativo sai no keyup); Espaço segurado mostra a trilha.
     // Só um gesto novo de teclado limpa a marca: Espaço ou Enter sem repetição, depois de soltar o Espaço anterior.
     // Outras teclas (Shift, Ctrl, Alt, Tab, setas, Esc) durante o Espaço segurado não liberam a ativação.
     document.addEventListener("keydown", (ev) => {
-      if (ev.repeat || (ev.key !== " " && ev.key !== "Enter") || espacoPressionado) return;
-      semCliqueAte = 0; if (consumir === "teclado") consumir = null;
-      if (ev.key === " ") espacoPressionado = true;
+      if (ev.repeat || (ev.key !== " " && ev.key !== "Enter") || S.espacoPressionado) return;
+      S.semCliqueAte = 0; if (S.consumir === "teclado") S.consumir = null;
+      if (ev.key === " ") S.espacoPressionado = true;
     }, true);
-    window.addEventListener("blur", () => { espacoPressionado = false; });
+    window.addEventListener("blur", () => { S.espacoPressionado = false; });
     painel.addEventListener("keydown", (ev) => {
       if (ev.key !== " " || !segurarAtivo()) return;
       const el = ev.target.closest && ev.target.closest(".card[data-code]"); if (!el) return;
       if (ev.repeat) return;
       iniciaPressao(el, 0, 0, "teclado");
     });
-    document.addEventListener("keyup", (ev) => { if (ev.key === " ") { espacoPressionado = false; soltou("teclado"); } });
-    painel.addEventListener("focusout", (ev) => { if (pressao && pressao.id === "teclado" && ev.target === pressao.el) encerraPressao(); });
+    document.addEventListener("keyup", (ev) => { if (ev.key === " ") { S.espacoPressionado = false; soltou("teclado"); } });
+    painel.addEventListener("focusout", (ev) => { if (S.pressao && S.pressao.id === "teclado" && ev.target === S.pressao.el) encerraPressao(); });
     // O clique que termina uma pressão longa é consumido (fase de captura): não pinta, não consulta, não abre Detalhes.
     document.addEventListener("click", (ev) => {
-      if (Date.now() >= semCliqueAte || !(ev.target.closest && ev.target.closest(".card"))) return;
-      semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
+      if (Date.now() >= S.semCliqueAte || !(ev.target.closest && ev.target.closest(".card"))) return;
+      S.semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
     }, true);
   });
   // dono: nucleo/casca
@@ -3699,9 +3699,9 @@
   // dono: vistas/cronograma
   G.acoes.naCadeia("painel:mouseover", 10, (ev) => {
     const cel = ev.target.closest(".cel");
-    if (cel && arrasto && cronoSel) {
+    if (cel && S.arrasto && S.cronoSel) {
       const c = +cel.dataset.cel;
-      if (!arrasto.visit.has(c)) { arrasto.visit.add(c); alteraCelula(cronoPeriodo, cronoSel, c, arrasto.modo); }
+      if (!S.arrasto.visit.has(c)) { S.arrasto.visit.add(c); alteraCelula(S.cronoPeriodo, S.cronoSel, c, S.arrasto.modo); }
       return;
     }
     return SEGUE;
@@ -3725,7 +3725,7 @@
   });
   // dono: vistas/cronograma
   G.acoes.aoLigar(260, () => {
-    document.addEventListener("mouseup", () => { arrasto = null; });
+    document.addEventListener("mouseup", () => { S.arrasto = null; });
   });
   // dono: recursos/destaque
   G.acoes.aoLigar(270, () => {
@@ -3736,7 +3736,7 @@
   // dono: vistas/optativas
   G.acoes.aoLigar(280, () => {
     $("#painel").addEventListener("input", (ev) => {
-      if (ev.target.id === "busca-opt") { filtros.busca = ev.target.value; save("filtros", filtros); render(); }
+      if (ev.target.id === "busca-opt") { S.filtros.busca = ev.target.value; save("filtros", S.filtros); render(); }
     });
   });
   // dono: nucleo/casca
@@ -3745,7 +3745,7 @@
   });
   // dono: vistas/optativas
   G.acoes.naCadeia("painel:change", 10, (ev) => {
-    if (ev.target.matches("[data-falvo]")) { filtros.alvo = ev.target.value; save("filtros", filtros); render(); }
+    if (ev.target.matches("[data-falvo]")) { S.filtros.alvo = ev.target.value; save("filtros", S.filtros); render(); }
     return SEGUE;
   });
   // dono: vistas/pedidos
@@ -3764,7 +3764,7 @@
     if (t.dataset.ext != null) {
       const arr = clone(getExt()), k = +t.dataset.ext;
       arr[k][t.dataset.campo] = t.dataset.campo === "horas" ? Math.max(0, Number(t.value) || 0) : t.value;
-      if (t.dataset.campo === "code" && !arr[k].nome) { const i = M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
+      if (t.dataset.campo === "code" && !arr[k].nome) { const i = S.M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
       setLista("extensao", arr);
     }
   });
@@ -3789,23 +3789,23 @@
   // dono: recursos/progresso-legenda
   G.acoes.naCadeia("doc:click", 20, (ev, t) => {
     if (t.closest("#livre-info-btn")) {
-      infoLivreAberta = !infoLivreAberta;
-      $("#livre-info").hidden = !infoLivreAberta; $("#livre-info-btn").setAttribute("aria-expanded", String(infoLivreAberta));
+      S.infoLivreAberta = !S.infoLivreAberta;
+      $("#livre-info").hidden = !S.infoLivreAberta; $("#livre-info-btn").setAttribute("aria-expanded", String(S.infoLivreAberta));
       return;
     }
     return SEGUE;
   });
   // dono: vistas/grade
   G.acoes.naCadeia("doc:click", 30, (ev, t) => {
-    if (t.id === "ferr-mais") { ferrAberto = !ferrAberto; return render(); }
+    if (t.id === "ferr-mais") { S.ferrAberto = !S.ferrAberto; return render(); }
     return SEGUE;
   });
   // dono: vistas/conquistas
   G.acoes.naCadeia("doc:click", 40, (ev, t) => {
     if (t.dataset.filtroCq && FILTROS_CQ.includes(t.dataset.filtroCq)) {   // filtro da estante: só CSS, sem recalcular
-      filtroCq = t.dataset.filtroCq; save("filtroConquistas", filtroCq === "todas" ? null : filtroCq);
-      const est = t.closest(".estante"); if (est) est.dataset.filtro = filtroCq;
-      document.querySelectorAll("[data-filtro-cq]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtroCq === filtroCq)));
+      S.filtroCq = t.dataset.filtroCq; save("filtroConquistas", S.filtroCq === "todas" ? null : S.filtroCq);
+      const est = t.closest(".estante"); if (est) est.dataset.filtro = S.filtroCq;
+      document.querySelectorAll("[data-filtro-cq]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtroCq === S.filtroCq)));
       return;
     }
     return SEGUE;
@@ -3813,22 +3813,22 @@
   // dono: vistas/grade
   G.acoes.naCadeia("doc:click", 50, (ev, t) => {
     if (t.dataset.exibir != null && !t.closest("dialog")) {   // Exibir: botões que acendem (Configurações usa caixas nativas)
-      exibir[t.dataset.exibir] = !exibir[t.dataset.exibir]; save("exibir", exibir); render(); return atualizaConfig();
+      S.exibir[t.dataset.exibir] = !S.exibir[t.dataset.exibir]; save("exibir", S.exibir); render(); return atualizaConfig();
     }
     return SEGUE;
   });
   // dono: recursos/progresso-legenda
   G.acoes.naCadeia("doc:click", 60, (ev, t) => {
-    if (t.id === "bg-detalhes") { progressoAberto = !progressoAberto; save("progressoAberto", progressoAberto); return render(); }
+    if (t.id === "bg-detalhes") { S.progressoAberto = !S.progressoAberto; save("progressoAberto", S.progressoAberto); return render(); }
     return SEGUE;
   });
   // dono: recursos/paleta
   G.acoes.naCadeia("doc:click", 70, (ev, t) => {
-    if (t.dataset.pincel != null) { consultado = null; pincel = t.dataset.pincel === "__detalhes" ? null : t.dataset.pincel; seletorECI = false; return render(); }
+    if (t.dataset.pincel != null) { S.consultado = null; S.pincel = t.dataset.pincel === "__detalhes" ? null : t.dataset.pincel; S.seletorECI = false; return render(); }
     if (t.id === "pal-eci") {
-      seletorECI = !seletorECI; if (seletorECI) { pincel = null; fechaDetalhes(); }
+      S.seletorECI = !S.seletorECI; if (S.seletorECI) { S.pincel = null; fechaDetalhes(); }
       render(); $("#pal-eci").focus();
-      return anuncia(seletorECI ? "ECI por trás ligado: escolha uma disciplina destacada." : "ECI por trás desligado.");
+      return anuncia(S.seletorECI ? "ECI por trás ligado: escolha uma disciplina destacada." : "ECI por trás desligado.");
     }
     return SEGUE;
   });
@@ -3836,22 +3836,22 @@
   G.acoes.naCadeia("doc:click", 80, (ev, t) => {
     if (t.dataset.nivel) {
       const n = +t.dataset.nivel;
-      filtroNivel = filtroNivel.includes(n) ? filtroNivel.filter((x) => x !== n) : filtroNivel.concat([n]);
-      save("filtroNivel", filtroNivel); return render();
+      S.filtroNivel = S.filtroNivel.includes(n) ? S.filtroNivel.filter((x) => x !== n) : S.filtroNivel.concat([n]);
+      save("filtroNivel", S.filtroNivel); return render();
     }
     return SEGUE;
   });
   // dono: recursos/paleta
   G.acoes.naCadeia("doc:click", 90, (ev, t) => {
     if (t.id === "consulta-detalhes") {   // ao fechar, o foco volta ao cartão consultado (o botão some com a consulta)
-      const c = consultado; consultado = null; $("#paleta").innerHTML = renderPaleta();
+      const c = S.consultado; S.consultado = null; $("#paleta").innerHTML = renderPaleta();
       const cartao = c && document.querySelector(`#painel .card[data-code="${CSS.escape(c)}"]`);
       return c && abrePainel({ target: cartao || t, detail: ev.detail }, () => abreDetalhes({ code: c }));
     }
     if (t.id === "editar-tags") return abrePainel(ev, abreEditorTags);
     if (t.id === "cadeado") {
-      cadeado = !cadeado; save("cadeado", cadeado); render(); $("#cadeado").focus(); atualizaConfig();
-      return anuncia(cadeado ? "Cadeado ligado: as cursadas estão protegidas." : "Cadeado desligado: as cursadas podem ser alteradas.");
+      S.cadeado = !S.cadeado; save("cadeado", S.cadeado); render(); $("#cadeado").focus(); atualizaConfig();
+      return anuncia(S.cadeado ? "Cadeado ligado: as cursadas estão protegidas." : "Cadeado desligado: as cursadas podem ser alteradas.");
     }
     return SEGUE;
   });
@@ -3889,9 +3889,9 @@
   G.acoes.naCadeia("doc:click", 160, (ev, t) => {
     if (t.dataset.fixar) {
       const id = t.dataset.fixar;
-      atalhos = atalhos.includes(id) ? atalhos.filter((x) => x !== id) : ATALHOS.filter((x) => x === id || atalhos.includes(x));
-      save("atalhos", atalhos); renderAtalhos(); atualizaConfig();
-      return anuncia(atalhos.includes(id) ? `${infoAtalho(id).nome} fixado na barra.` : `${infoAtalho(id).nome} saiu da barra; continua em Configurações.`);
+      S.atalhos = S.atalhos.includes(id) ? S.atalhos.filter((x) => x !== id) : ATALHOS.filter((x) => x === id || S.atalhos.includes(x));
+      save("atalhos", S.atalhos); renderAtalhos(); atualizaConfig();
+      return anuncia(S.atalhos.includes(id) ? `${infoAtalho(id).nome} fixado na barra.` : `${infoAtalho(id).nome} saiu da barra; continua em Configurações.`);
     }
     if (t.dataset.abrirAtalho) {
       $("#dlg-config").close();
@@ -3937,16 +3937,16 @@
   G.acoes.naCadeia("doc:click", 220, (ev, t) => {
     if (t.id === "descartar-importado") {
       // O perfil salvo guarda também os planos, pedidos e extensão que estavam no navegador quando foi criado/importado.
-      if (!confirm(`${perfilArquivo ? "Voltar a usar o perfil/perfil.js" : "Ficar sem perfil"} e descartar o perfil salvo neste navegador?
+      if (!confirm(`${S.perfilArquivo ? "Voltar a usar o perfil/perfil.js" : "Ficar sem perfil"} e descartar o perfil salvo neste navegador?
 
 `
         + "Os planos, pedidos e a extensão guardados nele também saem" + (declaradasNoNavegador() ? `, e ${textoDeclaradas(declaradasNoNavegador())} também` : "")
         + ". Use \"Baixar perfil.js\" antes, se quiser guardar uma cópia.")) return;
-      perfilImportado = null; save("perfilImportado", null); perfil = perfilArquivo || perfilLocalAntigo();
+      S.perfilImportado = null; save("perfilImportado", null); S.perfil = S.perfilArquivo || perfilLocalAntigo();
       // As aprovações registradas por você no plano eram do perfil descartado: saem junto, como o aviso disse.
-      if (plano.aprovacoesDeclaradas) { delete plano.aprovacoesDeclaradas; save("plano", plano); }
+      if (S.plano.aprovacoesDeclaradas) { delete S.plano.aprovacoesDeclaradas; save("plano", S.plano); }
       save("perfilId", null); save("selosAvisados", null); save("avisoImportadoVisto", null);   // substituição: os avisos recomeçam
-      avisosPerfil.delete("perfil importado");
+      S.avisosPerfil.delete("perfil importado");
       montaModelo(); render(); atualizaConfig();
       const volta = $("#dlg-config").open && ($("#dlg-config #descartar-importado") || $("#dlg-config-titulo")); if (volta) volta.focus();
       return;
@@ -3957,18 +3957,18 @@
   G.acoes.aoLigar(320, () => {
     document.addEventListener("change", (ev) => {
       const t = ev.target;
-      if (t.dataset.declSel) { if (t.checked) selDecl.add(t.dataset.declSel); else selDecl.delete(t.dataset.declSel); return atualizaConfig(); }
+      if (t.dataset.declSel) { if (t.checked) S.selDecl.add(t.dataset.declSel); else S.selDecl.delete(t.dataset.declSel); return atualizaConfig(); }
       if (t.name === "modo-topo") return defineModo(t.value === "classico");
       if (t.name === "modo") { defineModo(t.value === "classico"); return atualizaConfig(); }
-      if (t.id === "cfg-seletor") { ocultarSeletor = !t.checked; save("ocultarSeletor", ocultarSeletor); renderAtalhos(); return atualizaConfig(); }
-      if (t.id === "cfg-cadeado") { cadeado = t.checked; save("cadeado", cadeado); render(); return atualizaConfig(); }
-      if (t.dataset.exibir) { exibir[t.dataset.exibir] = t.checked; save("exibir", exibir); render(); atualizaConfig(); }
+      if (t.id === "cfg-seletor") { S.ocultarSeletor = !t.checked; save("ocultarSeletor", S.ocultarSeletor); renderAtalhos(); return atualizaConfig(); }
+      if (t.id === "cfg-cadeado") { S.cadeado = t.checked; save("cadeado", S.cadeado); render(); return atualizaConfig(); }
+      if (t.dataset.exibir) { S.exibir[t.dataset.exibir] = t.checked; save("exibir", S.exibir); render(); atualizaConfig(); }
       // Trilha: a chave segmentada da Grade (rádios, como o seletor de modo) e os rádios de Configurações
-      if ((t.name === "destaque" || t.name === "trilha") && TRILHAS.includes(t.value)) { exibir.destaque = t.value; save("exibir", exibir); limpaDestaque(); render(); atualizaConfig(); }
-      if (t.name === "aparencia" && window.TEMA) { window.TEMA.defineAparencia(t.value); ferrAberto = false; render(); atualizaConfig(); }
+      if ((t.name === "destaque" || t.name === "trilha") && TRILHAS.includes(t.value)) { S.exibir.destaque = t.value; save("exibir", S.exibir); limpaDestaque(); render(); atualizaConfig(); }
+      if (t.name === "aparencia" && window.TEMA) { window.TEMA.defineAparencia(t.value); S.ferrAberto = false; render(); atualizaConfig(); }
       if (t.name === "tema" && window.TEMA) window.TEMA.define(t.value === "sistema" ? null : t.value);
-      if (t.name === "tom") { tom = t.value; save("tom", tom); render(); atualizaConfig(); }
-      if (t.name === "conquistas") { conquistasFora = t.value === "sempre"; save("conquistasFora", conquistasFora || null); render(); atualizaConfig(); }
+      if (t.name === "tom") { S.tom = t.value; save("tom", S.tom); render(); atualizaConfig(); }
+      if (t.name === "conquistas") { S.conquistasFora = t.value === "sempre"; save("conquistasFora", S.conquistasFora || null); render(); atualizaConfig(); }
     });
   });
 
@@ -4030,14 +4030,14 @@
   G.acoes.naCadeia("detalhes:click", 30, (ev, t) => {
     // editor de tags
     if (t.dataset.tagdel != null) {
-      const k = +t.dataset.tagdel, id = tags[k].id;
-      if (!confirm(`Apagar a tag "${tags[k].nome}"? As disciplinas marcadas com ela ficam sem tag.`)) return;
-      tags.splice(k, 1);
-      Object.keys(marcacoes).forEach((c) => { if (marcacoes[c] === id) marcacoes[c] = ""; });
-      save("marcacoes", marcacoes); if (pincel === id) pincel = null; return salvaTags();
+      const k = +t.dataset.tagdel, id = S.tags[k].id;
+      if (!confirm(`Apagar a tag "${S.tags[k].nome}"? As disciplinas marcadas com ela ficam sem tag.`)) return;
+      S.tags.splice(k, 1);
+      Object.keys(S.marcacoes).forEach((c) => { if (S.marcacoes[c] === id) S.marcacoes[c] = ""; });
+      save("marcacoes", S.marcacoes); if (S.pincel === id) S.pincel = null; return salvaTags();
     }
-    if (t.id === "tag-nova") { tags.push({ id: "tag-" + Date.now().toString(36), nome: "Nova tag", cor: "#f59e0b", status: "pendente" }); return salvaTags(); }
-    if (t.id === "tag-padrao") { if (confirm("Restaurar as tags padrão?")) { tags = clone(TAGS_PADRAO); return salvaTags(); } return; }
+    if (t.id === "tag-nova") { S.tags.push({ id: "tag-" + Date.now().toString(36), nome: "Nova tag", cor: "#f59e0b", status: "pendente" }); return salvaTags(); }
+    if (t.id === "tag-padrao") { if (confirm("Restaurar as tags padrão?")) { S.tags = clone(TAGS_PADRAO); return salvaTags(); } return; }
     return SEGUE;
   });
   // dono: recursos/importar
@@ -4045,22 +4045,22 @@
     // importador
     if (t.id === "escolher-perfil") return $("#importar").click();
     if (t.id === "siga-gerar") return geraPerfilDoSiga();
-    if (t.id === "siga-usar" && resultadoImportacao) {
+    if (t.id === "siga-usar" && S.resultadoImportacao) {
       if (!previaLiberada()) return;
       try {
-        usaPerfilImportado(perfilDaImportacao(resultadoImportacao));
+        usaPerfilImportado(perfilDaImportacao(S.resultadoImportacao));
         save("avisoImportadoVisto", null);   // perfil importado agora: o aviso do perfil salvo volta
-        resultadoImportacao = null;
-        previaObsoleta = false;
+        S.resultadoImportacao = null;
+        S.previaObsoleta = false;
       } catch (e) {
         $("#siga-status").innerHTML = `${esc("Não consegui usar o perfil: " + e.message)} ${htmlRelato()}`;
       }
       return;
     }
-    if (t.id === "siga-descartar") { resultadoImportacao = null; previaObsoleta = false; abreImportador(); $("#siga-pdfs").focus(); return; }
-    if (t.id === "siga-baixar" && resultadoImportacao) {
+    if (t.id === "siga-descartar") { S.resultadoImportacao = null; S.previaObsoleta = false; abreImportador(); $("#siga-pdfs").focus(); return; }
+    if (t.id === "siga-baixar" && S.resultadoImportacao) {
       if (!previaLiberada()) return;
-      return baixa("perfil.js", textoPerfil(perfilDaImportacao(resultadoImportacao)));
+      return baixa("perfil.js", textoPerfil(perfilDaImportacao(S.resultadoImportacao)));
     }
     return SEGUE;
   });
@@ -4069,7 +4069,7 @@
     if (t.dataset.settag != null) return marca(t.dataset.settag, t.dataset.tag);
     if (t.dataset.reset) return marca(t.dataset.reset, null);
     if (t.dataset.plan) return alternaPlano(t.dataset.plan, t.dataset.pcode);
-    if (t.dataset.verOpt) { filtros.grupo = t.dataset.verOpt; filtros.prefixo = ""; save("filtros", filtros); vistaAtual = "optativas"; save("vista", vistaAtual); fechaDetalhes(); return render(); }
+    if (t.dataset.verOpt) { S.filtros.grupo = t.dataset.verOpt; S.filtros.prefixo = ""; save("filtros", S.filtros); S.vistaAtual = "optativas"; save("vista", S.vistaAtual); fechaDetalhes(); return render(); }
     if (t.dataset.ir) {
       const alvo = document.querySelector(`.painel [data-code="${CSS.escape(t.dataset.ir)}"]`);
       if (alvo) { alvo.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); destaca(t.dataset.ir); }
@@ -4083,16 +4083,16 @@
   });
   // dono: recursos/paleta
   G.acoes.naCadeia("detalhes:change", 10, (ev, t) => {
-    if (t.dataset.tagcor != null) { tags[+t.dataset.tagcor].cor = t.value; return salvaTags(); }
-    if (t.dataset.tagnome != null) { tags[+t.dataset.tagnome].nome = t.value.trim() || tags[+t.dataset.tagnome].nome; return salvaTags(); }
+    if (t.dataset.tagcor != null) { S.tags[+t.dataset.tagcor].cor = t.value; return salvaTags(); }
+    if (t.dataset.tagnome != null) { S.tags[+t.dataset.tagnome].nome = t.value.trim() || S.tags[+t.dataset.tagnome].nome; return salvaTags(); }
     if (t.dataset.tagstatus != null) {
-      const tg = tags[+t.dataset.tagstatus]; tg.status = t.value;
-      if (tg.barra && (tg.status === "pendente" || tags.some((x) => x !== tg && x.barra && x.status === tg.status))) delete tg.barra;
+      const tg = S.tags[+t.dataset.tagstatus]; tg.status = t.value;
+      if (tg.barra && (tg.status === "pendente" || S.tags.some((x) => x !== tg && x.barra && x.status === tg.status))) delete tg.barra;
       return salvaTags();
     }
     if (t.dataset.tagbarra != null) {
-      const tg = tags[+t.dataset.tagbarra];
-      tags.forEach((x) => { if (x.status === tg.status) delete x.barra; });   // no máximo uma tag por tipo
+      const tg = S.tags[+t.dataset.tagbarra];
+      S.tags.forEach((x) => { if (x.status === tg.status) delete x.barra; });   // no máximo uma tag por tipo
       if (t.checked) tg.barra = true;
       return salvaTags();
     }
@@ -4106,29 +4106,29 @@
   // dono: recursos/detalhes
   G.acoes.naCadeia("detalhes:change", 30, (ev, t) => {
     if (t.dataset.creditos) {
-      creditosManuais[t.dataset.creditos] = Math.max(0, Number(t.value) || 0);
-      save("creditos", creditosManuais); render(); reabreDetalhes();
+      S.creditosManuais[t.dataset.creditos] = Math.max(0, Number(t.value) || 0);
+      save("creditos", S.creditosManuais); render(); reabreDetalhes();
     }
   });
   // dono: recursos/importar
   G.acoes.aoLigar(400, () => {
     // Período atual sugerido na prévia do SIGA: valida enquanto digita, sem redesenhar o painel.
     $("#detalhes").addEventListener("input", (ev) => {
-      if (ev.target.id !== "siga-atual" || !resultadoImportacao) return;
-      resultadoImportacao.atualEscolhido = ev.target.value;
-      resultadoImportacao.atualEditado = true;
+      if (ev.target.id !== "siga-atual" || !S.resultadoImportacao) return;
+      S.resultadoImportacao.atualEscolhido = ev.target.value;
+      S.resultadoImportacao.atualEditado = true;
       atualizaPreviaImportacao();
     });
     $("#detalhes").addEventListener("change", (ev) => {
-      if (ev.target.name !== "siga-papel" || !resultadoImportacao) return;
-      recalculaPapel(resultadoImportacao, Number(ev.target.value));
-      avaliaImportacao(resultadoImportacao);
+      if (ev.target.name !== "siga-papel" || !S.resultadoImportacao) return;
+      recalculaPapel(S.resultadoImportacao, Number(ev.target.value));
+      avaliaImportacao(S.resultadoImportacao);
       abreImportador();
       $('input[name="siga-papel"]:checked')?.focus();
     });
     $("#detalhes").addEventListener("change", (ev) => {
-      if (ev.target.id !== "siga-descartar-planos" || !resultadoImportacao) return;
-      resultadoImportacao.descartarPlanos = ev.target.checked;
+      if (ev.target.id !== "siga-descartar-planos" || !S.resultadoImportacao) return;
+      S.resultadoImportacao.descartarPlanos = ev.target.checked;
       atualizaPreviaImportacao();
       $("#siga-descartar-planos").focus();
     });
@@ -4137,11 +4137,11 @@
   /** Validação única da prévia, usada por "Usar este perfil" e "Baixar perfil.js" (também no próprio clique). */
   function previaLiberada() {
     atualizaPreviaImportacao();
-    return !importacaoBloqueada(resultadoImportacao);
+    return !importacaoBloqueada(S.resultadoImportacao);
   }
   // dono: recursos/importar
   function atualizaPreviaImportacao() {
-    const r = resultadoImportacao;
+    const r = S.resultadoImportacao;
     avaliaImportacao(r);
     if ($("#siga-atual")) mensagemCampo("#siga-atual", r.conflito);
     $("#siga-planos").innerHTML = htmlPlanosImportacao(r);
@@ -4157,9 +4157,9 @@
     document.addEventListener("click", (ev) => {
       const t = ev.target.closest && ev.target.closest("#decl-remover-sel, #decl-remover-conf"); if (!t) return;
       if (t.getAttribute("aria-disabled") === "true") return anuncia($(`#${t.id}-motivo`).textContent);
-      const codes = t.id === "decl-remover-sel" ? [...selDecl] : getDecl().filter((d) => M.declaradas.confirmadas[d.code]).map((d) => d.code);
+      const codes = t.id === "decl-remover-sel" ? [...S.selDecl] : getDecl().filter((d) => S.M.declaradas.confirmadas[d.code]).map((d) => d.code);
       removeDeclaradas(codes, { titulo: t.id === "decl-remover-sel" ? "Remover selecionadas" : "Remover as já confirmadas pelo SIGA",
-        depois: () => { selDecl.clear(); } }).then(() => {
+        depois: () => { S.selDecl.clear(); } }).then(() => {
         atualizaConfig();
         // A lista pode ter sumido: o foco vai ao mesmo botão, à lista ou ao título de Configurações (nunca ao body).
         const alvo = document.getElementById(t.id) || $("#dlg-config .cfg-declaradas input") || $("#dlg-config-titulo");
@@ -4183,7 +4183,7 @@
     });
     dlgReg.addEventListener("change", (ev) => {
       const cx = ev.target.closest("[data-reg-code]"); if (!cx) return;
-      if (cx.checked) registro.marcadas.add(cx.dataset.regCode); else registro.marcadas.delete(cx.dataset.regCode);
+      if (cx.checked) S.registro.marcadas.add(cx.dataset.regCode); else S.registro.marcadas.delete(cx.dataset.regCode);
       atualizaRegistro();
     });
     dlgReg.addEventListener("input", (ev) => {
@@ -4192,12 +4192,12 @@
     });
     $("#registrar-corpo").addEventListener("submit", (ev) => {
       ev.preventDefault();
-      if (registro && registro.fase === "escolha") gravaRegistro();
+      if (S.registro && S.registro.fase === "escolha") gravaRegistro();
     });
     dlgReg.addEventListener("close", devolveFocoRegistro);   // reserva: fechamentos que não passaram por fechaRegistro
     dlgReg.addEventListener("cancel", (ev) => { ev.preventDefault(); fechaRegistro(); });
     // Clique fora só fecha antes de gravar: o resultado fecha por Fechar ou Esc, para não perder o Desfazer.
-    fechaAoClicarFora(dlgReg, () => { if (registro && registro.fase === "escolha") fechaRegistro(); });
+    fechaAoClicarFora(dlgReg, () => { if (S.registro && S.registro.fase === "escolha") fechaRegistro(); });
   });
 
   // dono: recursos/perfil
@@ -4246,11 +4246,11 @@
   G.acoes.aoLigar(630, () => {
     // Painel ⋯ (Minimalista): Esc fecha e devolve o foco ao ⋯; clicar fora fecha.
     $("#ferramentas").addEventListener("keydown", (ev) => {
-      if (ev.key !== "Escape" || !ferrAberto) return;
-      ev.stopPropagation(); ferrAberto = false; render(); $("#ferr-mais")?.focus();
+      if (ev.key !== "Escape" || !S.ferrAberto) return;
+      ev.stopPropagation(); S.ferrAberto = false; render(); $("#ferr-mais")?.focus();
     });
     document.addEventListener("click", (ev) => {
-      if (ferrAberto && ev.target.isConnected && !$("#ferramentas").contains(ev.target)) { ferrAberto = false; render(); }
+      if (S.ferrAberto && ev.target.isConnected && !$("#ferramentas").contains(ev.target)) { S.ferrAberto = false; render(); }
     });
   });
   // dono: nucleo/casca
@@ -4270,9 +4270,9 @@
   });
   // dono: recursos/paleta
   G.acoes.naCadeia("doc:esc", 10, () => {
-    if (consultado) { consultado = null; $("#paleta").innerHTML = renderPaleta(); return; }
-    if (seletorECI) { seletorECI = false; render(); return; }
-    if (pincel !== null && !modoClassico) { pincel = null; render(); }
+    if (S.consultado) { S.consultado = null; $("#paleta").innerHTML = renderPaleta(); return; }
+    if (S.seletorECI) { S.seletorECI = false; render(); return; }
+    if (S.pincel !== null && !S.modoClassico) { S.pincel = null; render(); }
     return SEGUE;
   });
   // dono: recursos/detalhes
@@ -4282,13 +4282,13 @@
   });
   // dono: vistas/cronograma
   G.acoes.naCadeia("doc:esc", 30, () => {
-    if (cronoSel) { cronoSel = null; render(); }
+    if (S.cronoSel) { S.cronoSel = null; render(); }
   });
 
   // dono: nucleo/casca
   G.acoes.aoLigar(680, () => {
     document.querySelectorAll(".abas [data-vista]").forEach((b) => b.addEventListener("click", () => {
-      vistaAtual = b.dataset.vista; save("vista", vistaAtual); fechaDetalhes(); render();
+      S.vistaAtual = b.dataset.vista; save("vista", S.vistaAtual); fechaDetalhes(); render();
     }));
     // Abas: setas, Home e End movem e ativam a aba (foco móvel: só a aba ativa entra na ordem de Tab).
     $(".abas").addEventListener("keydown", (ev) => {
@@ -4326,8 +4326,8 @@
   // Ganchos para testes e para quem quiser depurar no console do navegador.
   window.GradeInterativa = { carregaPdfJs, linhasPDF, perfilExportado: () => perfilExportado(), totais: () => totais(), fonte: (c) => fonteDe(c),
     motivacao: () => JSON.parse(JSON.stringify(calculaMotivacao())),
-    declaradas: () => JSON.parse(JSON.stringify({ ativas: M.declaradas.ativas, confirmadas: M.declaradas.confirmadas, conflitos: M.declaradas.conflitos, notas: M.declaradas.notas })),
-    avisoOferta: (c, p) => avisoOferta(c, p), avisos: (c, nome) => { const p = M.periodos.find((x) => x.nome === nome); return p ? avisos(c, p.semestre) : null; } };
+    declaradas: () => JSON.parse(JSON.stringify({ ativas: S.M.declaradas.ativas, confirmadas: S.M.declaradas.confirmadas, conflitos: S.M.declaradas.conflitos, notas: S.M.declaradas.notas })),
+    avisoOferta: (c, p) => avisoOferta(c, p), avisos: (c, nome) => { const p = S.M.periodos.find((x) => x.nome === nome); return p ? avisos(c, p.semestre) : null; } };
 
   // Rodapé: data da conferência do currículo com o SIGA (campo `consultado` de js/database.js).
   const conferido = (window.curriculoSIGA || {})[1];
