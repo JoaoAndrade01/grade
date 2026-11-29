@@ -51,6 +51,7 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 | [PUB-10](#pub-10--exceções-do-validador-aviso-por-fonte-e-efeito-somente-informativo) | Exceções do validador |
 | [PUB-11](#pub-11--acessibilidade-corrigida-antes-de-publicar) | Acessibilidade antes de publicar |
 | [PUB-12](#pub-12--fechamento-com-uma-revisão-final) | Fechamento com uma revisão final |
+| [PUB-13](#pub-13--refatoração-v3-em-módulos-sem-build) | Refatoração v3 em módulos sem build |
 
 ## Regras acadêmicas
 
@@ -659,3 +660,20 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   vai para o backlog. A conferência dos dados do Notion por quem mantém continua obrigatória antes de publicar.
 - **Consequências:** o procedimento de publicar é o de [PUBLICAR.md](PUBLICAR.md), com a lista de
   [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#7-lista-de-verificação-de-versão).
+
+### PUB-13 · Refatoração v3 em módulos sem build
+
+- **Estado:** aceita (2026-11-29). Trabalho na branch `refatoracao/v3`.
+- **Contexto:** `js/app.js` tem 4.081 linhas num único IIFE, e `static/app.css` é um arquivo só. A maior função tem
+  585 linhas e a complexidade chega a 69 ([MANUTENCAO.md](MANUTENCAO.md#métricas)). O app abre por `file://`
+  (RNF-02), o que exclui build e `type="module"`.
+- **Decisão:** dividir o app em **scripts clássicos com `defer`**, ligados pelo espaço de nomes `window.Grade`, sem
+  `type="module"` (o `file://` bloqueia módulos ES) e sem build. Regras puras seguem o padrão UMD de
+  `js/progresso.js`, para rodar no Node e no navegador. A única mudança de comportamento é a das **rotas por hash**
+  (RF-23, no L2): abas, `#/disciplina/<código>`, `#/cronograma/<período>` e `#/classico`. Os **contratos de teste**
+  ficam iguais: `window.GradeInterativa`, ids do `index.html`, atributos `data-*`, chaves do `localStorage` e textos da
+  interface. Mover e melhorar vão em commits separados.
+- **Consequências:** as **metas de métrica** são gate do L5: maior função ≤ 150 linhas, complexidade máxima ≤ 30 fora
+  do `siga.js` e no máximo 15 funções com complexidade > 10 no app. A lista de arquivos medidos em
+  [MANUTENCAO.md](MANUTENCAO.md#métricas) muda com a árvore nova e exige nova linha de base. Uma CI mínima
+  (`.github/workflows/qualidade.yml`) roda Node, oráculos, RF-17, paridade e a matriz Chromium `file` e `http` na branch.
