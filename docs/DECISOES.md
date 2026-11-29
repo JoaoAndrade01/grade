@@ -39,6 +39,7 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 | [PC-17](#pc-17--trilha-dos-requisitos-ao-segurar) | Trilha dos requisitos ao segurar |
 | [PC-18](#pc-18--detalhes-como-folha-no-celular-e-clique-fora) | Detalhes no celular e clique fora |
 | [PC-19](#pc-19--aba-conquistas-no-foco) | Aba Conquistas no Foco |
+| [PC-20](#pc-20--rotas-por-hash) | Rotas por hash |
 | [PUB-01](#pub-01--retirada-da-página-legada) | Página legada |
 | [PUB-02](#pub-02--valor-e-condições-para-publicar) | Valor e condições para publicar |
 | [PUB-03](#pub-03--ordem-de-publicação) | Ordem de publicação |
@@ -505,6 +506,32 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   progresso decrescente e, por último, as zeradas (empate na ordem da tabela). O cabeçalho ganha o filtro Todas | Obtidas ·
   N | Faltam · M, na mesma chave do seletor de modo; ele só esconde cartões, sem recalcular, e um grupo sem cartão visível
   mostra uma linha curta. A escolha fica salva (chave `filtroConquistas`). As regras dos selos não mudam.
+
+### PC-20 · Rotas por hash
+
+- **Estado:** aceita (2026-11-29), na branch `refatoracao/v3` (L2 de [PUB-13](#pub-13--refatoração-v3-em-módulos-sem-build)).
+  Fora da v2.1.0. Atualiza o uso da chave `vista` ([PRIVACIDADE.md](PRIVACIDADE.md)).
+- **Contexto:** a aba aberta só ficava no `localStorage`. Não havia endereço para guardar ou mandar a alguém, e Voltar
+  saía da Grade em vez de voltar à aba anterior.
+- **Decisão:**
+  - **Rotas:** `#/grade`, `#/linha-do-tempo`, `#/optativas`, `#/cronograma`, `#/pedidos`, `#/eci`, `#/conquistas`,
+    `#/cronograma/<período>` (2027-1 para 2027/1), `#/disciplina/<código>` e `#/classico`. Hash, e não caminho: funciona
+    por `file://` e sob `/grade/` sem servidor, e o hash nunca vai ao servidor.
+  - **Prioridade:** o hash vence a aba salva e passa a ser a aba salva. Sem hash, vale a aba salva e o endereço não ganha
+    hash até a primeira troca de aba.
+  - **Histórico:** trocar de aba empilha uma entrada (`pushState`), e Voltar e Avançar trocam de aba (`hashchange`).
+    Trocar de período, fechar os Detalhes e corrigir o endereço substituem a entrada (`replaceState`).
+  - **Rota que não vale:** rota inválida, aba escondida pelo Foco, aba Conquistas indisponível ou aba no Clássico salvo
+    levam à aba permitida, com o anúncio de hoje para o Foco e para a Conquistas, e corrigem o endereço sem empilhar.
+    Disciplina e período desconhecidos são ignorados com anúncio.
+  - **Clássico:** `#/classico` abre o Clássico sem gravar o modo, como `?modo=classico`. Uma rota de aba volta ao modo
+    salvo. Com o Clássico salvo, a rota de aba fica na Grade. No Clássico, `#/disciplina/…` não abre Detalhes (PC-15).
+  - **Disciplina:** abre os Detalhes sobre a aba atual; na carga, sobre a Grade. O hash fica enquanto os Detalhes dela
+    estão abertos.
+  - **Privacidade:** o hash só leva nomes de aba, códigos de disciplina e períodos no formato AAAA-S, que são dados
+    públicos do currículo. Período com outro nome não entra no hash.
+- **Consequências:** casos 23a a 23i. Código em `js/nucleo/rotas.js`; `js/nucleo/casca.js` só avisa a troca de aba
+  e o fim do desenho. A matriz passa a 166 cenários por `file://` e 167 por HTTP.
 
 ## Publicação e processo
 

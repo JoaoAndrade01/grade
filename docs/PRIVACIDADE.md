@@ -43,6 +43,13 @@ registrado por ninguém e o armazenamento do navegador continua sendo por origem
 | **Experiências com dados fictícios** | **A ECI por trás da Grade** usa PDFs fictícios que já vêm com o site (`js/demo-pdf.js`) e estado temporário. Não lê nem grava perfil, planos ou `localStorage` | `js/eci.js` |
 | **Fora do Git** | `perfil/perfil.js`, PDFs e planilhas estão no `.gitignore` | `.gitignore` |
 
+### O que vai no endereço
+
+As rotas (`#/optativas`, `#/cronograma/2027-1`, `#/disciplina/MAC118`) ficam no hash do endereço
+([PC-20](DECISOES.md#pc-20--rotas-por-hash)). O hash só leva o nome da aba, o código de uma disciplina e o período no
+formato AAAA-S: dados públicos do currículo, nunca nome, notas, aprovações ou outro dado do perfil. O navegador não
+envia o hash ao servidor. Ele aparece no histórico do navegador e em quem receber um link copiado.
+
 A CSP limita o que o *código da página* pode fazer. Ela não impede que você mesmo envie um arquivo para outro
 lugar, e não controla o que o GitHub registra quando você visita o site hospedado.
 
@@ -55,7 +62,7 @@ lugar, e não controla o que o GitHub registra quando você visita o site hosped
 | `plano` | Edições de planejamento, pedidos, extensão e aprovações registradas por você ainda não exportadas (inclui períodos excluídos) |
 | `tema`, `aparencia` | Tema escolhido e Aparência (Só ícones ou Minimalista; sem a chave, Ícone + texto). Só existem depois de uma escolha. A chave antiga `seletorIcones` é convertida em `aparencia` e apagada |
 | `atalhos`, `ocultarSeletor`, `modoClassico`, `cadeado` | Atalhos fixados na barra, seletor de modo visível ou oculto, modo e cadeado da paleta |
-| `vista`, `exibir`, `filtros`, `filtroNivel`, `cronoPeriodo`, `progressoAberto` | Preferências de tela (em `exibir`: código, notas, dificuldade, presença, plano, situação e o modo da Trilha, na chave `destaque`) |
+| `vista`, `exibir`, `filtros`, `filtroNivel`, `cronoPeriodo`, `progressoAberto` | Preferências de tela (em `exibir`: código, notas, dificuldade, presença, plano, situação e o modo da Trilha, na chave `destaque`). Uma rota `#/…` aberta grava a aba em `vista` e o período em `cronoPeriodo` |
 | `foco`, `tom` | Modo Foco ligado ou desligado e o tom das mensagens do Foco (zoeira ou discreto) |
 | `conquistasFora` | Configurações → Conquistas: mostrar a aba Conquistas também fora do Foco. Sem a chave, só no Foco |
 | `filtroConquistas` | Filtro da aba Conquistas: "obtidas" ou "faltam". Sem a chave, "todas" |

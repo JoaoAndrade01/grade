@@ -33,10 +33,10 @@ Como rodar os testes: [testes/README.md](../testes/README.md).
 
 | # | Como… | quero… | para… | Base |
 | --- | --- | --- | --- | --- |
-| H1 | calouro, sem perfil | ver a grade inteira com os pré-requisitos | entender o caminho do curso | RF-02, RF-14, RF-22 |
+| H1 | calouro, sem perfil | ver a grade inteira com os pré-requisitos | entender o caminho do curso | RF-02, RF-14, RF-22, RF-23 |
 | H2 | aluno | importar meu histórico e o BOA do SIGA | não digitar o que já cursei | RF-06, RNF-05 |
 | H3 | aluno | ver o que falta em cada grupo de créditos | saber quanto falta para me formar | RF-01, RF-14 |
-| H4 | aluno | montar os próximos períodos com horários e ser avisado de pré-requisito fora de ordem | montar a minha previsão de formatura com uma meta clara e realista | RF-02, RF-07, RF-10, RF-22 |
+| H4 | aluno | montar os próximos períodos com horários e ser avisado de pré-requisito fora de ordem | montar a minha previsão de formatura com uma meta clara e realista | RF-02, RF-07, RF-10, RF-22, RF-23 |
 | H5 | aluno pedindo equivalência | ver se as minhas cursadas servem, com a carga horária como orientação | levar à coordenação um pedido bem fundamentado | RF-03, RF-04 |
 | H6 | aluno com pedido deferido | ver a contagem da Grade e a soma das cursadas não explicitadas no BOA lado a lado | não planejar a formatura com créditos que podem sumir | RF-05 |
 | H7 | aluno que reingressou | ter o prazo de 5 anos contado pelo histórico do curso atual | ter o prazo coerente com o histórico do curso atual | RF-03, RF-06, RNF-05 |
@@ -57,10 +57,10 @@ Disciplinas, por Pull Request revisado por uma pessoa.
 
 | História | Casos | Seções |
 | --- | --- | --- |
-| H1 | 02a–02b, 14a–14f, 14l–14o, 14v–14z, 22a–22c | [RF-02](#rf-02--requisitos-e-co-requisitos-ra-03-ra-04), [RF-14](#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10), [RF-22](#rf-22--detalhes-no-celular-e-clique-fora-h1-h4) |
+| H1 | 02a–02b, 14a–14f, 14l–14o, 14v–14z, 22a–22c, 23a–23g, 23i | [RF-02](#rf-02--requisitos-e-co-requisitos-ra-03-ra-04), [RF-14](#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10), [RF-22](#rf-22--detalhes-no-celular-e-clique-fora-h1-h4), [RF-23](#rf-23--rotas-por-hash-h1-h4) |
 | H2 | 06a–06g | [RF-06](#rf-06--importação-do-siga-ra-05-ra-06-ra-17-ra-19-ra-21) |
 | H3 | 01a–01b, 01h, 14a–14b, 14j–14k | [RF-01](#rf-01--progresso-por-grupo-ra-01-ra-05-ra-06-ra-16), [RF-14](#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10) |
-| H4 | 02a–02i, 07a–07e, 10a–10h | [RF-02](#rf-02--requisitos-e-co-requisitos-ra-03-ra-04), [RF-07](#rf-07--aviso-de-oferta-e-horários-de-referência-ra-20), [RF-10](#rf-10--planejamento-de-períodos-e-choques-de-horário-h4) |
+| H4 | 02a–02i, 07a–07e, 10a–10h, 23a–23e, 23g–23i | [RF-02](#rf-02--requisitos-e-co-requisitos-ra-03-ra-04), [RF-07](#rf-07--aviso-de-oferta-e-horários-de-referência-ra-20), [RF-10](#rf-10--planejamento-de-períodos-e-choques-de-horário-h4), [RF-23](#rf-23--rotas-por-hash-h1-h4) |
 | H5 | 03a–03h, 03j, 04a–04e | [RF-03](#rf-03--análise-de-um-pedido-de-equivalência-ra-07-ra-09-ra-11-ra-12-ra-21), [RF-04](#rf-04--a-mesma-origem-não-conta-duas-vezes-ra-08) |
 | H6 | 05a–05h | [RF-05](#rf-05--créditos-de-um-pedido-deferido-ra-13-d-02) |
 | H7 | 02k–02o, 03i, 06h–06m | [RF-03](#rf-03--análise-de-um-pedido-de-equivalência-ra-07-ra-09-ra-11-ra-12-ra-21), [RF-06](#rf-06--importação-do-siga-ra-05-ra-06-ra-17-ra-19-ra-21) |
@@ -90,6 +90,7 @@ Cada função da Grade aponta para uma história. Função sem história é cand
 | --- | --- | --- |
 | Grade: paleta, tags, cadeado, Trilha dos requisitos, Exibir (com Plano e Situação), modo clássico (só para pintar) | H1, H3 | RF-14 |
 | Detalhes da disciplina: folha no celular, clique fora fecha | H1, H4 | RF-22 |
+| Endereços por aba, disciplina e período (`#/…`), com Voltar e Avançar do navegador | H1, H4 | RF-23 |
 | Configurações de aparência: Aparência (Ícone + texto, Só ícones, Minimalista), tema, modo, atalhos fixados na barra | H1, H3 | RF-14 |
 | Registrar marcações: aprovações registradas por você, sem Histórico | H1, H3, H11 | RF-21 |
 | Foco e aba Conquistas: fase do curso, previsão de formatura e conquistas | H3, H4 | RF-19, RF-20 |
@@ -183,6 +184,7 @@ dispositivo (RNF-01).
 | RF-20 | Modo Foco, fase do curso e conquistas | H3, H4 | **Cumprido** na v2.0.0 (20a a 20l: `t_foco`, `t_motivacao`, `t_conquistas_estante` e os casos diretos de `node testes/progresso.js`, com fronteiras de fase e um caso por selo). v2.1.0: 20b reescrito e 20m a 20p com teste direto (`t_aba_conquistas`, `t_conquistas_fora_do_foco`, `t_conquistas_some`, `t_conquistas_aviso_aba_fechada`), verdes na matriz do candidato da v2.1.0 |
 | RF-21 | Registrar marcações (aprovações registradas por você) | H1, H3, H11 | **Parcial** (equivalências encadeadas; ver o fim desta linha). R01 a R37: `t_registrar_sem_perfil`, `t_registrar_com_perfil`, `t_declaradas_modelo`, `t_declaradas_prazo_ace`, `t_declaradas_arquivo`, `t_declaradas_reimportar`, `t_declaradas_detalhe`, `t_declaradas_gestao`, `t_declaradas_lote_foco`, `t_declarada_cursando`, o oráculo `declaradas-mesclar`, a paridade com perfil anterior e `node testes/progresso.js`. Fase e selos (R27 a R29, R34): `node testes/progresso.js` e `t_motivacao`. **Parcial** em equivalências encadeadas: quando o SIGA confirma a equivalência do meio, a data e a fonte da última podem sair inconsistentes; o pedido que usa a própria pedida como origem não é sinalizado (limitações conhecidas de PC-14) |
 | RF-22 | Detalhes no celular e clique fora | H1, H4 | **Parcial.** v2.1.0: 22a a 22c com teste (`t_folha_corte_topo`, `t_folha_celular`, `t_folha_fundo_nao_atravessa`, `t_clique_fora`), verdes na matriz do candidato da v2.1.0. O teste de 22c não reproduz o corte na v2.0.0; a correção é comprovada por captura ([MUDANCAS.md](MUDANCAS.md#limitações-conhecidas)). Ao estreitar a janela com o painel aberto e o foco no fundo, a folha abre sem receber o foco, que vai para a página, sem foco visível. Tab e Esc recuperam o teclado. Sem teste |
+| RF-23 | Rotas por hash | H1, H4 | **Cumprido** na branch `refatoracao/v3` (L2). 23a a 23i: `t_rotas_abas`, `t_rotas_sem_hash`, `t_rotas_voltar_avancar`, `t_rotas_invalida`, `t_rotas_foco`, `t_rotas_classico`, `t_rotas_disciplina`, `t_rotas_periodo`, `t_rotas_transporte`, verdes por `file://` e HTTP. Fora da v2.1.0 ([PC-20](DECISOES.md#pc-20--rotas-por-hash)) |
 
 ### RF-01 · Progresso por grupo (RA-01, RA-05, RA-06, RA-16)
 
@@ -590,6 +592,26 @@ Vale para o painel de detalhes (disciplina, bloco, tags, importador, Privacidade
 | 22a · folha | Celular (até 720 px, 390×844), Chromium e WebKit com toque, dois temas | Abrir os detalhes de uma disciplina; Tab e Shift+Tab; fechar por ✕, toque no fundo e Esc; mudar a janela para 1024 com a folha aberta | Folha que sobe de baixo, inteira e com rolagem interna, acima da paleta; fundo escurecido, o resto da página `inert`, `role="dialog"` com `aria-modal`; o foco entra e circula dentro. ✕, fundo e Esc fecham e o foco volta ao cartão (também quando aberto pela consulta). O toque no fundo só fecha, sem abrir o cartão de baixo. Em 1024, vira painel lateral e a página deixa de ser inerte. Sem ocorrência grave no axe |
 | 22b · clique fora | Computador e celular | Clicar fora dos detalhes da disciplina e do editor de tags; clicar dentro (inclusive num chip de tag que redesenha o painel e num campo em edição); clicar noutro cartão; clicar fora da prévia do SIGA e da Privacidade; responder um diálogo de confirmação aberto dos detalhes | Fora fecha os detalhes e o editor de tags; dentro mantém e preserva a edição; outro cartão troca o conteúdo. A prévia do SIGA, a Privacidade e as Referências não fecham por clique fora, e o diálogo de confirmação não fecha o painel |
 | 22c · topo inteiro | Celular, disciplina pintada, pincel ativo, consulta aberta | Abrir "Detalhes" pela consulta | O painel cabe inteiro na tela, com o topo e o ✕ visíveis (defeito do corte do topo na v2.0.0) |
+
+### RF-23 · Rotas por hash (H1, H4)
+
+Cada tela tem um endereço `#/…`, que se pode guardar, compartilhar e percorrer com Voltar e Avançar do navegador
+([PC-20](DECISOES.md#pc-20--rotas-por-hash)). Rotas: `#/grade`, `#/linha-do-tempo`, `#/optativas`, `#/cronograma`,
+`#/pedidos`, `#/eci`, `#/conquistas`, `#/cronograma/<período>` (2027-1 para 2027/1), `#/disciplina/<código>` e
+`#/classico`. O hash tem prioridade sobre a aba salva; sem hash, vale a aba salva, como antes. `?modo=classico`
+continua valendo. O hash só carrega dados públicos do currículo ([PRIVACIDADE.md](PRIVACIDADE.md)).
+
+| Caso | Situação | Ação | Resultado esperado |
+| --- | --- | --- | --- |
+| 23a · abas | Planejador com perfil, outra aba salva | Abrir cada uma das sete rotas de aba | A aba da rota abre (`aria-selected`) e passa a ser a aba salva. O hash fica |
+| 23b · sem hash | Aba salva Optativas, endereço sem hash | Abrir; trocar de aba pelo clique e pelas setas | Abre a aba salva e o endereço fica sem hash. Cada troca de aba escreve o hash da nova aba; no Cronograma, com o período (`#/cronograma/2027-1`) |
+| 23c · Voltar e Avançar | Três abas visitadas pelo clique; um hash digitado | Voltar, Voltar, Avançar; digitar `#/eci`; Voltar | Cada passo mostra a aba do endereço, sem recarregar a página. A primeira entrada recebe o hash da aba inicial |
+| 23d · rota inválida | Aba salva Optativas | Abrir `#/nao-existe`; depois digitar `#/grade/demais` | Fica em Optativas, com o anúncio "Endereço não reconhecido; você está em Optativas." O endereço vira `#/optativas` por `history.replaceState`, sem entrada nova no histórico |
+| 23e · Foco | Foco ligado; depois, Foco desligado e Conquistas só no Foco | Abrir `#/optativas`; digitar `#/pedidos`; abrir `#/conquistas` | No Foco, vai à Linha do tempo com o anúncio de hoje ("A aba Optativas fica escondida; você está na Linha do tempo.") e o endereço `#/linha-do-tempo`. `#/conquistas` abre a aba no Foco; fora dele, volta à Grade com "A aba Conquistas fica escondida; você está na Grade." e `#/grade` |
+| 23f · Clássico | Modo salvo Planejador; depois, Clássico salvo | Abrir `#/classico`; digitar `#/optativas`; trocar de modo no seletor; abrir `#/cronograma`; abrir `?modo=classico` | `#/classico` abre o Clássico sem gravar o modo. Uma rota de aba volta ao modo salvo (Planejador). O seletor grava o modo e o hash acompanha (`#/classico`, `#/optativas`). Com o Clássico salvo, a rota de aba fica na Grade, com "A aba Cronograma fica escondida no Clássico; você está na Grade." e `#/classico`. `?modo=classico` abre o Clássico, sem hash |
+| 23g · disciplina | Aba salva Optativas | Abrir `#/disciplina/MAC118`; Esc; ir a Optativas e digitar `#/disciplina/COS110`; Voltar; digitar `#/disciplina/XYZ999` | Na carga, os Detalhes abrem sobre a Grade; no uso, sobre a aba atual. O hash da disciplina fica enquanto os Detalhes dela estão abertos; fechar devolve o hash da aba e Voltar fecha os Detalhes. Código desconhecido: "Disciplina XYZ999 não encontrada; endereço ignorado.", sem Detalhes, e o hash da aba. No Clássico, os Detalhes não abrem: "Os Detalhes ficam no Planejador; você está no Clássico." |
+| 23h · período | Perfil com 2026/2 atual e 2027/1 e 2027/2 planejados | Abrir `#/cronograma/2027-1`; escolher 2027/2; digitar `#/cronograma/2031-2` | O Cronograma abre em 2027/1, que fica salvo. Escolher outro período troca o hash sem entrada nova. Período desconhecido: "O período 2031/2 não está no Cronograma.", fica no período de antes e o hash dele |
+| 23i · `file://` e HTTP | Perfil com nome; `file://` e HTTP sob `/grade/` | Percorrer as rotas digitando o hash, clicar numa aba, Voltar e Avançar | A tela troca sem recarregar nem pedir arquivo, no mesmo documento. Todo hash escrito é uma rota da lista, sem o nome nem outro dado do perfil |
 
 ## 5. Requisitos não funcionais
 
