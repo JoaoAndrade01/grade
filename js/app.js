@@ -1,9 +1,16 @@
 /*
  * =============================================================================
- *  Grade Interativa — app.js
+ *  Grade Interativa — app.js (refatoração v3, L1)
  * =============================================================================
  *  Aplicação 100% estática (HTML + JS, sem build e sem servidor). Visão geral em
  *  docs/ARQUITETURA.md; formato do perfil em docs/PERFIL.md.
+ *
+ *  Este arquivo guarda os blocos que o L3 move para js/recursos/ e js/vistas/, e a cola de "A ECI por trás
+ *  da Grade". Cada bloco é um IIFE que só fala com o resto por window.Grade: Grade.estado (S), as funções
+ *  exportadas por Object.assign(G, …), Grade.vistas, Grade.recursos e Grade.acoes (js/nucleo/registro.js).
+ *  Mover um bloco = recortar do banner "// ====" até o "})();" (deixe a linha em branco entre os blocos: assim
+ *  os recortes paralelos do L3 não conflitam) e colar, sem editar, no fim do arquivo de destino. Não edite este
+ *  MAPA no L3: quem integra o lote atualiza.
  *
  *  DADOS DE ENTRADA (variáveis globais carregadas pelo index.html)
  *    window.courses / window.semesters  js/database.js   currículo (grade fixa, requisitos)
@@ -30,19 +37,36 @@
  *    perfilId         identidade local opaca do perfil (nunca dado do aluno); selosAvisados: { id, vistos } conquistas já anunciadas
  *    vista, filtros, exibir, filtroNivel, cronoPeriodo, progressoAberto   preferências de tela
  *
- *  FLUXO
- *    montaModelo()  junta currículo + catálogo + perfil (+ edições) num modelo M:
- *                   M.regs[código] = registros por período (status, nota, via)
- *    statusDe()     status efetivo de uma disciplina (pincel > perfil)
- *    totais()       créditos por grupo: ok / prev / plan / cur / anal
- *    render()       desenha a barra geral e a tela ativa (render<Tela>())
- *    liga()         eventos (delegação no #painel, #detalhes e documento)
+ *  FLUXO (núcleo em js/nucleo/, início em js/iniciar.js)
+ *    iniciaEstado()  estado.js: lê perfil e preferências salvas em Grade.estado (S)
+ *    montaModelo()   modelo.js: junta currículo + catálogo + perfil (+ edições) no modelo S.M
+ *    statusDe()      modelo.js: status efetivo de uma disciplina (pincel > perfil)
+ *    totais()        modelo.js: créditos por grupo: ok / prev / plan / cur / anal
+ *    render()        casca.js: barra geral e a vista ativa (Grade.vistas.obtem(id).render())
+ *    Grade.acoes.liga()  registro.js: instala os ouvintes e as cadeias, na ordem do antigo liga()
  *
- *  SEÇÕES DESTE ARQUIVO (procure pelos títulos "// ---------- ... ----------")
- *    Constantes · Utilitários · Tags de cor · Estado · Modelo · Edição do planejamento ·
- *    Renderização (peças) · Página inicial (Grade) · Linha do tempo · Optativas ·
- *    Equivalências e Extensão/ACE · Planejamento · Cronograma · Progresso/legenda ·
- *    Detalhes · Privacidade · Importar do SIGA · Destaque de requisitos · Eventos
+ *  MAPA (bloco → arquivo de destino no L3 · linhas neste arquivo)
+ *    75–275      js/recursos/paleta.js              Paleta do pincel, consulta por toque e editor de tags
+ *    277–416     js/recursos/destaque.js            Destaque de requisitos (Trilha) e pressão longa
+ *    418–581     js/recursos/foco.js                Foco: fase do curso, previsão de formatura e botão Foco
+ *    583–655     js/recursos/progresso-legenda.js   Progresso por grupo, legenda e números da livre escolha
+ *    657–800     js/recursos/periodos.js            Edição do planejamento: períodos, novo período e excluir período
+ *    802–1064    js/recursos/detalhes.js            Detalhes da disciplina (painel lateral e folha)
+ *    1066–1486   js/recursos/importar.js            Importar do SIGA (PDFs) e carregar perfil pronto
+ *    1488–1645   js/recursos/perfil-edicao.js       Perfil: exportar, aviso do perfil salvo, criar e editar
+ *    1647–1710   js/recursos/privacidade.js         Privacidade
+ *    1712–1985   js/recursos/marcacoes.js           Registrar marcações (aprovações registradas por você)
+ *    1987–2181   js/recursos/configuracoes.js       Configurações
+ *    2183–2258   js/recursos/atalhos.js             Barra de atalhos e tema
+ *    2260–2297   js/recursos/referencias.js         Referências
+ *    2299–2331   js/recursos/dialogos.js            Diálogo de confirmação e clique fora
+ *    2333–2476   js/vistas/grade.js                 Vista Grade (página inicial) e ferramentas
+ *    2478–2581   js/vistas/linha-do-tempo.js        Vista Linha do tempo
+ *    2583–2735   js/vistas/optativas.js             Vista Optativas
+ *    2737–3114   js/vistas/cronograma.js            Vista Cronograma e planejamento
+ *    3116–3420   js/vistas/pedidos.js               Vista Equivalências e Extensão / ACE
+ *    3422–3530   js/vistas/conquistas.js            Vista Conquistas
+ *    3532–3551   fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
  *
  *  PRIVACIDADE: o index.html tem Content-Security-Policy com connect-src 'self' — o navegador
  *  bloqueia qualquer envio para outro endereço. Não adicione scripts, fontes ou APIs externas.
@@ -1462,7 +1486,7 @@
 })();
 
 // ====================================================================================================================
-//  Perfil: exportar, aviso do perfil salvo, criar e editar · L3: js/recursos/perfil.js
+//  Perfil: exportar, aviso do perfil salvo, criar e editar · L3: js/recursos/perfil-edicao.js
 // ====================================================================================================================
 (() => {
   "use strict";
