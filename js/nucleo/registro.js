@@ -15,6 +15,7 @@
 (() => {
   "use strict";
   const G = (window.Grade = window.Grade || {});
+  G.estado = G.estado || {};   // estado mutável compartilhado: campos e leitura em js/nucleo/estado.js
   const SEGUE = Object.freeze({ segue: true });
   const emOrdem = (lista) => lista.slice().sort((a, b) => a.ordem - b.ordem);
 
