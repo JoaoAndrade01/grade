@@ -50,6 +50,8 @@
  */
 (async () => {
   "use strict";
+  // Espaço de nomes da Grade (js/nucleo/registro.js): vistas, recursos e ações.
+  const G = window.Grade, SEGUE = G.acoes.SEGUE;
 
   // ---------- Constantes ----------
   const STORE = "gradeECI.v2.";
@@ -1033,6 +1035,7 @@
     }
     return html;
   }
+  G.vistas.registra("grade", { rotulo: "Grade", noFoco: true, render: renderGrade });
 
   // ---------- Vista: Linha do tempo ----------
   function semPerfil(texto) {
@@ -1135,6 +1138,7 @@
     html += coluna("A alocar", `<span class="chip chip-alerta">${falta.length} disciplinas</span>`, cards, "col-alocar");
     return html;
   }
+  G.vistas.registra("timeline", { rotulo: "Linha do tempo", noFoco: true, render: renderTimeline });
 
   // ---------- Vista: Optativas ----------
   function situacaoOpt(i) {
@@ -1245,6 +1249,7 @@
       ${M.ref ? `<p class="dica nota-estimativa">${esc(notaRA20())}</p>` : ""}
     </div>`;
   }
+  G.vistas.registra("optativas", { rotulo: "Optativas", noFoco: false, render: renderOptativas });
 
   // ---------- Vista: Equivalências & Extensão ----------
   const semAtual = () => { const d = new Date(); return d.getFullYear() * 2 + (d.getMonth() < 6 ? 0 : 1); };
@@ -1511,6 +1516,7 @@
       </section>
     </div>`;
   }
+  G.vistas.registra("pedidos", { rotulo: "Equivalências e Extensão / ACE", noFoco: false, render: renderPedidos });
 
   // ---------- Planejamento: pendências e sugestões ----------
   function ultimoPlanejado() {
@@ -1769,6 +1775,7 @@
       ${p.tipo === "planejado" ? renderPlanejamento(p) : ""}
     </div>`;
   }
+  G.vistas.registra("cronograma", { rotulo: "Cronograma", noFoco: true, render: renderCronograma });
 
   // ---------- Progresso / legenda ----------
   function renderProgresso() {
@@ -2056,6 +2063,7 @@
       <section class="cq-situacao" aria-labelledby="cq-titulo"><h2 id="cq-titulo" class="cq-cabeca">${cab}</h2>${htmlCartaoFase(m)}</section>
       ${htmlEstante(m)}</div>`;
   }
+  G.vistas.registra("conquistas", { rotulo: "Conquistas", noFoco: true, render: renderConquistas });
 
   // ---------- Barra de atalhos e Configurações ----------
   const temaAtual = () => (window.TEMA ? window.TEMA.atual() : "claro");
@@ -2354,10 +2362,9 @@
     painel.className = `painel vista-${vista}`;
     painel.dataset.vista = vista;
     const foco = document.activeElement && document.activeElement.id === "busca-opt" ? document.activeElement.selectionStart : null;
-    const fn = { timeline: renderTimeline, optativas: renderOptativas, cronograma: renderCronograma, pedidos: renderPedidos,
-      eci: () => window.ECI.renderSecao(contextoECI()), conquistas: renderConquistas }[vista] || renderGrade;
-    painel.innerHTML = fn();
-    if (vista === "eci") window.ECI.montado(painel, contextoECI());
+    const v = G.vistas.obtem(vista) || G.vistas.obtem("grade");
+    painel.innerHTML = v.render();
+    if (v.montado) v.montado(painel);
     if (scroll) { painel.scrollLeft = scroll.x; window.scrollTo(0, scroll.y); }
     else {
       painel.scrollLeft = 0;
@@ -3266,6 +3273,8 @@
     M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
     return { info, esc, icone: window.icone, carregaScript, carregaPdfJs, curriculo, catalogo, anuncia, codigos: Object.keys(M.curr) };
   }
+  G.vistas.registra("eci", { rotulo: "A ECI por trás da Grade", noFoco: false,
+    render: () => window.ECI.renderSecao(contextoECI()), montado: (painel) => window.ECI.montado(painel, contextoECI()) });
 
   // ---------- Excluir período planejado ----------
   const periodoDoPerfil = (nome) => ((perfil && perfil.periodos) || []).some((p) => p.nome === nome);
@@ -3375,161 +3384,209 @@
     anuncia(`${code}: ${so.rot}, ${so.origem || "sem marcação"}. Toque de novo para aplicar a tag.`);
   }
 
-  function liga() {
+  // O antigo liga(): cada bloco de eventos é registrado pela seção dona (comentário "dono:"), com a ordem explícita do
+  // registro (js/nucleo/registro.js). Grade.acoes.liga() instala tudo na mesma ordem de antes. Cadeias: "painel:click",
+  // "painel:mouseover", "painel:change", "doc:click", "doc:esc", "detalhes:click" e "detalhes:change".
+
+  // dono: recursos/paleta
+  G.acoes.aoLigar(10, () => {
     document.addEventListener("touchstart", () => { toqueEm = Date.now(); }, { capture: true, passive: true });
     document.addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch") toqueEm = Date.now(); }, true);
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(30, () => {
     document.querySelectorAll("[data-icone]").forEach((el) => el.insertAdjacentHTML("afterbegin", icone(el.dataset.icone)));
+    $("#painel").addEventListener("click", (ev) => G.acoes.despacha("painel:click", ev));
+  });
+
+  // dono: vistas/cronograma
+  let arrasto = null; // { modo: true (adicionar) / false (remover), visit }
+  // dono: vistas/cronograma
+  function adicionaPorTexto() {
+    const v = ($("#add-code").value || "").trim(); if (!v) return;
+    let code = v.split(/\s|—/)[0].toUpperCase();
+    if (!M.info(code)) {
+      const q = v.toLowerCase();
+      const achado = M.grade.find((c) => c.code && c.name.toLowerCase().includes(q)) || M.catalogo.find((o) => o.name.toLowerCase().includes(q));
+      if (!achado) return alert("Não encontrei essa disciplina no currículo nem no catálogo de optativas.");
+      code = achado.code;
+    }
+    cronoSel = code;
+    adicionaAoPeriodo(cronoPeriodo, code);
+  }
+
+  // dono: vistas/optativas
+  G.acoes.naCadeia("painel:click", 10, (ev, t) => {
+    // optativas
+    const plan = t.closest("[data-plan]");
+    if (plan) return alternaPlano(plan.dataset.plan, plan.dataset.pcode);
+    const abrir = t.closest("[data-abrir]");
+    if (abrir) {
+      if (pincel !== null) { consultado = null; return pinta(abrir.dataset.abrir); }
+      destaca(abrir.dataset.abrir); return abrePainel(ev, () => abreDetalhes({ code: abrir.dataset.abrir }));
+    }
+    const fc = t.closest("[data-fcheck]");
+    if (fc) {
+      if (fc.getAttribute("aria-disabled") === "true") return anuncia($(`#fmotivo-${fc.dataset.fcheck}`).textContent);
+      filtros[fc.dataset.fcheck] = !filtros[fc.dataset.fcheck]; save("filtros", filtros); return render();
+    }
+    const fg = t.closest("[data-fgrupo]");
+    if (fg) { filtros.grupo = fg.dataset.fgrupo; filtros.prefixo = ""; save("filtros", filtros); return render(); }
+    const fp = t.closest("[data-fprefixo]");
+    if (fp) { filtros.prefixo = fp.dataset.fprefixo; save("filtros", filtros); return render(); }
+    return SEGUE;
+  });
+  // dono: vistas/cronograma
+  G.acoes.naCadeia("painel:click", 20, (ev, t) => {
+    // cronograma
+    const cp = t.closest("[data-cperiodo]");
+    if (cp) { cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", cronoPeriodo); cronoSel = null; cronoSlot = null; return render(); }
+    const cs = t.closest("[data-csel]");
+    if (cs) { cronoSel = cronoSel === cs.dataset.csel ? null : cs.dataset.csel; return render(); }
+    const cr = t.closest("[data-cremove]");
+    if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${cronoPeriodo}?`)) removeDoPeriodo(cronoPeriodo, cr.dataset.cremove); return; }
+    if (t.closest("#add-btn")) return adicionaPorTexto();
+    // planejamento
+    const sa = t.closest("[data-sugadd]");
+    if (sa) { cronoSel = sa.dataset.sugadd; return adicionaAoPeriodo(cronoPeriodo, sa.dataset.sugadd); }
+    if (t.closest("#slot-limpar")) { cronoSlot = null; return render(); }
+    if (t.closest("#prop-gerar")) { proposta = montaProposta(M.periodos.find((x) => x.nome === cronoPeriodo)); return render(); }
+    if (t.closest("#prop-fechar")) { proposta = null; return render(); }
+    if (t.closest("#prop-aplicar") && proposta) {
+      const arr = itensBrutos(proposta.periodo);
+      proposta.itens.forEach((x) => { if (!arr.some((y) => y.code === x.code)) arr.push(x.horarios ? { code: x.code, horarios: x.horarios } : { code: x.code }); });
+      proposta = null; return gravaItens(cronoPeriodo, arr);
+    }
+    return SEGUE;
+  });
+  // dono: vistas/pedidos
+  G.acoes.naCadeia("painel:click", 40, (ev, t) => {
+    // equivalências / extensão
+    const ne = (M.boa && M.boa.naoExplicitadas) || null;
+    const validaCursada = (c) => {
+      if (ne && !ne.some((d) => d.code === c)) { alert(`${c} não está entre as disciplinas cursadas e não explicitadas do seu BOA.`); return false; }
+      if (!M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
+      return true;
+    };
+    if (t.closest("#eq-add")) {
+      const cods = ($("#eq-c").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/g) || [];
+      const q = (($("#eq-p").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
+      if (!cods.length || !q) return alert("Informe a(s) cursada(s) e a eletiva pedida.");
+      if (!cods.every(validaCursada)) return;
+      if (!M.info(q)) return alert(`Código ${q} não encontrado.`);
+      const cursadas = [...new Set(cods)].map((c, j) => ({ code: c, papel: j === 0 ? "conteudo" : "horas" }));
+      return setLista("equivalencias", clone(getEq()).concat([{ cursadas, pedida: q, status: "a pedir" }]));
+    }
+    const ac = t.closest("[data-eqaddc]");
+    if (ac) {
+      const k = +ac.dataset.eqaddc, inp = document.querySelector(`[data-eqnovo="${k}"]`);
+      const c = ((inp.value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
+      if (!c || !validaCursada(c)) return;
+      const arr = clone(getEq()); const cs = cursadasDe(arr[k]);
+      if (!cs.some((x) => x.code === c)) cs.push({ code: c, papel: "horas" });
+      arr[k].cursadas = cs; delete arr[k].cursada;
+      return setLista("equivalencias", arr);
+    }
+    const rc = t.closest("[data-eqrmc]");
+    if (rc) {
+      const [k, j] = rc.dataset.eqrmc.split(":").map(Number);
+      const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs.splice(j, 1);
+      arr[k].cursadas = cs; delete arr[k].cursada;
+      return setLista("equivalencias", arr);
+    }
+    const ec = t.closest("[data-eqcand]");
+    if (ec) {
+      const inp = $("#eq-c"); const atual = (inp.value || "").trim();
+      inp.value = atual && !atual.includes(ec.dataset.eqcand) ? `${atual} + ${ec.dataset.eqcand}` : ec.dataset.eqcand;
+      inp.scrollIntoView({ block: "center" }); return;
+    }
+    const ed = t.closest("[data-eqdel]");
+    if (ed) { const arr = clone(getEq()); arr.splice(+ed.dataset.eqdel, 1); return setLista("equivalencias", arr); }
+    if (t.closest("#ext-add")) return setLista("extensao", clone(getExt()).concat([{ nome: "", horas: 0, status: "a pedir" }]));
+    const xd = t.closest("[data-extdel]");
+    if (xd) { const arr = clone(getExt()); arr.splice(+xd.dataset.extdel, 1); return setLista("extensao", arr); }
+    return SEGUE;
+  });
+  // dono: vistas/cronograma
+  G.acoes.naCadeia("painel:click", 50, (ev, t) => {
+    const ur = t.closest("[data-usaref]");
+    if (ur) return usaReferencia(cronoPeriodo, ur.dataset.usaref);
+    return SEGUE;
+  });
+  // dono: recursos/perfil
+  G.acoes.naCadeia("painel:click", 60, (ev, t) => {
+    if (t.closest("#exportar")) return exportaPerfil();
+    return SEGUE;
+  });
+  // dono: recursos/periodos
+  G.acoes.naCadeia("painel:click", 70, (ev, t) => {
+    if (t.closest("#descartar")) {
+      const nome = cronoPeriodo;
+      confirma({ titulo: `Descartar as edições de ${nome}?`, texto: "O período volta ao conteúdo original do perfil. As outras edições continuam.", ok: "Descartar edições" })
+        .then((sim) => {
+          if (!sim) return;
+          delete plano.periodos[nome];
+          save("plano", plano); montaModelo(); render(); focaPeriodo(nome);
+        });
+      return;
+    }
+    if (t.closest("#excluir-periodo")) { excluiPeriodo(cronoPeriodo); return; }
+    if (t.closest("#novo-periodo")) {
+      const ult = M.periodos.filter((p) => !p.declarado).pop();
+      let sug = "";
+      if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
+      return abreDialogoPeriodo(sug);
+    }
+    return SEGUE;
+  });
+  // dono: vistas/cronograma
+  G.acoes.naCadeia("painel:click", 80, (ev, t) => {
+    const celula = t.closest(".cel");
+    if (celula) { if (ev.detail === 0) ativaCelula(+celula.dataset.cel, false); return; }   // com o mouse, tratado no mousedown
+    return SEGUE;
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("painel:click", 90, (ev, t) => {
+    // cartões
+    const el = t.closest(".card"); if (!el) return;
+    // "ECI por trás" e o pincel só agem na Grade; nas outras vistas o clique abre os detalhes.
+    const naGrade = modoClassico || vistaAtual === "grade";
+    if (seletorECI && naGrade && el.dataset.code && window.ECI.tem(el.dataset.code)) return window.ECI.abre(el.dataset.code, contextoECI(), el);
+    if (pincel !== null && el.dataset.code && naGrade) {
+      if (porToque() && consultado !== el.dataset.code && !protegida(el.dataset.code)) return consulta(el.dataset.code);
+      consultado = null; return pinta(el.dataset.code);
+    }
+    return SEGUE;
+  });
+  // dono: recursos/detalhes
+  G.acoes.naCadeia("painel:click", 100, (ev, t) => {
+    const el = t.closest(".card");
+    if (modoClassico && !el.dataset.code) return;   // Clássico (só pintar): os blocos sem código não abrem Detalhes
+    destaca(el.dataset.code);
+    abrePainel(ev, () => abreDetalhes(el.dataset.code ? { code: el.dataset.code, periodo: el.dataset.periodo || null, reg: el.dataset.reg != null ? +el.dataset.reg : null,
+      status: el.dataset.status || null, transferida: el.hasAttribute("data-transferida"), declarada: el.hasAttribute("data-declarada") } : { idx: el.dataset.idx }));
+  });
+
+  // dono: vistas/cronograma
+  // Horários: mouse e toque (mousedown, com arrasto) e teclado (Espaço/Enter, que chegam como clique sem detalhe).
+  function ativaCelula(c, comArrasto) {
+    celTab = c;
+    const p = M.periodos.find((x) => x.nome === cronoPeriodo); if (!p) return;
+    if (!cronoSel) {
+      const dono = p.itens.find((it) => it.cel.has(c));
+      if (dono) { cronoSel = dono.code; cronoSlot = null; }
+      else cronoSlot = cronoSlot === c ? null : c;
+      render();
+      return;
+    }
+    const it = p.itens.find((x) => x.code === cronoSel); if (!it) return;
+    const modo = !it.cel.has(c);
+    if (comArrasto) arrasto = { modo, visit: new Set([c]) };
+    alteraCelula(cronoPeriodo, cronoSel, c, modo);
+  }
+  // dono: vistas/cronograma
+  G.acoes.aoLigar(50, () => {
     const painel = $("#painel");
-    let arrasto = null; // { modo: true (adicionar) / false (remover), visit }
-
-    function adicionaPorTexto() {
-      const v = ($("#add-code").value || "").trim(); if (!v) return;
-      let code = v.split(/\s|—/)[0].toUpperCase();
-      if (!M.info(code)) {
-        const q = v.toLowerCase();
-        const achado = M.grade.find((c) => c.code && c.name.toLowerCase().includes(q)) || M.catalogo.find((o) => o.name.toLowerCase().includes(q));
-        if (!achado) return alert("Não encontrei essa disciplina no currículo nem no catálogo de optativas.");
-        code = achado.code;
-      }
-      cronoSel = code;
-      adicionaAoPeriodo(cronoPeriodo, code);
-    }
-
-    painel.addEventListener("click", (ev) => {
-      const t = ev.target;
-      // optativas
-      const plan = t.closest("[data-plan]");
-      if (plan) return alternaPlano(plan.dataset.plan, plan.dataset.pcode);
-      const abrir = t.closest("[data-abrir]");
-      if (abrir) {
-        if (pincel !== null) { consultado = null; return pinta(abrir.dataset.abrir); }
-        destaca(abrir.dataset.abrir); return abrePainel(ev, () => abreDetalhes({ code: abrir.dataset.abrir }));
-      }
-      const fc = t.closest("[data-fcheck]");
-      if (fc) {
-        if (fc.getAttribute("aria-disabled") === "true") return anuncia($(`#fmotivo-${fc.dataset.fcheck}`).textContent);
-        filtros[fc.dataset.fcheck] = !filtros[fc.dataset.fcheck]; save("filtros", filtros); return render();
-      }
-      const fg = t.closest("[data-fgrupo]");
-      if (fg) { filtros.grupo = fg.dataset.fgrupo; filtros.prefixo = ""; save("filtros", filtros); return render(); }
-      const fp = t.closest("[data-fprefixo]");
-      if (fp) { filtros.prefixo = fp.dataset.fprefixo; save("filtros", filtros); return render(); }
-      // cronograma
-      const cp = t.closest("[data-cperiodo]");
-      if (cp) { cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", cronoPeriodo); cronoSel = null; cronoSlot = null; return render(); }
-      const cs = t.closest("[data-csel]");
-      if (cs) { cronoSel = cronoSel === cs.dataset.csel ? null : cs.dataset.csel; return render(); }
-      const cr = t.closest("[data-cremove]");
-      if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${cronoPeriodo}?`)) removeDoPeriodo(cronoPeriodo, cr.dataset.cremove); return; }
-      if (t.closest("#add-btn")) return adicionaPorTexto();
-      // planejamento
-      const sa = t.closest("[data-sugadd]");
-      if (sa) { cronoSel = sa.dataset.sugadd; return adicionaAoPeriodo(cronoPeriodo, sa.dataset.sugadd); }
-      if (t.closest("#slot-limpar")) { cronoSlot = null; return render(); }
-      if (t.closest("#prop-gerar")) { proposta = montaProposta(M.periodos.find((x) => x.nome === cronoPeriodo)); return render(); }
-      if (t.closest("#prop-fechar")) { proposta = null; return render(); }
-      if (t.closest("#prop-aplicar") && proposta) {
-        const arr = itensBrutos(proposta.periodo);
-        proposta.itens.forEach((x) => { if (!arr.some((y) => y.code === x.code)) arr.push(x.horarios ? { code: x.code, horarios: x.horarios } : { code: x.code }); });
-        proposta = null; return gravaItens(cronoPeriodo, arr);
-      }
-      // equivalências / extensão
-      const ne = (M.boa && M.boa.naoExplicitadas) || null;
-      const validaCursada = (c) => {
-        if (ne && !ne.some((d) => d.code === c)) { alert(`${c} não está entre as disciplinas cursadas e não explicitadas do seu BOA.`); return false; }
-        if (!M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
-        return true;
-      };
-      if (t.closest("#eq-add")) {
-        const cods = ($("#eq-c").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/g) || [];
-        const q = (($("#eq-p").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
-        if (!cods.length || !q) return alert("Informe a(s) cursada(s) e a eletiva pedida.");
-        if (!cods.every(validaCursada)) return;
-        if (!M.info(q)) return alert(`Código ${q} não encontrado.`);
-        const cursadas = [...new Set(cods)].map((c, j) => ({ code: c, papel: j === 0 ? "conteudo" : "horas" }));
-        return setLista("equivalencias", clone(getEq()).concat([{ cursadas, pedida: q, status: "a pedir" }]));
-      }
-      const ac = t.closest("[data-eqaddc]");
-      if (ac) {
-        const k = +ac.dataset.eqaddc, inp = document.querySelector(`[data-eqnovo="${k}"]`);
-        const c = ((inp.value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
-        if (!c || !validaCursada(c)) return;
-        const arr = clone(getEq()); const cs = cursadasDe(arr[k]);
-        if (!cs.some((x) => x.code === c)) cs.push({ code: c, papel: "horas" });
-        arr[k].cursadas = cs; delete arr[k].cursada;
-        return setLista("equivalencias", arr);
-      }
-      const rc = t.closest("[data-eqrmc]");
-      if (rc) {
-        const [k, j] = rc.dataset.eqrmc.split(":").map(Number);
-        const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs.splice(j, 1);
-        arr[k].cursadas = cs; delete arr[k].cursada;
-        return setLista("equivalencias", arr);
-      }
-      const ec = t.closest("[data-eqcand]");
-      if (ec) {
-        const inp = $("#eq-c"); const atual = (inp.value || "").trim();
-        inp.value = atual && !atual.includes(ec.dataset.eqcand) ? `${atual} + ${ec.dataset.eqcand}` : ec.dataset.eqcand;
-        inp.scrollIntoView({ block: "center" }); return;
-      }
-      const ed = t.closest("[data-eqdel]");
-      if (ed) { const arr = clone(getEq()); arr.splice(+ed.dataset.eqdel, 1); return setLista("equivalencias", arr); }
-      if (t.closest("#ext-add")) return setLista("extensao", clone(getExt()).concat([{ nome: "", horas: 0, status: "a pedir" }]));
-      const xd = t.closest("[data-extdel]");
-      if (xd) { const arr = clone(getExt()); arr.splice(+xd.dataset.extdel, 1); return setLista("extensao", arr); }
-      const ur = t.closest("[data-usaref]");
-      if (ur) return usaReferencia(cronoPeriodo, ur.dataset.usaref);
-      if (t.closest("#exportar")) return exportaPerfil();
-      if (t.closest("#descartar")) {
-        const nome = cronoPeriodo;
-        confirma({ titulo: `Descartar as edições de ${nome}?`, texto: "O período volta ao conteúdo original do perfil. As outras edições continuam.", ok: "Descartar edições" })
-          .then((sim) => {
-            if (!sim) return;
-            delete plano.periodos[nome];
-            save("plano", plano); montaModelo(); render(); focaPeriodo(nome);
-          });
-        return;
-      }
-      if (t.closest("#excluir-periodo")) { excluiPeriodo(cronoPeriodo); return; }
-      if (t.closest("#novo-periodo")) {
-        const ult = M.periodos.filter((p) => !p.declarado).pop();
-        let sug = "";
-        if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
-        return abreDialogoPeriodo(sug);
-      }
-      const celula = t.closest(".cel");
-      if (celula) { if (ev.detail === 0) ativaCelula(+celula.dataset.cel, false); return; }   // com o mouse, tratado no mousedown
-      // cartões
-      const el = t.closest(".card"); if (!el) return;
-      // "ECI por trás" e o pincel só agem na Grade; nas outras vistas o clique abre os detalhes.
-      const naGrade = modoClassico || vistaAtual === "grade";
-      if (seletorECI && naGrade && el.dataset.code && window.ECI.tem(el.dataset.code)) return window.ECI.abre(el.dataset.code, contextoECI(), el);
-      if (pincel !== null && el.dataset.code && naGrade) {
-        if (porToque() && consultado !== el.dataset.code && !protegida(el.dataset.code)) return consulta(el.dataset.code);
-        consultado = null; return pinta(el.dataset.code);
-      }
-      if (modoClassico && !el.dataset.code) return;   // Clássico (só pintar): os blocos sem código não abrem Detalhes
-      destaca(el.dataset.code);
-      abrePainel(ev, () => abreDetalhes(el.dataset.code ? { code: el.dataset.code, periodo: el.dataset.periodo || null, reg: el.dataset.reg != null ? +el.dataset.reg : null,
-        status: el.dataset.status || null, transferida: el.hasAttribute("data-transferida"), declarada: el.hasAttribute("data-declarada") } : { idx: el.dataset.idx }));
-    });
-
-    // Horários: mouse e toque (mousedown, com arrasto) e teclado (Espaço/Enter, que chegam como clique sem detalhe).
-    function ativaCelula(c, comArrasto) {
-      celTab = c;
-      const p = M.periodos.find((x) => x.nome === cronoPeriodo); if (!p) return;
-      if (!cronoSel) {
-        const dono = p.itens.find((it) => it.cel.has(c));
-        if (dono) { cronoSel = dono.code; cronoSlot = null; }
-        else cronoSlot = cronoSlot === c ? null : c;
-        render();
-        return;
-      }
-      const it = p.itens.find((x) => x.code === cronoSel); if (!it) return;
-      const modo = !it.cel.has(c);
-      if (comArrasto) arrasto = { modo, visit: new Set([c]) };
-      alteraCelula(cronoPeriodo, cronoSel, c, modo);
-    }
     painel.addEventListener("mousedown", (ev) => {
       const cel = ev.target.closest(".cel"); if (!cel) return;
       ev.preventDefault();
@@ -3551,30 +3608,43 @@
       painel.querySelectorAll('.cel[tabindex="0"]').forEach((x) => { x.tabIndex = -1; });
       alvo.tabIndex = 0; celTab = destino; alvo.focus();
     });
-    // Trilha Ao segurar: clicar e segurar (mouse), tocar e segurar (~400 ms) ou segurar Espaço num cartão da Grade mostra
-    // a trilha; soltar apaga. Cancela com movimento > 10 px, rolagem, saída do alvo, perda de foco, pointercancel ou troca
-    // de tela. O clique curto continua igual (pincel: primeiro toque consulta, segundo pinta); a pressão longa consome a
-    // ativação, sem pintar nem abrir Detalhes. A rolagem da página continua (sem touch-action: none).
-    const SEGURAR_MS = 400, TOLERANCIA = 10;
-    const segurarAtivo = () => painel.classList.contains("vista-grade") && exibir.destaque === "segurar";
-    // Depois que a trilha acendeu, o gesto fica marcado até soltar: cancelar o destaque (movimento, saída do alvo,
-    // rolagem, perda de foco) não libera a ativação; o clique que vier com a soltura é consumido, seja quando for.
-    let consumir = null;   // id do gesto (ponteiro ou "teclado") cuja soltura não deve ativar o cartão
-    function encerraPressao() {
-      if (!pressao) return;
-      clearTimeout(pressao.timer);
-      if (pressao.ativa) { limpaDestaque(); consumir = pressao.id; }
-      pressao = null;
-    }
-    function soltou(id) {
-      if (pressao && pressao.id === id) encerraPressao();
-      if (consumir === id) { consumir = null; semCliqueAte = Date.now() + 700; }
-    }
-    function iniciaPressao(el, x, y, id, toque = false) {
-      encerraPressao();
-      const p = pressao = { code: el.dataset.code, el, x, y, id, toque, sx: window.scrollX, sy: window.scrollY, ativa: false };
-      p.timer = setTimeout(() => { if (pressao !== p) return; p.ativa = true; destaca(p.code, true); }, SEGURAR_MS);
-    }
+  });
+
+  // Trilha Ao segurar: clicar e segurar (mouse), tocar e segurar (~400 ms) ou segurar Espaço num cartão da Grade mostra
+  // a trilha; soltar apaga. Cancela com movimento > 10 px, rolagem, saída do alvo, perda de foco, pointercancel ou troca
+  // de tela. O clique curto continua igual (pincel: primeiro toque consulta, segundo pinta); a pressão longa consome a
+  // ativação, sem pintar nem abrir Detalhes. A rolagem da página continua (sem touch-action: none).
+  // dono: recursos/destaque
+  const SEGURAR_MS = 400, TOLERANCIA = 10;
+  // dono: recursos/destaque
+  const segurarAtivo = () => $("#painel").classList.contains("vista-grade") && exibir.destaque === "segurar";
+  // Depois que a trilha acendeu, o gesto fica marcado até soltar: cancelar o destaque (movimento, saída do alvo,
+  // rolagem, perda de foco) não libera a ativação; o clique que vier com a soltura é consumido, seja quando for.
+  // dono: recursos/destaque
+  let consumir = null;   // id do gesto (ponteiro ou "teclado") cuja soltura não deve ativar o cartão
+  // dono: recursos/destaque
+  function encerraPressao() {
+    if (!pressao) return;
+    clearTimeout(pressao.timer);
+    if (pressao.ativa) { limpaDestaque(); consumir = pressao.id; }
+    pressao = null;
+  }
+  // dono: recursos/destaque
+  function soltou(id) {
+    if (pressao && pressao.id === id) encerraPressao();
+    if (consumir === id) { consumir = null; semCliqueAte = Date.now() + 700; }
+  }
+  // dono: recursos/destaque
+  function iniciaPressao(el, x, y, id, toque = false) {
+    encerraPressao();
+    const p = pressao = { code: el.dataset.code, el, x, y, id, toque, sx: window.scrollX, sy: window.scrollY, ativa: false };
+    p.timer = setTimeout(() => { if (pressao !== p) return; p.ativa = true; destaca(p.code, true); }, SEGURAR_MS);
+  }
+  // dono: recursos/destaque
+  let espacoPressionado = false;
+  // dono: recursos/destaque
+  G.acoes.aoLigar(70, () => {
+    const painel = $("#painel");
     // Um gesto novo recomeça: tira o carimbo antigo e a marca do gesto anterior do mesmo ponteiro.
     document.addEventListener("pointerdown", (ev) => { semCliqueAte = 0; if (consumir === ev.pointerId) consumir = null; }, true);
     painel.addEventListener("pointerdown", (ev) => {
@@ -3602,7 +3672,6 @@
     // Teclado: Espaço curto continua ativando (o clique nativo sai no keyup); Espaço segurado mostra a trilha.
     // Só um gesto novo de teclado limpa a marca: Espaço ou Enter sem repetição, depois de soltar o Espaço anterior.
     // Outras teclas (Shift, Ctrl, Alt, Tab, setas, Esc) durante o Espaço segurado não liberam a ativação.
-    let espacoPressionado = false;
     document.addEventListener("keydown", (ev) => {
       if (ev.repeat || (ev.key !== " " && ev.key !== "Enter") || espacoPressionado) return;
       semCliqueAte = 0; if (consumir === "teclado") consumir = null;
@@ -3622,16 +3691,29 @@
       if (Date.now() >= semCliqueAte || !(ev.target.closest && ev.target.closest(".card"))) return;
       semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
     }, true);
-    painel.addEventListener("mouseover", (ev) => {
-      const cel = ev.target.closest(".cel");
-      if (cel && arrasto && cronoSel) {
-        const c = +cel.dataset.cel;
-        if (!arrasto.visit.has(c)) { arrasto.visit.add(c); alteraCelula(cronoPeriodo, cronoSel, c, arrasto.modo); }
-        return;
-      }
-      const el = ev.target.closest(".card[data-code], .opt[data-code]");
-      if (el) destaca(el.dataset.code);
-    });
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(230, () => {
+    $("#painel").addEventListener("mouseover", (ev) => G.acoes.despacha("painel:mouseover", ev));
+  });
+  // dono: vistas/cronograma
+  G.acoes.naCadeia("painel:mouseover", 10, (ev) => {
+    const cel = ev.target.closest(".cel");
+    if (cel && arrasto && cronoSel) {
+      const c = +cel.dataset.cel;
+      if (!arrasto.visit.has(c)) { arrasto.visit.add(c); alteraCelula(cronoPeriodo, cronoSel, c, arrasto.modo); }
+      return;
+    }
+    return SEGUE;
+  });
+  // dono: recursos/destaque
+  G.acoes.naCadeia("painel:mouseover", 20, (ev) => {
+    const el = ev.target.closest(".card[data-code], .opt[data-code]");
+    if (el) destaca(el.dataset.code);
+  });
+  // dono: recursos/destaque
+  G.acoes.aoLigar(240, () => {
+    const painel = $("#painel");
     // teclado: o foco num cartão mostra as ligações dele; ao sair da Grade, o destaque volta ao repouso
     painel.addEventListener("focusin", (ev) => {
       const el = ev.target.closest(".card[data-code]");
@@ -3640,126 +3722,239 @@
     painel.addEventListener("focusout", (ev) => {
       if (ev.relatedTarget && !painel.contains(ev.relatedTarget) && !painel.matches(":hover")) destaqueEmRepouso();
     });
+  });
+  // dono: vistas/cronograma
+  G.acoes.aoLigar(260, () => {
     document.addEventListener("mouseup", () => { arrasto = null; });
+  });
+  // dono: recursos/destaque
+  G.acoes.aoLigar(270, () => {
     // o mouse limpa o destaque ao sair; com os detalhes abertos (ex.: toque), ele fica na disciplina consultada
-    painel.addEventListener("mouseleave", destaqueEmRepouso);
+    $("#painel").addEventListener("mouseleave", destaqueEmRepouso);
+  });
 
-    painel.addEventListener("input", (ev) => {
+  // dono: vistas/optativas
+  G.acoes.aoLigar(280, () => {
+    $("#painel").addEventListener("input", (ev) => {
       if (ev.target.id === "busca-opt") { filtros.busca = ev.target.value; save("filtros", filtros); render(); }
     });
-    painel.addEventListener("change", (ev) => {
-      if (ev.target.matches("[data-falvo]")) { filtros.alvo = ev.target.value; save("filtros", filtros); render(); }
-      const t = ev.target;
-      if (t.dataset.eqpapel) {
-        const [k, j] = t.dataset.eqpapel.split(":").map(Number);
-        const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs[j].papel = t.value;
-        arr[k].cursadas = cs; delete arr[k].cursada;
-        return setLista("equivalencias", arr);
-      }
-      if (t.dataset.eqstatus != null || t.dataset.eqobs != null) {
-        const arr = clone(getEq()), k = +(t.dataset.eqstatus ?? t.dataset.eqobs);
-        if (t.dataset.eqstatus != null) arr[k].status = t.value; else arr[k].obs = t.value;
-        setLista("equivalencias", arr);
-      }
-      if (t.dataset.ext != null) {
-        const arr = clone(getExt()), k = +t.dataset.ext;
-        arr[k][t.dataset.campo] = t.dataset.campo === "horas" ? Math.max(0, Number(t.value) || 0) : t.value;
-        if (t.dataset.campo === "code" && !arr[k].nome) { const i = M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
-        setLista("extensao", arr);
-      }
-    });
-    painel.addEventListener("keydown", (ev) => {
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(290, () => {
+    $("#painel").addEventListener("change", (ev) => G.acoes.despacha("painel:change", ev));
+  });
+  // dono: vistas/optativas
+  G.acoes.naCadeia("painel:change", 10, (ev) => {
+    if (ev.target.matches("[data-falvo]")) { filtros.alvo = ev.target.value; save("filtros", filtros); render(); }
+    return SEGUE;
+  });
+  // dono: vistas/pedidos
+  G.acoes.naCadeia("painel:change", 20, (ev, t) => {
+    if (t.dataset.eqpapel) {
+      const [k, j] = t.dataset.eqpapel.split(":").map(Number);
+      const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs[j].papel = t.value;
+      arr[k].cursadas = cs; delete arr[k].cursada;
+      return setLista("equivalencias", arr);
+    }
+    if (t.dataset.eqstatus != null || t.dataset.eqobs != null) {
+      const arr = clone(getEq()), k = +(t.dataset.eqstatus ?? t.dataset.eqobs);
+      if (t.dataset.eqstatus != null) arr[k].status = t.value; else arr[k].obs = t.value;
+      setLista("equivalencias", arr);
+    }
+    if (t.dataset.ext != null) {
+      const arr = clone(getExt()), k = +t.dataset.ext;
+      arr[k][t.dataset.campo] = t.dataset.campo === "horas" ? Math.max(0, Number(t.value) || 0) : t.value;
+      if (t.dataset.campo === "code" && !arr[k].nome) { const i = M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
+      setLista("extensao", arr);
+    }
+  });
+  // dono: vistas/cronograma
+  G.acoes.aoLigar(300, () => {
+    $("#painel").addEventListener("keydown", (ev) => {
       if (ev.target.id === "add-code" && ev.key === "Enter") adicionaPorTexto();
     });
+  });
 
-    // Barra geral, ferramentas da página inicial e aviso de perfil importado
-    document.addEventListener("click", (ev) => {
-      const t = ev.target.closest("button"); if (!t) return;
-      if (t.classList.contains("fecha-config")) return fechaConfig();
-      if (t.closest("#livre-info-btn")) {
-        infoLivreAberta = !infoLivreAberta;
-        $("#livre-info").hidden = !infoLivreAberta; $("#livre-info-btn").setAttribute("aria-expanded", String(infoLivreAberta));
-        return;
-      }
-      if (t.id === "ferr-mais") { ferrAberto = !ferrAberto; return render(); }
-      if (t.dataset.filtroCq && FILTROS_CQ.includes(t.dataset.filtroCq)) {   // filtro da estante: só CSS, sem recalcular
-        filtroCq = t.dataset.filtroCq; save("filtroConquistas", filtroCq === "todas" ? null : filtroCq);
-        const est = t.closest(".estante"); if (est) est.dataset.filtro = filtroCq;
-        document.querySelectorAll("[data-filtro-cq]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtroCq === filtroCq)));
-        return;
-      }
-      if (t.dataset.exibir != null && !t.closest("dialog")) {   // Exibir: botões que acendem (Configurações usa caixas nativas)
-        exibir[t.dataset.exibir] = !exibir[t.dataset.exibir]; save("exibir", exibir); render(); return atualizaConfig();
-      }
-      if (t.id === "bg-detalhes") { progressoAberto = !progressoAberto; save("progressoAberto", progressoAberto); return render(); }
-      if (t.dataset.pincel != null) { consultado = null; pincel = t.dataset.pincel === "__detalhes" ? null : t.dataset.pincel; seletorECI = false; return render(); }
-      if (t.id === "pal-eci") {
-        seletorECI = !seletorECI; if (seletorECI) { pincel = null; fechaDetalhes(); }
-        render(); $("#pal-eci").focus();
-        return anuncia(seletorECI ? "ECI por trás ligado: escolha uma disciplina destacada." : "ECI por trás desligado.");
-      }
-      if (t.dataset.nivel) {
-        const n = +t.dataset.nivel;
-        filtroNivel = filtroNivel.includes(n) ? filtroNivel.filter((x) => x !== n) : filtroNivel.concat([n]);
-        save("filtroNivel", filtroNivel); return render();
-      }
-      if (t.id === "consulta-detalhes") {   // ao fechar, o foco volta ao cartão consultado (o botão some com a consulta)
-        const c = consultado; consultado = null; $("#paleta").innerHTML = renderPaleta();
-        const cartao = c && document.querySelector(`#painel .card[data-code="${CSS.escape(c)}"]`);
-        return c && abrePainel({ target: cartao || t, detail: ev.detail }, () => abreDetalhes({ code: c }));
-      }
-      if (t.id === "editar-tags") return abrePainel(ev, abreEditorTags);
-      if (t.id === "cadeado") {
-        cadeado = !cadeado; save("cadeado", cadeado); render(); $("#cadeado").focus(); atualizaConfig();
-        return anuncia(cadeado ? "Cadeado ligado: as cursadas estão protegidas." : "Cadeado desligado: as cursadas podem ser alteradas.");
-      }
-      if (t.id === "btn-config") return abreConfiguracoes(t);
-      if (t.id === "btn-tema") return window.TEMA && window.TEMA.alterna();
-      if (t.id === "btn-referencias") return abrePainel(ev, abreReferencias);
-      if (t.id === "btn-tags") return abrePainel(ev, abreEditorTags);
-      if (t.id === "btn-limpar") return limpaDados();
-      if (t.id === "btn-foco") return alternaFoco();
-      if (t.dataset.fixar) {
-        const id = t.dataset.fixar;
-        atalhos = atalhos.includes(id) ? atalhos.filter((x) => x !== id) : ATALHOS.filter((x) => x === id || atalhos.includes(x));
-        save("atalhos", atalhos); renderAtalhos(); atualizaConfig();
-        return anuncia(atalhos.includes(id) ? `${infoAtalho(id).nome} fixado na barra.` : `${infoAtalho(id).nome} saiu da barra; continua em Configurações.`);
-      }
-      if (t.dataset.abrirAtalho) {
-        $("#dlg-config").close();
-        if (t.dataset.abrirAtalho !== "importar") return ACAO_ATALHO[t.dataset.abrirAtalho]();
-        return abrePainel({ target: $("#btn-config"), detail: ev.detail }, abreImportador);   // mesma entrada de foco do atalho; retorno em Configurações
-      }
-      if (t.id === "btn-importar") return abrePainel(ev, abreImportador);
-      if (t.id === "btn-perfil") return abreDialogoPerfil();
-      if (t.id === "btn-privacidade") return abrePainel(ev, abrePrivacidade);
-      if (t.id === "baixar-importado") return baixa("perfil.js", textoPerfil(perfilExportado()));
-      if (t.id === "aviso-importado-ok") {
-        save("avisoImportadoVisto", idDoPerfil()); render(); focaTitulo($("#titulo")).focus();
-        return anuncia("Aviso fechado. Baixar e descartar o perfil salvo ficam em Configurações → Perfil e dados.");
-      }
-      if (t.id === "apagar-tudo") {
-        if (!confirm("Apagar TUDO o que este site guardou neste navegador (perfil importado, tags, marcações, planos e preferências)?")) return;
-        try { Object.keys(localStorage).filter((k) => k.startsWith(STORE)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ok */ }
-        location.reload(); return;
-      }
-      if (t.id === "descartar-importado") {
-        // O perfil salvo guarda também os planos, pedidos e extensão que estavam no navegador quando foi criado/importado.
-        if (!confirm(`${perfilArquivo ? "Voltar a usar o perfil/perfil.js" : "Ficar sem perfil"} e descartar o perfil salvo neste navegador?
+  // Barra geral, ferramentas da página inicial e aviso de perfil importado
+  // dono: nucleo/casca
+  G.acoes.aoLigar(310, () => {
+    G.acoes.cadeia("doc:click", (ev) => ev.target.closest("button"));
+    document.addEventListener("click", (ev) => G.acoes.despacha("doc:click", ev));
+  });
+  // dono: recursos/configuracoes
+  G.acoes.naCadeia("doc:click", 10, (ev, t) => {
+    if (t.classList.contains("fecha-config")) return fechaConfig();
+    return SEGUE;
+  });
+  // dono: recursos/progresso-legenda
+  G.acoes.naCadeia("doc:click", 20, (ev, t) => {
+    if (t.closest("#livre-info-btn")) {
+      infoLivreAberta = !infoLivreAberta;
+      $("#livre-info").hidden = !infoLivreAberta; $("#livre-info-btn").setAttribute("aria-expanded", String(infoLivreAberta));
+      return;
+    }
+    return SEGUE;
+  });
+  // dono: vistas/grade
+  G.acoes.naCadeia("doc:click", 30, (ev, t) => {
+    if (t.id === "ferr-mais") { ferrAberto = !ferrAberto; return render(); }
+    return SEGUE;
+  });
+  // dono: vistas/conquistas
+  G.acoes.naCadeia("doc:click", 40, (ev, t) => {
+    if (t.dataset.filtroCq && FILTROS_CQ.includes(t.dataset.filtroCq)) {   // filtro da estante: só CSS, sem recalcular
+      filtroCq = t.dataset.filtroCq; save("filtroConquistas", filtroCq === "todas" ? null : filtroCq);
+      const est = t.closest(".estante"); if (est) est.dataset.filtro = filtroCq;
+      document.querySelectorAll("[data-filtro-cq]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filtroCq === filtroCq)));
+      return;
+    }
+    return SEGUE;
+  });
+  // dono: vistas/grade
+  G.acoes.naCadeia("doc:click", 50, (ev, t) => {
+    if (t.dataset.exibir != null && !t.closest("dialog")) {   // Exibir: botões que acendem (Configurações usa caixas nativas)
+      exibir[t.dataset.exibir] = !exibir[t.dataset.exibir]; save("exibir", exibir); render(); return atualizaConfig();
+    }
+    return SEGUE;
+  });
+  // dono: recursos/progresso-legenda
+  G.acoes.naCadeia("doc:click", 60, (ev, t) => {
+    if (t.id === "bg-detalhes") { progressoAberto = !progressoAberto; save("progressoAberto", progressoAberto); return render(); }
+    return SEGUE;
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("doc:click", 70, (ev, t) => {
+    if (t.dataset.pincel != null) { consultado = null; pincel = t.dataset.pincel === "__detalhes" ? null : t.dataset.pincel; seletorECI = false; return render(); }
+    if (t.id === "pal-eci") {
+      seletorECI = !seletorECI; if (seletorECI) { pincel = null; fechaDetalhes(); }
+      render(); $("#pal-eci").focus();
+      return anuncia(seletorECI ? "ECI por trás ligado: escolha uma disciplina destacada." : "ECI por trás desligado.");
+    }
+    return SEGUE;
+  });
+  // dono: vistas/grade
+  G.acoes.naCadeia("doc:click", 80, (ev, t) => {
+    if (t.dataset.nivel) {
+      const n = +t.dataset.nivel;
+      filtroNivel = filtroNivel.includes(n) ? filtroNivel.filter((x) => x !== n) : filtroNivel.concat([n]);
+      save("filtroNivel", filtroNivel); return render();
+    }
+    return SEGUE;
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("doc:click", 90, (ev, t) => {
+    if (t.id === "consulta-detalhes") {   // ao fechar, o foco volta ao cartão consultado (o botão some com a consulta)
+      const c = consultado; consultado = null; $("#paleta").innerHTML = renderPaleta();
+      const cartao = c && document.querySelector(`#painel .card[data-code="${CSS.escape(c)}"]`);
+      return c && abrePainel({ target: cartao || t, detail: ev.detail }, () => abreDetalhes({ code: c }));
+    }
+    if (t.id === "editar-tags") return abrePainel(ev, abreEditorTags);
+    if (t.id === "cadeado") {
+      cadeado = !cadeado; save("cadeado", cadeado); render(); $("#cadeado").focus(); atualizaConfig();
+      return anuncia(cadeado ? "Cadeado ligado: as cursadas estão protegidas." : "Cadeado desligado: as cursadas podem ser alteradas.");
+    }
+    return SEGUE;
+  });
+  // dono: recursos/configuracoes
+  G.acoes.naCadeia("doc:click", 100, (ev, t) => {
+    if (t.id === "btn-config") return abreConfiguracoes(t);
+    return SEGUE;
+  });
+  // dono: recursos/atalhos
+  G.acoes.naCadeia("doc:click", 110, (ev, t) => {
+    if (t.id === "btn-tema") return window.TEMA && window.TEMA.alterna();
+    return SEGUE;
+  });
+  // dono: recursos/referencias
+  G.acoes.naCadeia("doc:click", 120, (ev, t) => {
+    if (t.id === "btn-referencias") return abrePainel(ev, abreReferencias);
+    return SEGUE;
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("doc:click", 130, (ev, t) => {
+    if (t.id === "btn-tags") return abrePainel(ev, abreEditorTags);
+    return SEGUE;
+  });
+  // dono: recursos/configuracoes
+  G.acoes.naCadeia("doc:click", 140, (ev, t) => {
+    if (t.id === "btn-limpar") return limpaDados();
+    return SEGUE;
+  });
+  // dono: recursos/foco
+  G.acoes.naCadeia("doc:click", 150, (ev, t) => {
+    if (t.id === "btn-foco") return alternaFoco();
+    return SEGUE;
+  });
+  // dono: recursos/atalhos
+  G.acoes.naCadeia("doc:click", 160, (ev, t) => {
+    if (t.dataset.fixar) {
+      const id = t.dataset.fixar;
+      atalhos = atalhos.includes(id) ? atalhos.filter((x) => x !== id) : ATALHOS.filter((x) => x === id || atalhos.includes(x));
+      save("atalhos", atalhos); renderAtalhos(); atualizaConfig();
+      return anuncia(atalhos.includes(id) ? `${infoAtalho(id).nome} fixado na barra.` : `${infoAtalho(id).nome} saiu da barra; continua em Configurações.`);
+    }
+    if (t.dataset.abrirAtalho) {
+      $("#dlg-config").close();
+      if (t.dataset.abrirAtalho !== "importar") return ACAO_ATALHO[t.dataset.abrirAtalho]();
+      return abrePainel({ target: $("#btn-config"), detail: ev.detail }, abreImportador);   // mesma entrada de foco do atalho; retorno em Configurações
+    }
+    return SEGUE;
+  });
+  // dono: recursos/importar
+  G.acoes.naCadeia("doc:click", 170, (ev, t) => {
+    if (t.id === "btn-importar") return abrePainel(ev, abreImportador);
+    return SEGUE;
+  });
+  // dono: recursos/perfil
+  G.acoes.naCadeia("doc:click", 180, (ev, t) => {
+    if (t.id === "btn-perfil") return abreDialogoPerfil();
+    return SEGUE;
+  });
+  // dono: recursos/privacidade
+  G.acoes.naCadeia("doc:click", 190, (ev, t) => {
+    if (t.id === "btn-privacidade") return abrePainel(ev, abrePrivacidade);
+    return SEGUE;
+  });
+  // dono: recursos/perfil
+  G.acoes.naCadeia("doc:click", 200, (ev, t) => {
+    if (t.id === "baixar-importado") return baixa("perfil.js", textoPerfil(perfilExportado()));
+    if (t.id === "aviso-importado-ok") {
+      save("avisoImportadoVisto", idDoPerfil()); render(); focaTitulo($("#titulo")).focus();
+      return anuncia("Aviso fechado. Baixar e descartar o perfil salvo ficam em Configurações → Perfil e dados.");
+    }
+    return SEGUE;
+  });
+  // dono: recursos/privacidade
+  G.acoes.naCadeia("doc:click", 210, (ev, t) => {
+    if (t.id === "apagar-tudo") {
+      if (!confirm("Apagar TUDO o que este site guardou neste navegador (perfil importado, tags, marcações, planos e preferências)?")) return;
+      try { Object.keys(localStorage).filter((k) => k.startsWith(STORE)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ok */ }
+      location.reload(); return;
+    }
+    return SEGUE;
+  });
+  // dono: recursos/perfil
+  G.acoes.naCadeia("doc:click", 220, (ev, t) => {
+    if (t.id === "descartar-importado") {
+      // O perfil salvo guarda também os planos, pedidos e extensão que estavam no navegador quando foi criado/importado.
+      if (!confirm(`${perfilArquivo ? "Voltar a usar o perfil/perfil.js" : "Ficar sem perfil"} e descartar o perfil salvo neste navegador?
 
 `
-          + "Os planos, pedidos e a extensão guardados nele também saem" + (declaradasNoNavegador() ? `, e ${textoDeclaradas(declaradasNoNavegador())} também` : "")
-          + ". Use \"Baixar perfil.js\" antes, se quiser guardar uma cópia.")) return;
-        perfilImportado = null; save("perfilImportado", null); perfil = perfilArquivo || perfilLocalAntigo();
-        // As aprovações registradas por você no plano eram do perfil descartado: saem junto, como o aviso disse.
-        if (plano.aprovacoesDeclaradas) { delete plano.aprovacoesDeclaradas; save("plano", plano); }
-        save("perfilId", null); save("selosAvisados", null); save("avisoImportadoVisto", null);   // substituição: os avisos recomeçam
-        avisosPerfil.delete("perfil importado");
-        montaModelo(); render(); atualizaConfig();
-        const volta = $("#dlg-config").open && ($("#dlg-config #descartar-importado") || $("#dlg-config-titulo")); if (volta) volta.focus();
-        return;
-      }
-    });
+        + "Os planos, pedidos e a extensão guardados nele também saem" + (declaradasNoNavegador() ? `, e ${textoDeclaradas(declaradasNoNavegador())} também` : "")
+        + ". Use \"Baixar perfil.js\" antes, se quiser guardar uma cópia.")) return;
+      perfilImportado = null; save("perfilImportado", null); perfil = perfilArquivo || perfilLocalAntigo();
+      // As aprovações registradas por você no plano eram do perfil descartado: saem junto, como o aviso disse.
+      if (plano.aprovacoesDeclaradas) { delete plano.aprovacoesDeclaradas; save("plano", plano); }
+      save("perfilId", null); save("selosAvisados", null); save("avisoImportadoVisto", null);   // substituição: os avisos recomeçam
+      avisosPerfil.delete("perfil importado");
+      montaModelo(); render(); atualizaConfig();
+      const volta = $("#dlg-config").open && ($("#dlg-config #descartar-importado") || $("#dlg-config-titulo")); if (volta) volta.focus();
+      return;
+    }
+    return SEGUE;
+  });
+  // dono: recursos/configuracoes
+  G.acoes.aoLigar(320, () => {
     document.addEventListener("change", (ev) => {
       const t = ev.target;
       if (t.dataset.declSel) { if (t.checked) selDecl.add(t.dataset.declSel); else selDecl.delete(t.dataset.declSel); return atualizaConfig(); }
@@ -3775,10 +3970,16 @@
       if (t.name === "tom") { tom = t.value; save("tom", tom); render(); atualizaConfig(); }
       if (t.name === "conquistas") { conquistasFora = t.value === "sempre"; save("conquistasFora", conquistasFora || null); render(); atualizaConfig(); }
     });
+  });
 
+  // dono: recursos/marcacoes
+  G.acoes.aoLigar(330, () => {
     $("#detalhes").addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && ev.target.id === "decl-semestre") { ev.preventDefault(); salvaSemestreDeclarada(ev.target.dataset.declCode); }
     });
+  });
+  // dono: recursos/detalhes
+  G.acoes.aoLigar(340, () => {
     // Folha (≤ 720 px): Tab e Shift+Tab circulam dentro dela.
     $("#detalhes").addEventListener("keydown", (ev) => {
       const box = $("#detalhes");
@@ -3805,76 +4006,112 @@
       if (t.closest && t.closest(".card, [data-abrir], #paleta, dialog")) return;
       fechaDetalhes();
     });
-    $("#detalhes").addEventListener("click", (ev) => {
-      const t = ev.target.closest("button"); if (!t) return;
-      if (t.dataset.declSalvar) return salvaSemestreDeclarada(t.dataset.declSalvar);
-      if (t.dataset.declRemover) {
-        const code = t.dataset.declRemover;
-        return removeDeclaradas([code]).then((ok) => { if (ok) { reabreDetalhes(); focaPainel(); } else t.isConnected && t.focus(); });
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(380, () => {
+    G.acoes.cadeia("detalhes:click", (ev) => ev.target.closest("button"));
+    $("#detalhes").addEventListener("click", (ev) => G.acoes.despacha("detalhes:click", ev));
+  });
+  // dono: recursos/marcacoes
+  G.acoes.naCadeia("detalhes:click", 10, (ev, t) => {
+    if (t.dataset.declSalvar) return salvaSemestreDeclarada(t.dataset.declSalvar);
+    if (t.dataset.declRemover) {
+      const code = t.dataset.declRemover;
+      return removeDeclaradas([code]).then((ok) => { if (ok) { reabreDetalhes(); focaPainel(); } else t.isConnected && t.focus(); });
+    }
+    return SEGUE;
+  });
+  // dono: recursos/detalhes
+  G.acoes.naCadeia("detalhes:click", 20, (ev, t) => {
+    if (t.classList.contains("fechar")) return fechaDetalhes();
+    return SEGUE;
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("detalhes:click", 30, (ev, t) => {
+    // editor de tags
+    if (t.dataset.tagdel != null) {
+      const k = +t.dataset.tagdel, id = tags[k].id;
+      if (!confirm(`Apagar a tag "${tags[k].nome}"? As disciplinas marcadas com ela ficam sem tag.`)) return;
+      tags.splice(k, 1);
+      Object.keys(marcacoes).forEach((c) => { if (marcacoes[c] === id) marcacoes[c] = ""; });
+      save("marcacoes", marcacoes); if (pincel === id) pincel = null; return salvaTags();
+    }
+    if (t.id === "tag-nova") { tags.push({ id: "tag-" + Date.now().toString(36), nome: "Nova tag", cor: "#f59e0b", status: "pendente" }); return salvaTags(); }
+    if (t.id === "tag-padrao") { if (confirm("Restaurar as tags padrão?")) { tags = clone(TAGS_PADRAO); return salvaTags(); } return; }
+    return SEGUE;
+  });
+  // dono: recursos/importar
+  G.acoes.naCadeia("detalhes:click", 40, (ev, t) => {
+    // importador
+    if (t.id === "escolher-perfil") return $("#importar").click();
+    if (t.id === "siga-gerar") return geraPerfilDoSiga();
+    if (t.id === "siga-usar" && resultadoImportacao) {
+      if (!previaLiberada()) return;
+      try {
+        usaPerfilImportado(perfilDaImportacao(resultadoImportacao));
+        save("avisoImportadoVisto", null);   // perfil importado agora: o aviso do perfil salvo volta
+        resultadoImportacao = null;
+        previaObsoleta = false;
+      } catch (e) {
+        $("#siga-status").innerHTML = `${esc("Não consegui usar o perfil: " + e.message)} ${htmlRelato()}`;
       }
-      if (t.classList.contains("fechar")) return fechaDetalhes();
-      // editor de tags
-      if (t.dataset.tagdel != null) {
-        const k = +t.dataset.tagdel, id = tags[k].id;
-        if (!confirm(`Apagar a tag "${tags[k].nome}"? As disciplinas marcadas com ela ficam sem tag.`)) return;
-        tags.splice(k, 1);
-        Object.keys(marcacoes).forEach((c) => { if (marcacoes[c] === id) marcacoes[c] = ""; });
-        save("marcacoes", marcacoes); if (pincel === id) pincel = null; return salvaTags();
-      }
-      if (t.id === "tag-nova") { tags.push({ id: "tag-" + Date.now().toString(36), nome: "Nova tag", cor: "#f59e0b", status: "pendente" }); return salvaTags(); }
-      if (t.id === "tag-padrao") { if (confirm("Restaurar as tags padrão?")) { tags = clone(TAGS_PADRAO); return salvaTags(); } return; }
-      // importador
-      if (t.id === "escolher-perfil") return $("#importar").click();
-      if (t.id === "siga-gerar") return geraPerfilDoSiga();
-      if (t.id === "siga-usar" && resultadoImportacao) {
-        if (!previaLiberada()) return;
-        try {
-          usaPerfilImportado(perfilDaImportacao(resultadoImportacao));
-          save("avisoImportadoVisto", null);   // perfil importado agora: o aviso do perfil salvo volta
-          resultadoImportacao = null;
-          previaObsoleta = false;
-        } catch (e) {
-          $("#siga-status").innerHTML = `${esc("Não consegui usar o perfil: " + e.message)} ${htmlRelato()}`;
-        }
-        return;
-      }
-      if (t.id === "siga-descartar") { resultadoImportacao = null; previaObsoleta = false; abreImportador(); $("#siga-pdfs").focus(); return; }
-      if (t.id === "siga-baixar" && resultadoImportacao) {
-        if (!previaLiberada()) return;
-        return baixa("perfil.js", textoPerfil(perfilDaImportacao(resultadoImportacao)));
-      }
-      if (t.dataset.settag != null) return marca(t.dataset.settag, t.dataset.tag);
-      if (t.dataset.reset) return marca(t.dataset.reset, null);
-      if (t.dataset.plan) return alternaPlano(t.dataset.plan, t.dataset.pcode);
-      if (t.dataset.verOpt) { filtros.grupo = t.dataset.verOpt; filtros.prefixo = ""; save("filtros", filtros); vistaAtual = "optativas"; save("vista", vistaAtual); fechaDetalhes(); return render(); }
-      if (t.dataset.ir) {
-        const alvo = document.querySelector(`.painel [data-code="${CSS.escape(t.dataset.ir)}"]`);
-        if (alvo) { alvo.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); destaca(t.dataset.ir); }
-        abreDetalhes({ code: t.dataset.ir });
-        if (ev.detail === 0) focaPainel();
-      }
-    });
-    $("#detalhes").addEventListener("change", (ev) => {
-      const t = ev.target;
-      if (t.dataset.tagcor != null) { tags[+t.dataset.tagcor].cor = t.value; return salvaTags(); }
-      if (t.dataset.tagnome != null) { tags[+t.dataset.tagnome].nome = t.value.trim() || tags[+t.dataset.tagnome].nome; return salvaTags(); }
-      if (t.dataset.tagstatus != null) {
-        const tg = tags[+t.dataset.tagstatus]; tg.status = t.value;
-        if (tg.barra && (tg.status === "pendente" || tags.some((x) => x !== tg && x.barra && x.status === tg.status))) delete tg.barra;
-        return salvaTags();
-      }
-      if (t.dataset.tagbarra != null) {
-        const tg = tags[+t.dataset.tagbarra];
-        tags.forEach((x) => { if (x.status === tg.status) delete x.barra; });   // no máximo uma tag por tipo
-        if (t.checked) tg.barra = true;
-        return salvaTags();
-      }
-      if (t.id === "importar") return importaArquivoPerfil(t);
-      if (t.dataset.creditos) {
-        creditosManuais[t.dataset.creditos] = Math.max(0, Number(t.value) || 0);
-        save("creditos", creditosManuais); render(); reabreDetalhes();
-      }
-    });
+      return;
+    }
+    if (t.id === "siga-descartar") { resultadoImportacao = null; previaObsoleta = false; abreImportador(); $("#siga-pdfs").focus(); return; }
+    if (t.id === "siga-baixar" && resultadoImportacao) {
+      if (!previaLiberada()) return;
+      return baixa("perfil.js", textoPerfil(perfilDaImportacao(resultadoImportacao)));
+    }
+    return SEGUE;
+  });
+  // dono: recursos/detalhes
+  G.acoes.naCadeia("detalhes:click", 50, (ev, t) => {
+    if (t.dataset.settag != null) return marca(t.dataset.settag, t.dataset.tag);
+    if (t.dataset.reset) return marca(t.dataset.reset, null);
+    if (t.dataset.plan) return alternaPlano(t.dataset.plan, t.dataset.pcode);
+    if (t.dataset.verOpt) { filtros.grupo = t.dataset.verOpt; filtros.prefixo = ""; save("filtros", filtros); vistaAtual = "optativas"; save("vista", vistaAtual); fechaDetalhes(); return render(); }
+    if (t.dataset.ir) {
+      const alvo = document.querySelector(`.painel [data-code="${CSS.escape(t.dataset.ir)}"]`);
+      if (alvo) { alvo.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" }); destaca(t.dataset.ir); }
+      abreDetalhes({ code: t.dataset.ir });
+      if (ev.detail === 0) focaPainel();
+    }
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(390, () => {
+    $("#detalhes").addEventListener("change", (ev) => G.acoes.despacha("detalhes:change", ev));
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("detalhes:change", 10, (ev, t) => {
+    if (t.dataset.tagcor != null) { tags[+t.dataset.tagcor].cor = t.value; return salvaTags(); }
+    if (t.dataset.tagnome != null) { tags[+t.dataset.tagnome].nome = t.value.trim() || tags[+t.dataset.tagnome].nome; return salvaTags(); }
+    if (t.dataset.tagstatus != null) {
+      const tg = tags[+t.dataset.tagstatus]; tg.status = t.value;
+      if (tg.barra && (tg.status === "pendente" || tags.some((x) => x !== tg && x.barra && x.status === tg.status))) delete tg.barra;
+      return salvaTags();
+    }
+    if (t.dataset.tagbarra != null) {
+      const tg = tags[+t.dataset.tagbarra];
+      tags.forEach((x) => { if (x.status === tg.status) delete x.barra; });   // no máximo uma tag por tipo
+      if (t.checked) tg.barra = true;
+      return salvaTags();
+    }
+    return SEGUE;
+  });
+  // dono: recursos/importar
+  G.acoes.naCadeia("detalhes:change", 20, (ev, t) => {
+    if (t.id === "importar") return importaArquivoPerfil(t);
+    return SEGUE;
+  });
+  // dono: recursos/detalhes
+  G.acoes.naCadeia("detalhes:change", 30, (ev, t) => {
+    if (t.dataset.creditos) {
+      creditosManuais[t.dataset.creditos] = Math.max(0, Number(t.value) || 0);
+      save("creditos", creditosManuais); render(); reabreDetalhes();
+    }
+  });
+  // dono: recursos/importar
+  G.acoes.aoLigar(400, () => {
     // Período atual sugerido na prévia do SIGA: valida enquanto digita, sem redesenhar o painel.
     $("#detalhes").addEventListener("input", (ev) => {
       if (ev.target.id !== "siga-atual" || !resultadoImportacao) return;
@@ -3895,22 +4132,27 @@
       atualizaPreviaImportacao();
       $("#siga-descartar-planos").focus();
     });
-    /** Validação única da prévia, usada por "Usar este perfil" e "Baixar perfil.js" (também no próprio clique). */
-    function previaLiberada() {
-      atualizaPreviaImportacao();
-      return !importacaoBloqueada(resultadoImportacao);
-    }
-    function atualizaPreviaImportacao() {
-      const r = resultadoImportacao;
-      avaliaImportacao(r);
-      if ($("#siga-atual")) mensagemCampo("#siga-atual", r.conflito);
-      $("#siga-planos").innerHTML = htmlPlanosImportacao(r);
-      const bloq = importacaoBloqueada(r);
-      $("#siga-usar").disabled = bloq; $("#siga-baixar").disabled = bloq;
-      const caixa = $("#siga-descartar-planos"); if (caixa) caixa.checked = !!r.descartarPlanos;
-      const nota = $("#siga-nota-ra19"); if (nota) nota.hidden = !(r.deduzido && r.atualEscolhido.trim() === r.deduzido);
-    }
+  });
+  // dono: recursos/importar
+  /** Validação única da prévia, usada por "Usar este perfil" e "Baixar perfil.js" (também no próprio clique). */
+  function previaLiberada() {
+    atualizaPreviaImportacao();
+    return !importacaoBloqueada(resultadoImportacao);
+  }
+  // dono: recursos/importar
+  function atualizaPreviaImportacao() {
+    const r = resultadoImportacao;
+    avaliaImportacao(r);
+    if ($("#siga-atual")) mensagemCampo("#siga-atual", r.conflito);
+    $("#siga-planos").innerHTML = htmlPlanosImportacao(r);
+    const bloq = importacaoBloqueada(r);
+    $("#siga-usar").disabled = bloq; $("#siga-baixar").disabled = bloq;
+    const caixa = $("#siga-descartar-planos"); if (caixa) caixa.checked = !!r.descartarPlanos;
+    const nota = $("#siga-nota-ra19"); if (nota) nota.hidden = !(r.deduzido && r.atualEscolhido.trim() === r.deduzido);
+  }
 
+  // dono: recursos/marcacoes
+  G.acoes.aoLigar(430, () => {
     // Configurações → remoção em lote das declaradas
     document.addEventListener("click", (ev) => {
       const t = ev.target.closest && ev.target.closest("#decl-remover-sel, #decl-remover-conf"); if (!t) return;
@@ -3956,7 +4198,10 @@
     dlgReg.addEventListener("cancel", (ev) => { ev.preventDefault(); fechaRegistro(); });
     // Clique fora só fecha antes de gravar: o resultado fecha por Fechar ou Esc, para não perder o Desfazer.
     fechaAoClicarFora(dlgReg, () => { if (registro && registro.fase === "escolha") fechaRegistro(); });
+  });
 
+  // dono: recursos/perfil
+  G.acoes.aoLigar(520, () => {
     // Criar / editar perfil
     $("#perfil-cancelar").addEventListener("click", () => $("#dlg-perfil").close());
     $("#perfil-semestre").addEventListener("input", () => mensagemCampo("#perfil-semestre", ""));
@@ -3964,7 +4209,10 @@
       const erro = salvaPerfilCriado($("#perfil-nome").value, $("#perfil-semestre").value);
       if (erro) { ev.preventDefault(); mensagemCampo("#perfil-semestre", erro); $("#perfil-semestre").focus(); }
     });
+  });
 
+  // dono: recursos/configuracoes
+  G.acoes.aoLigar(550, () => {
     // Configurações é redesenhada a cada abertura; ao fechar, sai do DOM (sem controles duplicados escondidos).
     $("#dlg-config").addEventListener("close", () => {
       if ($("#dlg-config").open) return;   // o evento chega depois: se a pessoa já reabriu, não apaga o conteúdo novo
@@ -3974,16 +4222,28 @@
     // Esc: fecha pelo mesmo caminho (o foco volta na hora, sem esperar o evento close, que no WebKit chega depois).
     $("#dlg-config").addEventListener("cancel", (ev) => { ev.preventDefault(); fechaConfig(); });
     fechaAoClicarFora($("#dlg-config"), fechaConfig);
+  });
+  // dono: recursos/dialogos
+  G.acoes.aoLigar(580, () => {
     ["#dlg-periodo", "#dlg-confirma"].forEach((s) => fechaAoClicarFora($(s)));
+  });
+  // dono: recursos/periodos
+  G.acoes.aoLigar(590, () => {
     $("#periodo-cancelar").addEventListener("click", () => $("#dlg-periodo").close());
     $("#form-periodo").addEventListener("submit", criaPeriodo);
     $("#dlg-periodo").addEventListener("close", () => {
       const b = $("#novo-periodo"), a = document.activeElement;
       if ((!a || a === document.body || $("#dlg-periodo").contains(a)) && b) b.focus();
     });
+  });
+  // dono: recursos/atalhos
+  G.acoes.aoLigar(620, () => {
     // Tema: o atalho sol/lua mostra a ação disponível; Configurações acompanha a escolha.
     if (window.TEMA) window.TEMA.aoMudar(() => { renderAtalhos(); atualizaConfig(); });
+  });
 
+  // dono: vistas/grade
+  G.acoes.aoLigar(630, () => {
     // Painel ⋯ (Minimalista): Esc fecha e devolve o foco ao ⋯; clicar fora fecha.
     $("#ferramentas").addEventListener("keydown", (ev) => {
       if (ev.key !== "Escape" || !ferrAberto) return;
@@ -3992,22 +4252,41 @@
     document.addEventListener("click", (ev) => {
       if (ferrAberto && ev.target.isConnected && !$("#ferramentas").contains(ev.target)) { ferrAberto = false; render(); }
     });
+  });
+  // dono: nucleo/casca
+  G.acoes.aoLigar(650, () => {
     // Números da barra no Minimalista: o toque mostra e esconde (o foco também mostra).
     document.addEventListener("click", (ev) => {
       const naBarra = ev.target.closest && ev.target.closest(".bg-barra");
       $("#barra-geral").classList.toggle("ver-numeros", !!naBarra && minimalista() && !$("#barra-geral").classList.contains("ver-numeros"));
     });
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") $("#barra-geral").classList.remove("ver-numeros"); });
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key !== "Escape") return;
-      if (document.querySelector("dialog[open]")) return;   // o próprio <dialog> trata o Esc
-      if (consultado) { consultado = null; $("#paleta").innerHTML = renderPaleta(); return; }
-      if (seletorECI) { seletorECI = false; render(); return; }
-      if (pincel !== null && !modoClassico) { pincel = null; render(); }
-      fechaDetalhes();
-      if (cronoSel) { cronoSel = null; render(); }
+    G.acoes.cadeia("doc:esc", (ev) => {
+      if (ev.key !== "Escape") return null;
+      if (document.querySelector("dialog[open]")) return null;   // o próprio <dialog> trata o Esc
+      return ev.target;
     });
+    document.addEventListener("keydown", (ev) => G.acoes.despacha("doc:esc", ev));
+  });
+  // dono: recursos/paleta
+  G.acoes.naCadeia("doc:esc", 10, () => {
+    if (consultado) { consultado = null; $("#paleta").innerHTML = renderPaleta(); return; }
+    if (seletorECI) { seletorECI = false; render(); return; }
+    if (pincel !== null && !modoClassico) { pincel = null; render(); }
+    return SEGUE;
+  });
+  // dono: recursos/detalhes
+  G.acoes.naCadeia("doc:esc", 20, () => {
+    fechaDetalhes();
+    return SEGUE;
+  });
+  // dono: vistas/cronograma
+  G.acoes.naCadeia("doc:esc", 30, () => {
+    if (cronoSel) { cronoSel = null; render(); }
+  });
 
+  // dono: nucleo/casca
+  G.acoes.aoLigar(680, () => {
     document.querySelectorAll(".abas [data-vista]").forEach((b) => b.addEventListener("click", () => {
       vistaAtual = b.dataset.vista; save("vista", vistaAtual); fechaDetalhes(); render();
     }));
@@ -4019,8 +4298,7 @@
       if (j == null) return;
       ev.preventDefault(); abas[j].focus(); abas[j].click();
     });
-
-  }
+  });
 
   /** "Ou carregar um perfil pronto": aceita perfil.js (window.PERFIL = {...}) ou JSON puro. */
   function importaArquivoPerfil(input) {
@@ -4076,6 +4354,6 @@
   if (paletaEl && "ResizeObserver" in window) new ResizeObserver(() => document.documentElement.style.setProperty("--paleta-h", (paletaEl.hidden ? 0 : paletaEl.offsetHeight) + "px")).observe(paletaEl);
 
   montaModelo();
-  liga();
+  G.acoes.liga();
   render();
 })();
