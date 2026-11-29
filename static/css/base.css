@@ -1,0 +1,68 @@
+[hidden] { display: none !important; }
+/* Grade Interativa — v2 */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #eef0f4; --text: #161a22; --muted: #555e6e;
+  --border: #d9dde5; --shadow: 0 1px 2px rgb(16 24 40 / .06), 0 1px 3px rgb(16 24 40 / .08);
+  --aprovado: #16a34a; --aprovado-bg: #dcfce7;
+  --previsto: #16a34a; --previsto-bg: #ecfdf3;
+  --cursando: #2563eb; --cursando-bg: #dbeafe;
+  --planejado: #7c3aed; --planejado-bg: #f5f3ff;
+  --reprovado: #dc2626; --reprovado-bg: #fef2f2;
+  --pendente: #94a3b8; --pendente-bg: var(--surface);
+  --cat1: #475569; --cat2: #d97706; --cat3: #0d9488; --cat4: #db2777; --cat5: #4f46e5;
+  --req: #ef4444; --dep: #f59e0b;
+  --analise: #b45309; --analise-bg: #fffbeb;
+  --alerta: #b45309; --perigo-txt: #fff;
+  --perigo: #b91c1c; --oferta: #9a3412; --oferta-bg: #fff7ed; --foco: #1d4ed8;
+  --aprovado-txt: #166534; --reprovado-txt: #b91c1c; --req-txt: #b91c1c; --dep-txt: #92400e; --borda-forte: #8a93a2;   /* texto ≥ 4,5:1 e limite de componente ≥ 3:1 */
+  --radius: 10px;
+  color-scheme: light dark;
+}
+/*
+ * Tema escuro: segue o sistema enquanto não houver escolha (sem data-tema) e a escolha explícita
+ * do botão sol/lua (data-tema, gravado por js/tema.js). Os dois blocos têm os MESMOS valores.
+ */
+:root[data-tema="claro"] { color-scheme: light; }
+:root[data-tema="escuro"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --alerta: #fbbf24; --perigo-txt: #1c0707;
+    --bg: #0f1218; --surface: #171b23; --surface-2: #212734; --text: #e7eaf0; --muted: #9aa3b2;
+    --border: #2c3341; --shadow: 0 1px 2px rgb(0 0 0 / .4);
+    --aprovado: #4ade80; --aprovado-bg: #12301f;
+    --previsto: #4ade80; --previsto-bg: #142219;
+    --cursando: #60a5fa; --cursando-bg: #14233d;
+    --planejado: #a78bfa; --planejado-bg: #1e1733;
+    --reprovado: #f87171; --reprovado-bg: #2d1416;
+    --pendente: #64748b;
+    --cat1: #94a3b8; --cat2: #fbbf24; --cat3: #2dd4bf; --cat4: #f472b6; --cat5: #818cf8;
+    --analise: #fbbf24; --analise-bg: #2a2110;
+    --perigo: #f87171; --oferta: #fdba74; --oferta-bg: #2b1a0e; --foco: #93c5fd;
+    --aprovado-txt: #4ade80; --reprovado-txt: #f87171; --req-txt: #f87171; --dep-txt: #f59e0b; --borda-forte: #667085;
+  }
+}
+:root[data-tema="escuro"] {
+  --alerta: #fbbf24; --perigo-txt: #1c0707;
+  --bg: #0f1218; --surface: #171b23; --surface-2: #212734; --text: #e7eaf0; --muted: #9aa3b2;
+  --border: #2c3341; --shadow: 0 1px 2px rgb(0 0 0 / .4);
+  --aprovado: #4ade80; --aprovado-bg: #12301f;
+  --previsto: #4ade80; --previsto-bg: #142219;
+  --cursando: #60a5fa; --cursando-bg: #14233d;
+  --planejado: #a78bfa; --planejado-bg: #1e1733;
+  --reprovado: #f87171; --reprovado-bg: #2d1416;
+  --pendente: #64748b;
+  --cat1: #94a3b8; --cat2: #fbbf24; --cat3: #2dd4bf; --cat4: #f472b6; --cat5: #818cf8;
+  --analise: #fbbf24; --analise-bg: #2a2110;
+  --perigo: #f87171; --oferta: #fdba74; --oferta-bg: #2b1a0e; --foco: #93c5fd;
+  --aprovado-txt: #4ade80; --reprovado-txt: #f87171; --req-txt: #f87171; --dep-txt: #f59e0b; --borda-forte: #667085;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+a { color: var(--cursando); }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }

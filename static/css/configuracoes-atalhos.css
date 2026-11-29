@@ -1,0 +1,27 @@
+/* =====================================================================
+   v7 — Configurações com atalhos fixáveis, Referências, seletor "ECI por trás" e experiências em tela cheia
+   ===================================================================== */
+.dlg { overflow: auto; }
+.dlg-config { width: min(620px, calc(100vw - 24px)); }
+.dlg-cabeca { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dlg-config .dlg-cabeca { position: sticky; top: -20px; z-index: 1; margin: -20px -22px 0; padding: 20px 22px 6px; background: var(--surface); }
+.dlg-x {
+  flex: none; display: grid; place-items: center; min-width: 40px; min-height: 40px; margin: -6px -8px 0 0;
+  font: inherit; font-size: 24px; line-height: 1; color: var(--text); background: transparent;
+  border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+}
+.dlg-x:hover { border-color: var(--border); background: var(--surface-2); }
+.dlg-x:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.dlg-titulo .ico { vertical-align: -3px; }
+.cfg-sec { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 10px; }
+.cfg-sec h2 { margin: 0 0 6px; font-size: 15px; }
+.cfg-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.cfg-linha .cfg-abrir { display: inline-flex; align-items: center; gap: 6px; min-width: 190px; justify-content: flex-start; }
+.cfg-rot { min-width: 190px; font-size: 13px; }
+.cfg-fixar { display: inline-flex; align-items: center; gap: 6px; }
+.cfg-fixar[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.cfg-linha .dica { margin: 0; }
+.opcoes .cfg-linha { margin: 6px 0 2px; }
+
+.refs li { flex-direction: column; align-items: flex-start; gap: 2px; }
+.refs a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; min-height: 28px; }

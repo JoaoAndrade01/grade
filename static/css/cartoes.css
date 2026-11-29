@@ -1,0 +1,53 @@
+/* ---------- Cartões ---------- */
+.card {
+  --st: var(--pendente); --st-bg: var(--pendente-bg);
+  position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left;
+  font: inherit; color: var(--text); cursor: pointer; width: 100%; min-height: 62px;
+  padding: 8px 10px 8px 12px; border-radius: var(--radius);
+  background: var(--st-bg); border: 1.5px solid color-mix(in srgb, var(--st) 55%, transparent);
+  box-shadow: var(--shadow); overflow: hidden;
+  transition: transform .12s, box-shadow .15s, outline-color .15s, opacity .15s;
+}
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--accent); }
+.card:hover { transform: translateY(-1px); }
+.card:focus-visible { outline: 2px solid var(--cursando); outline-offset: 2px; }
+.card .nome { font-weight: 600; font-size: 13px; line-height: 1.25; padding-right: 22px; }
+.card .sub { font-size: 11px; color: var(--muted); }
+.card .meta { font-size: 11px; color: var(--muted); margin-top: auto; font-variant-numeric: tabular-nums; }
+.card .nota {
+  position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 700; padding: 1px 5px;
+  border-radius: 6px; background: var(--surface); color: var(--st); border: 1px solid color-mix(in srgb, var(--st) 40%, transparent);
+}
+.card .aviso {
+  position: absolute; bottom: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--dep); color: #111;
+}
+.tem-aviso { box-shadow: 0 0 0 2px color-mix(in srgb, var(--dep) 60%, transparent); }
+
+.s-aprovado  { --st: var(--aprovado);  --st-bg: var(--aprovado-bg); }
+.s-previsto  { --st: var(--previsto);  --st-bg: var(--previsto-bg); }
+.s-cursando  { --st: var(--cursando);  --st-bg: var(--cursando-bg); }
+.s-planejado { --st: var(--planejado); --st-bg: var(--planejado-bg); }
+.s-reprovado { --st: var(--reprovado); --st-bg: var(--reprovado-bg); }
+.s-pendente  { --st: var(--pendente);  --st-bg: var(--pendente-bg); }
+.card.s-previsto, .card.s-planejado { border-style: dashed; }
+.card.s-reprovado { border-style: dotted; }
+.card.s-reprovado .nome { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--reprovado) 60%, transparent); }
+/* transferida mostrada no semestre original: listras discretas e etiqueta (o texto diz o que é; a cor só reforça) */
+.card.transferida {
+  background: repeating-linear-gradient(135deg, var(--st-bg) 0 7px, color-mix(in srgb, var(--muted) 9%, var(--st-bg)) 7px 14px);
+  border-style: dashed;
+}
+.card .estado.e-declarada { font-weight: 700; }
+.det-declarada p { margin: 4px 0; }
+.card .etq-transferida {
+  display: inline-block; padding: 0 5px; border-radius: 6px; border: 1px solid var(--borda-forte);
+  color: var(--text); background: var(--surface); font-size: 10.5px;
+}
+/* blocos genéricos parcialmente cumpridos */
+.card[style*="--ok"] {
+  background:
+    linear-gradient(90deg, var(--aprovado-bg) 0 var(--ok), transparent var(--ok)),
+    linear-gradient(90deg, transparent 0 var(--ok), var(--previsto-bg) var(--ok) var(--prev), transparent var(--prev)),
+    var(--surface);
+}

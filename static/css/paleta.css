@@ -1,0 +1,20 @@
+/* paleta flutuante */
+.paleta { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 24px); }
+.pal-trilho { display: flex; gap: 6px; align-items: center; padding: 8px; border-radius: 16px; overflow-x: auto;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px);
+  border: 1px solid var(--border); box-shadow: 0 10px 30px rgb(0 0 0 / .18); scrollbar-width: none; }
+.pal-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px;
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--text); background: var(--surface-2);
+  border: 2px solid transparent; border-radius: 12px; cursor: pointer; white-space: nowrap; transition: transform .1s; }
+.pal-btn:hover { border-color: var(--border); }
+.pal-btn:active { transform: scale(.97); }
+.pal-btn .pal-cor { width: 16px; height: 16px; border-radius: 50%; background: var(--tag); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.pal-btn small { font-size: 11px; }
+.pal-btn.on { border-color: var(--tag, var(--text)); background: var(--tag, var(--text)); color: var(--tag-txt, var(--bg)); }
+.pal-btn.on .pal-cor { box-shadow: 0 0 0 2px var(--tag-txt, #fff); }
+.pal-btn:focus-visible { outline: 2px solid var(--cursando); outline-offset: 2px; }
+.pal-icone { padding: 0 12px; }
+
+.garantias li { justify-content: flex-start; gap: 8px; align-items: flex-start; }
+.garantias .ico { margin-top: 2px; color: var(--aprovado-txt); }
+.ok { color: var(--aprovado-txt); }

@@ -1,0 +1,32 @@
+/* Optativas */
+.painel.vista-optativas, .painel.vista-cronograma { display: block; overflow-x: visible; }
+.optativas { max-width: 1400px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.busca { width: min(320px, 100%); margin: 0; }
+.prefixos { margin: 10px 0 4px; }
+.resumo-opt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; }
+.resumo-opt .dica { margin: 0 0 0 auto; }
+.opt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.opt {
+  --st: var(--pendente); --st-bg: var(--surface);
+  display: flex; flex-direction: column; background: var(--st-bg); border-radius: var(--radius);
+  border: 1.5px solid color-mix(in srgb, var(--st) 45%, var(--border)); box-shadow: var(--shadow); overflow: hidden;
+}
+.opt.s-planejado, .opt.s-previsto { border-style: dashed; }
+.opt-corpo { font: inherit; color: var(--text); text-align: left; background: none; border: 0; padding: 10px 12px 6px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.opt-corpo .nome { font-weight: 600; font-size: 13px; }
+.opt-corpo .meta { font-size: 11px; color: var(--muted); }
+.opt .sit { font-size: 11px; font-weight: 600; }
+.opt-livre .sit { color: var(--aprovado-txt); }
+.opt-breve .sit { color: var(--dep); }
+.opt-bloq .sit { color: var(--reprovado-txt); }
+.opt-bloq { opacity: .75; }
+.opt-plan .sit { color: var(--planejado); }
+.opt-feita .sit { color: var(--aprovado-txt); }
+.opt-acoes { display: flex; gap: 6px; padding: 0 12px 10px; flex-wrap: wrap; }
+.mini-btn {
+  font: inherit; font-size: 11px; padding: 2px 8px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--planejado); color: var(--planejado); background: transparent;
+}
+.mini-btn.on { background: var(--planejado); color: #fff; }
+.opt.hl-req { outline: 2.5px solid var(--req); } .opt.hl-coreq { outline: 2.5px dashed var(--req); } .opt.hl-dep { outline: 2.5px solid var(--dep); } .opt.hl-self { outline: 2.5px solid var(--text); }

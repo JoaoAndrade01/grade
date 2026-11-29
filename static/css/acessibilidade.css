@@ -1,0 +1,26 @@
+/* =====================================================================
+   v5 — tema sol/lua, logo, perfil, diálogos, aviso de oferta, foco
+   ===================================================================== */
+/* foco visível em tudo o que é interativo (teclado) */
+:where(button, a, input, select, textarea, summary, label.btn):focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.card:focus-visible, .pal-btn:focus-visible { outline-color: var(--foco); }
+
+/* avisos em âmbar com contraste ≥ 4,5:1 nos dois temas (o laranja de destaque fica para contornos) */
+small.alerta, .alerta, .crono-pick small.alerta, .chip-alerta, .aviso-edicao, .ref-linha, .opt-breve .sit,
+.checks .alerta, .contas .alerta { color: var(--alerta); }
+
+.btn-icone { min-height: 40px; }
+.btn-icone:not(:has(.rot)), .btn-atalho { justify-content: center; min-width: 40px; padding-inline: 10px; }
+#btn-tema .ico { transition: transform .25s; }
+#btn-tema:hover .ico { transform: rotate(-15deg); }
+@media (prefers-reduced-motion: reduce) { #btn-tema .ico { transition: none; } }
+
+/* sem perfil válido: "Importar do SIGA" e "Criar perfil" ficam na barra mesmo sem estarem fixados */
+.btn-primario-topo { border-color: color-mix(in srgb, var(--text) 35%, var(--border)); }
+#btn-importar.btn-primario-topo { font-weight: 600; }
+
+/* aviso de oferta por semestre: texto visível (sem depender de passar o mouse) */
+.aviso-oferta { color: var(--oferta); font-weight: 600; }
+.crono-pick small.aviso-oferta { color: var(--oferta); font-weight: 600; }
+.card .sub .aviso-oferta { display: block; margin-top: 2px; }
+.lista-plano .aviso-oferta { font-weight: 500; }

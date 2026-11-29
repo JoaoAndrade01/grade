@@ -1,0 +1,43 @@
+/* =====================================================================
+   v4 — modo clássico, grade em uma tela, paleta flutuante, celular
+   Tokens e regras de design: docs/DESIGN.md
+   ===================================================================== */
+.ico { flex: 0 0 auto; vertical-align: -3px; }
+.btn-icone { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+
+/* seletor de modo no topo: Clássico | Planejador (rádios nativos; setas trocam, o nome acessível vem do .rot) */
+.seletor-modo { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.modo-op { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 12px;
+  border-radius: 8px; font-size: 14px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.modo-op input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.modo-op:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.modo-op:has(input:checked) { background: var(--text); color: var(--bg); font-weight: 600; }
+/* :focus, e não :focus-visible: no WebKit o rádio focado pelas setas não casa :focus-visible e o contorno sumia */
+.modo-op:has(input:focus) { outline: 2px solid var(--foco); outline-offset: 2px; }
+/* Só ícones e Minimalista: o seletor fica com os quadradinhos (o nome continua no .rot, escondido só visualmente) */
+:root:is([data-aparencia="icone"], [data-aparencia="minimalista"]) .seletor-modo .modo-op { padding: 0 10px; min-width: 40px; }
+
+/* modo clássico: só a grade, o resto some */
+/* O Clássico segue a Grade: a barra mantém a linha de percentuais e o botão de Detalhes. */
+.classico .abas, .classico #subtitulo, .classico .rodape-dica, .classico .rodape-extra { display: none; }
+.classico .topo { padding-top: 10px; padding-bottom: 4px; }
+.classico .titulo h1 { font-size: 18px; }
+.classico .logo { width: 36px; height: 36px; }
+.classico .barra-geral { padding-top: 2px; }
+.classico .bg-barra { height: 8px; }
+.classico .col-topo .chips { display: none; }
+
+/* grade inteira em uma tela (telas largas) */
+@media (min-width: 721px) {
+  .painel.vista-grade { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
+    overflow-x: hidden; padding: 8px 16px 92px; align-items: start; }
+  .vista-grade .coluna { min-width: 0; padding: 6px; }
+  .vista-grade .col-topo { padding: 0 2px 6px; }
+  .vista-grade .col-topo h2 { font-size: clamp(11px, .85vw, 14px); text-align: center; }
+  .vista-grade .col-cards { gap: 6px; }
+  .vista-grade .card { min-height: clamp(40px, calc((100vh - 250px) / 8.6), 66px); padding: 4px 6px; }
+  .vista-grade .card .nome { font-size: clamp(10px, .78vw, 13px); line-height: 1.2; }
+  .vista-grade .card .meta, .vista-grade .card .sub { font-size: clamp(9px, .62vw, 11px); }
+  .vista-grade .card.bloco { background: var(--surface); border: 1.5px dashed var(--border); text-align: center; align-items: center; justify-content: center; }
+  .vista-grade .card.bloco::before { display: none; }
+}

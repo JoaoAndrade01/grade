@@ -1,0 +1,64 @@
+/* =====================================================================
+   v2.1.0 — botões que acendem e ícones Lucide em todos os controles
+   ===================================================================== */
+/* Exibir e filtros das Optativas: um botão por opção; ligado = aceso (aria-pressed), sem caixa de marcar */
+.ctl.aceso { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; line-height: 1.2; color: var(--text);
+  background: var(--surface); border: 1px solid var(--borda-forte); border-radius: 8px; padding: 5px 9px; min-height: 32px; cursor: pointer; }
+.ctl.aceso:hover { border-color: var(--text); }
+.ctl.aceso[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ctl.aceso[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.ctl.aceso:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.ctl.aceso .ico { flex: none; vertical-align: 0; }
+:root[data-aparencia="icone"] .ctl.aceso { min-width: 32px; justify-content: center; padding-inline: 8px; }
+@media (max-width: 720px) { .ctl.aceso { min-height: 40px; } :root[data-aparencia="icone"] .ctl.aceso { min-width: 40px; } }
+/* ícone de estado no cartão: Lucide, do tamanho do texto, com a cor do texto */
+.card .estado { display: inline-flex; align-items: center; vertical-align: -2px; min-width: 0; margin-right: 4px; font-weight: 400; }
+.card .estado .ico { width: 14px; height: 14px; vertical-align: 0; }
+.card .estado.e-marcacao { font-size: inherit; line-height: inherit; vertical-align: -2px; }
+.ico-estado { display: inline-flex; vertical-align: -2px; }
+.ico-estado .ico { vertical-align: 0; }
+.card .plano-flag .ico { vertical-align: -2px; }
+/* × de fechar e de remover: ícone x com alvo de pelo menos 24 px */
+.fechar, .x, .x-chip { display: inline-flex; align-items: center; justify-content: center; }
+.fechar { min-width: 32px; min-height: 32px; }
+.x, .x-chip { min-width: 24px; min-height: 24px; }
+.dlg-x .ico, .fechar .ico { vertical-align: 0; }
+.ferr-mais .ico { vertical-align: 0; }
+.mini-btn .ico, #bg-detalhes .ico, .hor .ico { vertical-align: -2px; }
+
+/* Trilha Ao segurar: o toque longo não seleciona texto nem abre o menu do sistema (a rolagem continua: sem touch-action) */
+.painel.vista-grade .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Detalhes no celular (≤ 720 px): folha que sobe de baixo, inteira (sem cortar o topo), com rolagem interna, acima da
+   paleta fixa; fundo escurecido. O id vence a regra que encaixa o painel lateral acima da paleta. */
+.detalhes-fundo { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .45); }
+@media (max-width: 720px) {
+  #detalhes.folha { top: auto; left: 0; right: 0; bottom: 0; width: auto; z-index: 41; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+    border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto; overscroll-behavior: contain; animation: sobe .2s ease-out; }
+  #detalhes.folha header { position: sticky; top: -16px; z-index: 1; margin: -16px -18px 0; padding: 12px 18px 6px; background: var(--surface); }
+}
+@keyframes sobe { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #detalhes.folha { animation: none; } }
+
+/* Optativas: espaço entre o ícone e o texto nos botões de grupo (Condicionada, Humanas, ACE) */
+.filtros .seg button.ctl { display: inline-flex; align-items: center; gap: 6px; }
+/* tela estreita: menos espaço nos grupos e, se ainda faltar largura, quebra de linha (nunca rolagem lateral) */
+@media (max-width: 720px) { .filtros .seg { flex-wrap: wrap; max-width: 100%; } .filtros .seg button.ctl { gap: 4px; padding-inline: 8px; } }
+
+/* Trilha: chave segmentada igual ao seletor de modo (rádios nativos; setas trocam; um segmento aceso por vez).
+   Em Só ícones, só o ícone (o nome fica no .rot e no title); no painel ⋯ do Minimalista, ícone e texto. */
+.seletor-trilha .modo-op { font-size: 13px; min-height: 32px; }
+.seletor-trilha .modo-op .ico { flex: none; vertical-align: 0; }
+@media (max-width: 720px) { .seletor-trilha { flex-wrap: wrap; } }
+
+/* Aba Conquistas: filtro Todas | Obtidas | Faltam (a mesma chave do seletor de modo, com botões aria-pressed) */
+.estante-cabeca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.estante-cabeca h2 { margin: 0; }
+.seletor-filtro-cq { flex-wrap: wrap; max-width: 100%; }
+.seletor-filtro-cq .modo-op { font: inherit; font-size: 13px; min-height: 32px; border: 0; background: transparent; }
+.seletor-filtro-cq .modo-op[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 600; }
+.seletor-filtro-cq .modo-op:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.estante[data-filtro="obtidas"] .selo:not(.s-obtido), .estante[data-filtro="faltam"] .selo.s-obtido { display: none; }
+.cq-vazio { display: none; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.estante[data-filtro="obtidas"] .cq-vazio-obtidas, .estante[data-filtro="faltam"] .cq-vazio-faltam { display: block; }

@@ -1,0 +1,28 @@
+/* ---------- Topo ---------- */
+.topo {
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
+  padding: 16px 24px 8px;
+}
+.titulo { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; }
+.titulo h1 { margin: 0; font-size: 22px; letter-spacing: -.01em; line-height: 1.15; }
+.titulo h1 .nome-perfil { font-weight: 500; }
+.titulo p { margin: 2px 0 0; color: var(--muted); }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.atalhos { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.btn, .seg button {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 12px; cursor: pointer; box-shadow: var(--shadow);
+  transition: background .15s, border-color .15s;
+}
+.btn:hover, .seg button:hover { border-color: var(--muted); }
+.btn[aria-pressed="true"] { background: var(--cursando); border-color: var(--cursando); color: #fff; }
+.btn-ghost { box-shadow: none; background: transparent; }
+.btn-primario { background: var(--text); color: var(--bg); border-color: var(--text); width: 100%; margin-top: 16px; }
+.detalhes .btn-ghost { width: 100%; margin-top: 8px; }
+.seg { display: inline-flex; box-shadow: var(--shadow); border-radius: 8px; }
+.seg button { box-shadow: none; border-radius: 0; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }

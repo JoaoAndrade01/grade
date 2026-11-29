@@ -1,0 +1,23 @@
+/* ---------- Painel / colunas ---------- */
+.painel {
+  flex: 1; display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 24px 24px; overflow-x: auto; scroll-behavior: smooth;
+}
+.coluna {
+  flex: 0 0 172px; background: var(--surface-2); border-radius: 12px; padding: 8px;
+  border: 1px solid transparent;
+}
+.col-completa { border-color: color-mix(in srgb, var(--aprovado) 40%, transparent); }
+.col-atual { border-color: var(--cursando); background: color-mix(in srgb, var(--cursando) 8%, var(--surface-2)); }
+.col-planejado { background: color-mix(in srgb, var(--planejado) 6%, var(--surface-2)); border: 1px dashed color-mix(in srgb, var(--planejado) 45%, transparent); }
+.col-alocar { border: 1px dashed var(--border); background: transparent; }
+.col-topo { padding: 2px 4px 8px; }
+.col-topo h2 { font-size: 14px; margin: 0 0 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+.chip-ok { color: var(--aprovado-txt); border-color: currentColor; }
+.chip-atual { color: var(--cursando); border-color: currentColor; font-weight: 600; }
+.chip-plan { color: var(--planejado); border-color: currentColor; }
+.chip-alerta { color: var(--dep); border-color: currentColor; }
+.col-cards { display: flex; flex-direction: column; gap: 8px; }
+.vazio { color: var(--muted); text-align: center; margin: 8px 0; }

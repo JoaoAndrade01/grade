@@ -1,0 +1,23 @@
+/* ---------- Progresso ---------- */
+.progresso {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;
+  padding: 8px 24px;
+}
+.prog { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; box-shadow: var(--shadow); }
+.prog-topo { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.prog-topo span { color: var(--muted); }
+.prog-topo i { color: var(--aprovado-txt); font-style: normal; font-weight: 500; }
+.prog small { color: var(--muted); font-size: 12px; }
+.barra { display: flex; height: 8px; margin: 8px 0 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.barra .b-ok { background: var(--accent); }
+.barra .b-prev { background: repeating-linear-gradient(45deg, var(--accent) 0 4px, transparent 4px 8px); opacity: .7; }
+.cat-1 { --accent: var(--cat1); } .cat-2 { --accent: var(--cat2); } .cat-3 { --accent: var(--cat3); }
+.cat-4 { --accent: var(--cat4); } .cat-5 { --accent: var(--cat5); }
+
+/* ---------- Legenda ---------- */
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 24px 4px; color: var(--muted); font-size: 12px; align-items: center; }
+.leg i, .leg-cat i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 5px; vertical-align: -2px; }
+.leg i { background: var(--st-bg); border: 1.5px solid var(--st); }
+.leg.s-previsto i, .leg.s-planejado i { border-style: dashed; }
+.leg-cat i { width: 4px; border-radius: 2px; background: var(--accent); }
+.leg-sep { width: 1px; height: 14px; background: var(--border); }

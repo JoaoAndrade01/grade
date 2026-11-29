@@ -1,0 +1,29 @@
+.modo-marcar .card[data-idx] { cursor: copy; }
+.modo-marcar .painel { box-shadow: inset 0 0 0 2px var(--cursando); border-radius: 12px; }
+
+.sem-perfil { max-width: 520px; margin: 24px auto; background: var(--surface); padding: 20px 24px; border-radius: 12px; border: 1px solid var(--border); }
+.sem-perfil h2 { margin-top: 0; }
+
+/* ---------- Detalhes ---------- */
+.detalhes {
+  position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(340px, calc(100vw - 24px));
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / .18); overflow-y: auto; z-index: 10;
+  animation: entra .18s ease-out;
+}
+@keyframes entra { from { transform: translateX(16px); opacity: 0; } }
+.detalhes header { display: flex; justify-content: space-between; align-items: center; }
+.detalhes h3 { margin: 10px 0 2px; font-size: 18px; }
+.detalhes h4 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.det-meta { color: var(--muted); margin: 0; font-size: 13px; }
+.det-status { margin: 10px 0 0; font-weight: 600; color: var(--st); }
+.det-ocorrencia { margin: 4px 0 6px; font-weight: 600; color: var(--text); }
+.fechar { font: inherit; font-size: 22px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.cat-pill { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid currentColor; padding: 1px 8px; border-radius: 99px; }
+.lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.lista li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 13px; }
+.lista small { color: var(--muted); }
+.link { font: inherit; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-align: left; }
+.link:hover { text-decoration: underline; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--st); margin-right: 6px; }
+.campo { font: inherit; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); margin-top: 6px; }

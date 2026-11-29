@@ -1,0 +1,27 @@
+/* Configurações */
+.opcoes { border: 1px solid var(--border); border-radius: 10px; margin: 14px 0 0; padding: 8px 12px 10px; }
+.opcoes legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+.opcao { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.opcao input { width: 18px; height: 18px; accent-color: var(--text); }
+
+/* anúncio curto (cadeado, avisos) acima da paleta */
+.anuncio { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -8px); z-index: 30; margin: 0; max-width: min(520px, calc(100vw - 32px));
+  padding: 8px 14px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 13px; box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.anuncio.visivel { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .anuncio { transition: none; } }
+
+/* cadeado da paleta e cartões protegidos (o cartão não mostra ícone) */
+.pal-cadeado[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.pintando .card.protegida { cursor: not-allowed; }
+.chip-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* aviso dos PDFs no importador e colisão de planos na prévia */
+.aviso-pdf { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--aprovado) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--aprovado) 35%, var(--border)); font-size: 13px; }
+.aviso-pdf .ico { color: var(--aprovado-txt); margin-top: 1px; }
+.siga-planos .ok-planos { color: var(--aprovado-txt); }
+.colisao-planos { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--alerta) 50%, var(--border));
+  background: color-mix(in srgb, var(--alerta) 8%, var(--surface)); font-size: 13px; }
+.colisao-planos p { margin: 0 0 6px; }
+.colisao-planos .check { color: var(--text); }

@@ -1,0 +1,9 @@
+/* ---------- Rodapé ---------- */
+.rodape { padding: 10px 24px 18px; color: var(--muted); font-size: 12px; }
+.tag-req { color: var(--req-txt); font-weight: 600; }
+.tag-dep { color: var(--dep-txt); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .topo, .progresso, .legenda, .painel, .rodape { padding-left: 12px; padding-right: 12px; }
+  .coluna { flex-basis: 150px; }
+}

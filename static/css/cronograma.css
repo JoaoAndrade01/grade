@@ -1,0 +1,64 @@
+/* Cronograma */
+.crono-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.crono-corpo { display: grid; grid-template-columns: minmax(250px, 320px) 1fr; gap: 16px; align-items: start; }
+.crono-lista { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; box-shadow: var(--shadow); }
+.crono-lista h3 { margin: 0; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.crono-lista h3 small { color: var(--muted); font-weight: 500; font-size: 12px; }
+.crono-lista ul { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.crono-item { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.crono-item.sel { border-color: var(--cor); box-shadow: 0 0 0 2px color-mix(in srgb, var(--cor) 40%, transparent); }
+.crono-item.s-reprovado { opacity: .6; }
+.crono-pick { flex: 1; display: flex; gap: 8px; text-align: left; font: inherit; color: var(--text); background: none; border: 0; padding: 8px; cursor: pointer; }
+.crono-pick > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.crono-pick b { font-size: 13px; }
+.crono-pick small { font-size: 11px; color: var(--muted); }
+.crono-pick small.alerta { color: var(--dep); font-weight: 600; }
+.sw { flex: 0 0 10px; border-radius: 3px; background: var(--cor); }
+.crono-item .x { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 0 10px; cursor: pointer; }
+.crono-item .x:hover { color: var(--reprovado-txt); }
+.add { display: flex; gap: 6px; }
+.add .campo { margin: 0; }
+.choques { font-size: 13px; padding: 8px 12px; border-radius: 10px; margin-bottom: 8px; background: var(--reprovado-bg); color: var(--reprovado-txt); border: 1px solid color-mix(in srgb, var(--reprovado) 40%, transparent); }
+.choques.ok { background: var(--aprovado-bg); color: var(--aprovado-txt); border-color: color-mix(in srgb, var(--aprovado) 40%, transparent); }
+.crono-grade {
+  display: grid; grid-template-columns: 44px repeat(5, minmax(110px, 1fr));
+  grid-template-rows: 32px repeat(var(--linhas), 52px);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow);
+  user-select: none; min-width: 620px;
+}
+.crono-grade-wrap { overflow-x: auto; }
+.crono-grade .dia { grid-row: 1; display: grid; place-items: center; font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.crono-grade .canto { grid-row: 1; grid-column: 1; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.crono-grade .hora { grid-column: 1; font-size: 11px; color: var(--muted); text-align: right; padding: 3px 6px 0 0; border-top: 1px solid var(--border); }
+.crono-grade .cel { border-top: 1px solid var(--borda-forte); border-left: 1px solid var(--borda-forte); }
+.crono-grade.editando .cel { cursor: crosshair; }
+.crono-grade.editando .cel:hover { background: color-mix(in srgb, var(--cursando) 12%, transparent); }
+.crono-grade .cel.choque { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--reprovado) 18%, transparent) 0 6px, transparent 6px 12px); }
+.bloco-aula {
+  position: relative; z-index: 1; pointer-events: none;
+  margin: 3px 3px 3px calc(3px + (100% - 6px) * var(--lane) / var(--lanes));
+  width: calc((100% - 6px) / var(--lanes) - 2px);
+  background: color-mix(in srgb, var(--cor) 18%, var(--surface)); border-left: 4px solid var(--cor);
+  border-radius: 8px; padding: 4px 6px; overflow: hidden; display: flex; flex-direction: column; gap: 1px;
+  font-size: 11px; line-height: 1.2;
+}
+.bloco-aula b { font-size: 11px; color: var(--text); }
+.bloco-aula span { font-weight: 600; }
+.bloco-aula small { color: var(--muted); margin-top: auto; }
+.bloco-aula.s-reprovado { opacity: .55; }
+.bloco-aula.s-reprovado span { text-decoration: line-through; }
+.bloco-aula.conflito { box-shadow: 0 0 0 2px var(--reprovado); }
+.bloco-aula.sel { box-shadow: 0 0 0 2px var(--cor); }
+@media (max-width: 860px) { .crono-corpo { grid-template-columns: 1fr; } }
+
+/* ---------- v2.2: horários de referência ---------- */
+.opt .hor { font-size: 11px; margin-top: 2px; }
+.opt .hor.cabe, .sem-codigo .cabe { color: var(--aprovado-txt); }
+.opt .hor.choca, .sem-codigo .choca { color: var(--reprovado-txt); }
+.opt .hor.sem { color: var(--muted); }
+.campo-sm { width: auto; padding: 3px 6px; margin: 0; font-size: 13px; }
+.sub-titulo { font-size: 14px; margin: 20px 0 8px; }
+.sem-codigo { max-width: 640px; }
+.crono-item { flex-wrap: wrap; }
+.ref-linha { flex: 1 0 100%; font-size: 11px; color: var(--dep); padding: 0 8px 7px 26px; display: flex; gap: 6px; align-items: center; }
+.ref-linha.ok { color: var(--aprovado-txt); }

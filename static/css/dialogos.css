@@ -1,0 +1,14 @@
+/* diálogos nativos */
+.dlg {
+  width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px 22px 18px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .3);
+}
+dialog.dlg:modal { overscroll-behavior: contain; }
+.dlg::backdrop { background: rgb(10 12 16 / .5); overflow: hidden; overscroll-behavior: contain; }
+.dlg-titulo { margin: 0 0 6px; font-size: 18px; line-height: 1.25; }
+.dlg-texto { margin: 0 0 4px; color: var(--muted); }
+.dlg-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dlg .rotulo { display: block; margin-top: 14px; font-weight: 600; font-size: 13px; }
+.dlg .campo { margin-top: 6px; }
+.dlg .dica { margin: 4px 0 0; }

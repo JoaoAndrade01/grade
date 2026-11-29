@@ -1,0 +1,18 @@
+/* celular: períodos em lista, matérias em 2 colunas */
+@media (max-width: 720px) {
+  .topo { padding: 10px 12px 4px; gap: 8px; }
+  .titulo h1 { font-size: 18px; }
+  #subtitulo { display: none; }
+  .abas { overflow-x: auto; scrollbar-width: none; }
+  .abas button { white-space: nowrap; }
+  .barra-geral, .ferramentas { padding-left: 12px; padding-right: 12px; }
+  .painel.vista-grade { display: flex; flex-direction: column; overflow: visible; padding: 8px 12px 96px; gap: 10px; }
+  .vista-grade .coluna { flex: none; width: 100%; }
+  .vista-grade .col-topo { display: flex; justify-content: space-between; align-items: center; }
+  .vista-grade .col-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vista-grade .card { min-height: 56px; }
+  .vista-grade .card .nome { font-size: 13px; }
+  .paleta { bottom: 8px; width: calc(100vw - 16px); }
+  .pal-btn { min-height: 48px; }
+  .detalhes { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 75vh; }
+}
