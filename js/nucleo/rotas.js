@@ -1,5 +1,147 @@
 /*
- * Grade ECI · núcleo · rotas.js · vazio de propósito (preparado no L1 da refatoração v3).
- * O L2 implementa aqui as rotas por hash (RF-23): abas, #/disciplina/<código>, #/cronograma/<período> e #/classico.
- * Contrato previsto: lê location.hash, escolhe a vista registrada em Grade.vistas e chama Grade.render().
+ * Grade ECI · núcleo · rotas.js · rotas por hash (RF-23, PC-20)
+ *
+ *   #/grade  #/linha-do-tempo  #/optativas  #/cronograma  #/pedidos  #/eci  #/conquistas
+ *   #/cronograma/<período>   2027-1 = período 2027/1
+ *   #/disciplina/<código>    Detalhes sobre a aba atual (na carga, sobre a Grade)
+ *   #/classico               Clássico nesta visita, sem gravar o modo (como ?modo=classico)
+ *
+ * O hash vence a aba salva; sem hash, vale a aba salva e o endereço só ganha hash na primeira troca de aba. Trocar de
+ * aba empilha (pushState); o resto corrige a entrada atual (replaceState). O hash só leva dados públicos do currículo.
+ * Ganchos: casca.js chama Grade.rotas.navega() antes de trocar de aba e Grade.rotas.aposRender() no fim do render().
  */
+(() => {
+  "use strict";
+  const G = window.Grade, S = G.estado;
+  const ROTAS = { grade: "grade", "linha-do-tempo": "timeline", optativas: "optativas", cronograma: "cronograma",
+    pedidos: "pedidos", eci: "eci", conquistas: "conquistas" };
+  const ROTA_DA_VISTA = Object.fromEntries(Object.entries(ROTAS).map(([r, v]) => [v, r]));
+  const ONDE = { grade: "na Grade", timeline: "na Linha do tempo", optativas: "em Optativas", cronograma: "no Cronograma",
+    pedidos: "em Equivalências e Extensão / ACE", eci: "em A ECI por trás da Grade", conquistas: "em Conquistas" };
+  const PERIODO = /^(\d{4})-([12])$/, PERIODO_NOME = /^\d{4}\/[12]$/, CODIGO = /^[A-Z0-9]{3,10}$/;
+
+  let ativa = false;      // o endereço já tem rota (veio com hash ou houve troca de aba)
+  let empilhar = false;   // a próxima escrita do hash cria entrada no histórico
+  let ultimo = null;      // último hash escrito ou tratado (evita tratar o próprio eco)
+  let disciplina = null;  // código aberto pela rota #/disciplina/…, enquanto os Detalhes dele estiverem abertos
+  let pendente = null;    // { code, msg }: efeitos que esperam o desenho
+
+  const nomeAba = (v) => G.NOMES_VISTA[v] || (G.vistas.obtem(v) || {}).rotulo || v;
+  const onde = () => S.modoClassico ? "no Clássico" : ONDE[S.vistaAtual] || "na Grade";
+  const classicoSalvo = () => G.load("modoClassico", true);
+
+  function le(hash) {
+    const partes = hash.slice(2).split("/").map((p) => { try { return decodeURIComponent(p); } catch { return null; } });
+    const [rota, arg] = partes;
+    if (partes.length === 1 && rota === "classico") return { tipo: "classico" };
+    if (partes.length === 1 && Object.hasOwn(ROTAS, rota)) return { tipo: "aba", vista: ROTAS[rota] };
+    if (partes.length === 2 && rota === "cronograma" && arg != null) return { tipo: "aba", vista: "cronograma", periodo: arg };
+    if (partes.length === 2 && rota === "disciplina" && arg) return { tipo: "disciplina", code: arg.toUpperCase() };
+    return { tipo: "invalida" };
+  }
+
+  /** Hash que descreve a tela atual. */
+  function canonica() {
+    const box = document.querySelector("#detalhes");
+    if (disciplina && ((pendente && pendente.code === disciplina) || (!box.hidden && box.dataset.alvo === "c:" + disciplina))) {
+      return "#/disciplina/" + disciplina;
+    }
+    disciplina = null;
+    if (S.modoClassico) return "#/classico";
+    const v = S.vistaAtual;
+    if (v === "cronograma" && PERIODO_NOME.test(S.cronoPeriodo || "")
+      && G.periodosPlanejaveis().some((p) => p.nome === S.cronoPeriodo)) return "#/cronograma/" + S.cronoPeriodo.replace("/", "-");
+    return "#/" + (ROTA_DA_VISTA[v] || "grade");
+  }
+  function escreve(h, empilha) {
+    ultimo = h;
+    if (location.hash === h) return;
+    try { history[empilha ? "pushState" : "replaceState"](history.state, "", h); }
+    catch { if (empilha) location.hash = h; else location.replace(h); }
+  }
+  function sincroniza() {
+    if (!ativa) return;
+    escreve(canonica(), empilhar);
+    empilhar = false;
+  }
+
+  /** Chamado antes de uma troca de aba pelo usuário: a troca vira uma entrada nova no histórico. */
+  function navega() {
+    if (!ativa) { ativa = true; escreve(canonica(), false); }   // a entrada inicial ganha o hash da aba de antes
+    empilhar = true;
+  }
+
+  /** Aplica uma rota ao estado. Devolve a mensagem a anunciar (ou ""). Não desenha. */
+  function aplica(r) {
+    if (r.tipo === "invalida") return null;
+    if (r.tipo === "classico") {
+      if (!S.modoClassico) { S.consultado = null; S.modoClassico = true; S.seletorECI = false; }
+      return "";
+    }
+    if (r.tipo === "disciplina") {
+      if (S.modoClassico) return "Os Detalhes ficam no Planejador; você está no Clássico.";
+      if (!CODIGO.test(r.code) || !S.M.info(r.code)) {
+        return CODIGO.test(r.code) ? `Disciplina ${r.code} não encontrada; endereço ignorado.` : "Disciplina não encontrada; endereço ignorado.";
+      }
+      disciplina = r.code; pendente = { code: r.code };
+      return "";
+    }
+    // Aba: uma rota de aba volta ao modo salvo; com o Clássico salvo, a aba fica escondida.
+    if (S.modoClassico) {
+      if (classicoSalvo()) {
+        return r.vista === "grade" ? "" : `A aba ${nomeAba(r.vista)} fica escondida no Clássico; você está na Grade.`;
+      }
+      S.consultado = null; S.modoClassico = false; S.pincel = null; S.seletorECI = false;
+    }
+    if (G.focoAtivo() && !G.VISTAS_FOCO.includes(r.vista)) {
+      S.vistaAtual = "timeline"; G.save("vista", S.vistaAtual);
+      return `A aba ${nomeAba(r.vista)} fica escondida; você está na Linha do tempo.`;
+    }
+    S.vistaAtual = r.vista; G.save("vista", S.vistaAtual);   // Conquistas indisponível: o desenho volta à Grade e avisa
+    if (r.periodo == null) return "";
+    const m = PERIODO.exec(r.periodo), nome = m ? `${m[1]}/${m[2]}` : null;
+    if (nome && G.periodosPlanejaveis().some((p) => p.nome === nome)) {
+      S.cronoPeriodo = nome; G.save("cronoPeriodo", nome); S.cronoSel = null; S.cronoSlot = null;
+      return "";
+    }
+    return nome ? `O período ${nome} não está no Cronograma.` : "Período não reconhecido no Cronograma.";
+  }
+  function trata(hash, inicial) {
+    ativa = true;
+    const r = le(hash);
+    if (inicial && r.tipo === "disciplina" && !S.modoClassico) { S.vistaAtual = "grade"; G.save("vista", "grade"); }
+    let msg = aplica(r);
+    if (msg === null) msg = `Endereço não reconhecido; você está ${onde()}.`;
+    if (msg) pendente = Object.assign(pendente || {}, { msg });
+    if (inicial) return;            // js/iniciar.js desenha em seguida
+    if (r.tipo === "aba" || r.tipo === "classico") G.fechaDetalhes();   // rota de disciplina mantém o que está aberto
+    G.render();
+  }
+
+  /** Fim do render(): abre os Detalhes pedidos pela rota, anuncia e corrige o endereço. */
+  function aposRender() {
+    const p = pendente; pendente = null;
+    if (p && p.code) { G.abreDetalhes({ code: p.code }); G.focaPainel(); }
+    if (p && p.msg) G.anuncia(p.msg);
+    sincroniza();
+  }
+
+  function aoMudarEndereco() {
+    if (location.hash === ultimo) return;
+    if (!location.hash.startsWith("#/")) { ultimo = location.hash; return; }
+    trata(location.hash, false);
+  }
+
+  // Depois de montaModelo() e dos outros ouvintes; antes do primeiro render() de js/iniciar.js.
+  G.acoes.aoLigar(900, () => {
+    if (location.hash.startsWith("#/")) trata(location.hash, true);
+    else ultimo = location.hash;
+    window.addEventListener("hashchange", aoMudarEndereco);
+    window.addEventListener("popstate", aoMudarEndereco);
+    // Fechar ou trocar os Detalhes abertos pela rota devolve o hash da aba.
+    new MutationObserver(() => { if (disciplina) sincroniza(); })
+      .observe(document.querySelector("#detalhes"), { attributes: true, attributeFilter: ["hidden", "data-alvo"] });
+  });
+
+  G.rotas = { navega, aposRender };
+})();

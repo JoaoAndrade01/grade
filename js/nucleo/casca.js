@@ -66,6 +66,7 @@
     S.abaSumiu = false;
     const r = preservaFoco(desenha, () => focaTitulo($("#painel")));
     if (S.abaSumiu) { if (naAba) $("#aba-grade").focus(); G.agendaAvisos(); }
+    G.rotas.aposRender();   // rotas por hash (RF-23): Detalhes pedidos, anúncio e endereço
     return r;
   }
   function desenha() {
@@ -184,7 +185,7 @@
 
   G.acoes.aoLigar(680, () => {
     document.querySelectorAll(".abas [data-vista]").forEach((b) => b.addEventListener("click", () => {
-      S.vistaAtual = b.dataset.vista; save("vista", S.vistaAtual); G.fechaDetalhes(); render();
+      G.rotas.navega(); S.vistaAtual = b.dataset.vista; save("vista", S.vistaAtual); G.fechaDetalhes(); render();
     }));
     // Abas: setas, Home e End movem e ativam a aba (foco móvel: só a aba ativa entra na ordem de Tab).
     $(".abas").addEventListener("keydown", (ev) => {
