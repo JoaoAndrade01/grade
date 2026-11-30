@@ -78,52 +78,64 @@ flowchart LR
 
 ### Nível 3 · Componentes da aplicação
 
+> **Estado: refatoração v3** (branch `refatoracao/v3`, entra na próxima versão). A v2.1.1 publicada ainda tem a
+> interface inteira em `js/app.js` e `static/app.css`.
+
 ![C4 nível 3: componentes da aplicação Grade](diagramas/c4-componentes.svg)
 
 <!-- mermaid:componentes -->
 ```mermaid
 flowchart LR
-  subgraph G0["APLICAÇÃO GRADE (JavaScript no navegador)"]
-    interface["Interface<br/>Telas, Configurações,<br/>aviso e notas (js/app.js)"]
+  subgraph G0["APLICAÇÃO GRADE (JavaScript no navegador, window.Grade)"]
+    nucleo["Núcleo e rotas<br/>js/nucleo: casca, rotas #/,<br/>estado, modelo, registro<br/>js/iniciar.js"]
     tema["Tema e aparência<br/>js/tema.js"]
-    importacao["Importação do SIGA<br/>js/siga.js e pdf.js:<br/>leitura e prévia"]
-    modelo["Modelo e regras<br/>progresso.js e conquistas.js<br/>créditos, requisitos e selos"]
+    vistas["Vistas (uma por aba)<br/>js/vistas: Grade, Linha do tempo,<br/>Optativas, Cronograma, Pedidos"]
+    recursos["Recursos<br/>js/recursos: Detalhes, Importar,<br/>Perfil, Marcações, Configurações"]
     eci["A ECI por trás da Grade<br/>js/eci.js e demo-pdf.js<br/>Só dados fictícios"]
+    importacao["Importação do SIGA<br/>js/siga.js e pdf.js:<br/>leitura e prévia"]
+    regras["Regras puras (UMD)<br/>progresso, conquistas, js/regras<br/>testadas no Node"]
     persist["Persistência local<br/>localStorage, exportar e<br/>carregar perfil"]
     dados["Dados de referência<br/>database, optativas,<br/>horários e guia"]
   end
   aluno["Aluno de ECI"]
-  aluno -->|"usa"| interface
-  interface -->|"aplica"| tema
-  interface -->|"aciona"| importacao
-  interface -->|"pede os cálculos"| modelo
-  interface -->|"abre as experiências"| eci
-  interface -->|"preferências e exportação"| persist
+  aluno -->|"usa"| nucleo
+  nucleo -->|"aplica"| tema
+  nucleo -->|"desenha a aba da rota"| vistas
+  nucleo -->|"liga os cliques"| recursos
+  nucleo -->|"abre as experiências"| eci
+  recursos -->|"aciona"| importacao
+  vistas -->|"pede os cálculos"| regras
+  recursos -->|"perfil e preferências"| persist
   importacao -->|"grava o perfil confirmado"| persist
-  modelo -->|"lê o perfil"| persist
-  modelo -->|"consulta"| dados
+  regras -->|"consulta"| dados
 ```
 <!-- /mermaid:componentes -->
 
 | Componente | Arquivos | O que faz | Regras e casos |
 | --- | --- | --- | --- |
-| Interface | `index.html`, `js/app.js`, `static/app.css` | Telas (Grade, Linha do tempo, Optativas, Cronograma, Equivalências e Extensão / ACE, Conquistas), Configurações, faixa e notas, prévia | [DESIGN.md](DESIGN.md), [RF-08](REQUISITOS.md#rf-08--aviso-de-que-a-grade-não-é-oficial-versão-e-relato-d-06), [RF-14](REQUISITOS.md#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10) |
+| Núcleo e rotas | `js/nucleo/util.js`, `constantes.js`, `estado.js` (`Grade.estado`, `localStorage`), `modelo.js` (`montaModelo`, `statusDe`, `totais`, `avisos`), `registro.js` (vistas e ações), `pecas.js` (cartão), `casca.js` (topo, barra e legenda), `rotas.js` (`#/…`), `js/iniciar.js` (último script; expõe `window.GradeInterativa`), `js/app.js` (só a cola da aba "A ECI por trás da Grade") | Estado, modelo, desenho da casca, despacho de cliques na ordem registrada e endereço por hash | [RF-23](REQUISITOS.md#rf-23--rotas-por-hash-h1-h4), [PC-21](DECISOES.md#pc-21--rotas-por-hash) |
+| Vistas | `js/vistas/grade.js`, `linha-do-tempo.js`, `optativas.js`, `cronograma.js`, `pedidos.js`, `conquistas.js` | Uma por aba: `Grade.vistas.registra(id, { rota, render, acoes })` | [DESIGN.md](DESIGN.md), [REQUISITOS.md](REQUISITOS.md) |
+| Recursos | `js/recursos/detalhes.js`, `importar.js`, `perfil-edicao.js`, `marcacoes.js`, `configuracoes.js`, `privacidade.js`, `paleta.js`, `destaque.js`, `foco.js`, `periodos.js`, `atalhos.js`, `referencias.js`, `dialogos.js`, `progresso-legenda.js` | Painel de Detalhes, prévia do importador, perfil, marcações, Configurações, paleta, Trilha, Foco e diálogos | [RF-08](REQUISITOS.md#rf-08--aviso-de-que-a-grade-não-é-oficial-versão-e-relato-d-06), [RF-14](REQUISITOS.md#rf-14--marcação-manual-aparência-tags-e-referências-h1-h3-h10) |
+| Estilos | `static/css/*.css` (um `<link>` por arquivo, na ordem da cascata original) | Aparência de cada parte | [DESIGN.md](DESIGN.md) |
 | Tema e aparência | `js/tema.js` (no `<head>`, antes da primeira pintura) | Tema claro ou escuro e a Aparência (Ícone + texto, Só ícones, Minimalista), com a migração da preferência antiga | [DESIGN.md](DESIGN.md) |
 | Importação do SIGA | `js/siga.js`, `js/vendor/` (pdf.js), `ferramentas/gerar_perfil.py` | Lê Histórico e BOA, monta o perfil, prévia | [IMPORTADOR.md](IMPORTADOR.md), [RF-06](REQUISITOS.md#rf-06--importação-do-siga-ra-05-ra-06-ra-17-ra-19-ra-21) |
-| Modelo e regras | `js/progresso.js` (`montaRegistros`, `classificaDeclaradas`, `registroCumpre`, `statusDosRegistros`, `fonteDaAprovacao`, `semestreDoRegistro`), `js/conquistas.js` (`fase`, `percentual`, `avaliaSelos`, `proximoMarco`, `previsaoFormatura`) e `js/app.js` (`montaModelo`, `statusDe`, `totais`, `avisos`, `analisaPedido`, `candidatos`, `montaProposta`, `avisoOferta`) | Registros por código e por fonte (importado, registrado por você, previsto, pincel), status, créditos por grupo, requisitos, pedidos, sugestões, avisos de oferta, fase do curso, conquistas e previsão de formatura | [REGRAS-ACADEMICAS.md](REGRAS-ACADEMICAS.md), [REQUISITOS.md](REQUISITOS.md) |
-| Persistência local | `js/app.js` (`localStorage`, prefixo `gradeECI.v2.`; exportar e carregar) | Guarda e recupera o perfil e as preferências | [PERFIL.md](PERFIL.md), [PRIVACIDADE.md](PRIVACIDADE.md) |
+| Regras puras (UMD) | `js/progresso.js` (`montaRegistros`, `classificaDeclaradas`, `registroCumpre`, `statusDosRegistros`), `js/conquistas.js` (`fase`, `avaliaSelos`, `previsaoFormatura`), `js/regras/equivalencias.js` (pedidos, PC-20), `planejamento.js` (períodos), `optativas.js` (filtros e guia), `horarios-choques.js` (choques) | Registros por código e por fonte, status, créditos, requisitos, pedidos, filtros, choques, fase e conquistas | [REGRAS-ACADEMICAS.md](REGRAS-ACADEMICAS.md), [REQUISITOS.md](REQUISITOS.md) |
+| Persistência local | `js/nucleo/estado.js` (`localStorage`, prefixo `gradeECI.v2.`), `js/recursos/perfil-edicao.js` (exportar e carregar) | Guarda e recupera o perfil e as preferências | [PERFIL.md](PERFIL.md), [PRIVACIDADE.md](PRIVACIDADE.md) |
 | Dados de referência | `js/database.js`, `js/optativas.js`, `js/horarios.js`, `js/guia.js` | Currículo, catálogo, turmas e guia | [Dicionário das fontes](#dicionário-das-fontes), [RF-17](REQUISITOS.md#rf-17--validação-dos-dados-de-referência-h14) |
 | A ECI por trás da Grade | `js/eci.js`, `js/demo-pdf.js` | Experiências com PDFs fictícios; **não** leem nem gravam o perfil | [RF-13](REQUISITOS.md#rf-13--a-eci-por-trás-da-grade-h12) |
 
-Ordem de carga no `index.html`: `js/tema.js` aplica tema e aparência antes da primeira pintura. Os ícones, os dados do
-curso, `js/eci.js`, `js/progresso.js`, `js/conquistas.js` e `js/app.js` executam em ordem com `defer`.
+Ordem de carga no `index.html` (sem build e sem `type="module"`, para abrir por `file://`): `js/tema.js` aplica tema e
+aparência antes da primeira pintura. Depois, com `defer` e nesta ordem: o núcleo (`js/nucleo/*`, que só define funções),
+ícones e dados do curso, `js/eci.js`, as regras puras (`js/progresso.js`, `js/regras/*`, `js/conquistas.js`), os recursos,
+as vistas, `js/app.js` e, por último, `js/iniciar.js`, que monta o modelo, liga os eventos e desenha. Os blocos se ligam pelo espaço de nomes `window.Grade`: no topo de cada arquivo só se
+desestruturam nomes do núcleo; nomes de outros blocos são chamados como `G.nome(...)` na hora da chamada.
 
-**Fronteira do cálculo.** `js/progresso.js` e `js/conquistas.js` não leem DOM nem armazenamento: recebem dados
-explícitos (currículo, catálogo, períodos, edições, pedidos, aprovações registradas por você e, para os selos, um
-contexto montado por `js/app.js`) e devolvem resultados. Funcionam no navegador (`window.PROGRESSO`,
-`window.CONQUISTAS`) e no Node, onde `node testes/progresso.js` testa as regras sem navegador. A prévia do importador
-usa a mesma montagem dos registros que o modelo. `js/app.js` junta esse resultado com as preferências da tela
-(marcações, tags, filtros) e desenha. Na abertura direta por `file://`, o app procura o
+**Fronteira do cálculo.** As regras puras não leem DOM, armazenamento, `Grade.estado` nem `G`: recebem dados explícitos
+(currículo, catálogo, períodos, edições, pedidos, aprovações registradas por você) e devolvem resultados. Funcionam no
+navegador (`window.PROGRESSO`, `window.CONQUISTAS`, `window.Grade.regras.*`) e no Node, onde `testes/progresso.js` e
+`testes/regras-*.js` testam as regras sem navegador. A prévia do importador usa a mesma montagem dos registros que o
+modelo. O núcleo junta esse resultado com as preferências da tela (marcações, tags, filtros) e as vistas desenham. Na
+abertura direta por `file://`, o app procura o
 perfil local opcional antes de montar a grade. `js/siga.js` e o pdf.js são carregados ao ler PDFs. `js/demo-pdf.js` só é
 carregado ao abrir uma experiência que usa os PDFs fictícios.
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Gerado por docs/diagramas/gerar.js. Atribuição das marcas em docs/ARQUITETURA.md. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="862" viewBox="0 0 1500 862" role="img" aria-labelledby="titulo" aria-describedby="descricao">
-<title id="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO (ESTADO: v2.1.0)</title>
-<desc id="descricao">A interface aciona a importação, pede ao modelo os cálculos e grava preferências na persistência. O modelo consulta os dados de referência e o perfil. As experiências didáticas usam dados fictícios e não leem nem gravam o perfil.</desc>
+<title id="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO (ESTADO: refatoração v3)</title>
+<desc id="descricao">O núcleo lê a rota #/ e o estado, desenha a vista da aba e liga os cliques aos recursos. Vistas e recursos pedem os cálculos às regras puras, que consultam os dados de referência. A importação grava o perfil confirmado. As experiências didáticas usam dados fictícios e não leem nem gravam o perfil.</desc>
 <style>
 text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#0f1b2d}
 .titulo{font-size:27px;font-weight:750;letter-spacing:.2px}.coluna{font-size:13px;font-weight:700;letter-spacing:.9px;fill:#2c4260}
@@ -22,87 +22,106 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill
 <defs><filter id="sombra" x="-4%" y="-6%" width="108%" height="118%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#0f1b2d" flood-opacity=".09"/></filter><marker id="seta" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="10" refX="11" refY="5" orient="auto"><path d="M0 0 11 5 0 10z" fill="#56708f"/></marker></defs>
 <rect width="1500" height="862" fill="#fcfdff"/>
 <text x="22" y="47" class="titulo">C4 · NÍVEL 3 · COMPONENTES DA APLICAÇÃO</text>
-<text x="1478" y="47" class="estado" text-anchor="end">ESTADO: v2.1.0</text>
+<text x="1478" y="47" class="estado" text-anchor="end">ESTADO: refatoração v3</text>
 <rect x="290" y="90" width="1190" height="670" rx="18" class="grupo destaque"/>
-<text x="312" y="77" class="coluna">APLICAÇÃO GRADE (JavaScript no navegador)</text>
+<text x="312" y="77" class="coluna">APLICAÇÃO GRADE (JavaScript no navegador, window.Grade)</text>
 <g class="ligacoes">
-<path class="setas" d="M250 355 L262 355 C279.5 355 279.5 360 297 360 L319 360"/>
-<path class="setas" d="M550 311 L562 311 C634.5 311 634.5 155 707 155 L729 155"/>
-<path class="setas" d="M550 335.5 L562 335.5 C634.5 335.5 634.5 275 707 275 L729 275"/>
-<path class="setas" d="M550 384.5 L562 384.5 C634.5 384.5 634.5 500 707 500 L729 500"/>
-<path class="setas" d="M550 409 L562 409 C634.5 409 634.5 675 707 675 L729 675"/>
-<path class="setas" d="M550 360 L562 360 C854.5 360 854.5 360 1147 360 L1169 360"/>
-<path class="setas" d="M990 275 L1002 275 C1074.5 275 1074.5 334 1147 334 L1169 334"/>
-<path class="setas" d="M990 487 L1002 487 C1074.5 487 1074.5 386 1147 386 L1169 386"/>
-<path class="setas" d="M990 513 L1002 513 C1074.5 513 1074.5 565 1147 565 L1169 565"/>
+<path class="setas" d="M250 355 L262 355 C279.5 355 279.5 355 297 355 L319 355"/>
+<path class="setas" d="M570 316 L582 316 C629.5 316 629.5 155 677 155 L699 155"/>
+<path class="setas" d="M570 342 L582 342 C629.5 342 629.5 290 677 290 L699 290"/>
+<path class="setas" d="M570 368 L582 368 C629.5 368 629.5 460 677 460 L699 460"/>
+<path class="setas" d="M570 394 L582 394 C629.5 394 629.5 675 677 675 L699 675"/>
+<path class="setas" d="M980 447 L992 447 C1069.5 447 1069.5 165 1147 165 L1169 165"/>
+<path class="setas" d="M980 290 L992 290 C1069.5 290 1069.5 495 1147 495 L1169 495"/>
+<path class="setas" d="M980 473 L992 473 C1069.5 473 1069.5 320 1147 320 L1169 320"/>
+<path class="setas" d="M1320 220 L1320 232 C1320 234.5 1320 234.5 1320 237 L1320 259"/>
+<path class="setas" d="M1320 560 L1320 572 C1320 574.5 1320 574.5 1320 577 L1320 599"/>
 </g>
 <g id="aluno" class="tipo-pessoa">
 <rect x="20" y="300" width="230" height="110" rx="12" class="no pessoa"/>
 <g transform="translate(36 339) scale(1.3333333333333333)" class="icone"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2z"/></g>
 <text x="82" y="360" class="rotulo">Aluno de ECI</text>
 </g>
-<g id="interface" class="tipo-parte">
-<rect x="320" y="290" width="230" height="140" rx="12" class="no"/>
-<g transform="translate(336 344) scale(1.3333333333333333)" class="icone"><path d="M6 4v16m0-13h13m-13 5h10m-10 5h13"/><circle cx="6" cy="7" r="1.5" fill="white"/><circle cx="6" cy="12" r="1.5" fill="white"/><circle cx="6" cy="17" r="1.5" fill="white"/></g>
-<text x="382" y="347" class="rotulo">Interface</text>
-<text x="382" y="366" class="descricao">Telas, Configurações,</text>
-<text x="382" y="385" class="descricao">aviso e notas (js/app.js)</text>
+<g id="nucleo" class="tipo-parte">
+<rect x="320" y="270" width="250" height="170" rx="12" class="no"/>
+<g transform="translate(336 339) scale(1.3333333333333333)" class="icone"><path d="M6 4v16m0-13h13m-13 5h10m-10 5h13"/><circle cx="6" cy="7" r="1.5" fill="white"/><circle cx="6" cy="12" r="1.5" fill="white"/><circle cx="6" cy="17" r="1.5" fill="white"/></g>
+<text x="382" y="333" class="rotulo">Núcleo e rotas</text>
+<text x="382" y="352" class="descricao">js/nucleo: casca, rotas #/,</text>
+<text x="382" y="371" class="descricao">estado, modelo, registro</text>
+<text x="382" y="390" class="descricao">js/iniciar.js</text>
 </g>
 <g id="tema" class="tipo-parte">
-<rect x="730" y="110" width="260" height="90" rx="12" class="no"/>
-<g transform="translate(746 139) scale(1.3333333333333333)" class="icone"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 10h18"/></g>
-<text x="792" y="151" class="rotulo">Tema e aparência</text>
-<text x="792" y="170" class="descricao">js/tema.js</text>
+<rect x="700" y="110" width="280" height="90" rx="12" class="no"/>
+<g transform="translate(716 139) scale(1.3333333333333333)" class="icone"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 10h18"/></g>
+<text x="762" y="151" class="rotulo">Tema e aparência</text>
+<text x="762" y="170" class="descricao">js/tema.js</text>
 </g>
-<g id="importacao" class="tipo-parte">
-<rect x="730" y="220" width="260" height="110" rx="12" class="no"/>
-<g transform="translate(746 259) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#4c3f9e" d="M6 2h8l5 5v15H6z"/><path stroke="#4c3f9e" d="M14 2v6h5"/>
-   <rect x="2" y="11" width="20" height="8" rx="2" fill="#4c3f9e" stroke="none"/>
-   <text x="12" y="17" style="fill:#fff" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">&lt;/&gt;</text></g>
-<text x="792" y="262" class="rotulo">Importação do SIGA</text>
-<text x="792" y="281" class="descricao">js/siga.js e pdf.js:</text>
-<text x="792" y="300" class="descricao">leitura e prévia</text>
+<g id="vistas" class="tipo-parte">
+<rect x="700" y="230" width="280" height="120" rx="12" class="no"/>
+<g transform="translate(716 274) scale(1.3333333333333333)" class="icone"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-8 7h2m4 0h2m-8 3h2"/></g>
+<text x="762" y="277" class="rotulo">Vistas (uma por aba)</text>
+<text x="762" y="296" class="descricao">js/vistas: Grade, Linha do tempo,</text>
+<text x="762" y="315" class="descricao">Optativas, Cronograma, Pedidos</text>
 </g>
-<g id="modelo" class="tipo-parte">
-<rect x="730" y="440" width="260" height="120" rx="12" class="no"/>
-<g transform="translate(746 484) scale(1.3333333333333333)" class="icone"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4m-8 7h2m4 0h2m-8 3h2"/></g>
-<text x="792" y="487" class="rotulo">Modelo e regras</text>
-<text x="792" y="506" class="descricao">progresso.js e conquistas.js</text>
-<text x="792" y="525" class="descricao">créditos, requisitos e selos</text>
+<g id="recursos" class="tipo-parte">
+<rect x="700" y="400" width="280" height="120" rx="12" class="no"/>
+<g transform="translate(716 444) scale(1.3333333333333333)" class="icone"><path d="M6 4v16m0-13h13m-13 5h10m-10 5h13"/><circle cx="6" cy="7" r="1.5" fill="white"/><circle cx="6" cy="12" r="1.5" fill="white"/><circle cx="6" cy="17" r="1.5" fill="white"/></g>
+<text x="762" y="447" class="rotulo">Recursos</text>
+<text x="762" y="466" class="descricao">js/recursos: Detalhes, Importar,</text>
+<text x="762" y="485" class="descricao">Perfil, Marcações, Configurações</text>
 </g>
 <g id="eci" class="tipo-parte">
-<rect x="730" y="620" width="260" height="110" rx="12" class="no"/>
-<g transform="translate(746 659) scale(1.3333333333333333)" class="icone"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14m3-9 1 1 3-3"/></g>
-<text x="792" y="662" class="rotulo">A ECI por trás da Grade</text>
-<text x="792" y="681" class="descricao">js/eci.js e demo-pdf.js</text>
-<text x="792" y="700" class="descricao">Só dados fictícios</text>
+<rect x="700" y="620" width="280" height="110" rx="12" class="no"/>
+<g transform="translate(716 659) scale(1.3333333333333333)" class="icone"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14m3-9 1 1 3-3"/></g>
+<text x="762" y="662" class="rotulo">A ECI por trás da Grade</text>
+<text x="762" y="681" class="descricao">js/eci.js e demo-pdf.js</text>
+<text x="762" y="700" class="descricao">Só dados fictícios</text>
 </g>
-<g id="persist" class="tipo-privado">
-<rect x="1170" y="295" width="300" height="130" rx="12" class="no privado"/>
-<g transform="translate(1186 344) scale(1.3333333333333333)" class="icone"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="m3 10 3-6h12l3 6M3 15h18m-13 2h1"/></g>
-<text x="1232" y="347" class="rotulo">Persistência local</text>
-<text x="1232" y="366" class="descricao">localStorage, exportar e</text>
-<text x="1232" y="385" class="descricao">carregar perfil</text>
+<g id="importacao" class="tipo-parte">
+<rect x="1170" y="110" width="300" height="110" rx="12" class="no"/>
+<g transform="translate(1186 149) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#4c3f9e" d="M6 2h8l5 5v15H6z"/><path stroke="#4c3f9e" d="M14 2v6h5"/>
+   <rect x="2" y="11" width="20" height="8" rx="2" fill="#4c3f9e" stroke="none"/>
+   <text x="12" y="17" style="fill:#fff" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">&lt;/&gt;</text></g>
+<text x="1232" y="152" class="rotulo">Importação do SIGA</text>
+<text x="1232" y="171" class="descricao">js/siga.js e pdf.js:</text>
+<text x="1232" y="190" class="descricao">leitura e prévia</text>
 </g>
-<g id="dados" class="tipo-parte">
-<rect x="1170" y="500" width="300" height="130" rx="12" class="no"/>
-<g transform="translate(1186 549) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#f2c84b" d="M6 2h8l5 5v15H6z"/><path stroke="#f2c84b" d="M14 2v6h5"/>
+<g id="regras" class="tipo-parte">
+<rect x="1170" y="430" width="300" height="130" rx="12" class="no"/>
+<g transform="translate(1186 479) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#f2c84b" d="M6 2h8l5 5v15H6z"/><path stroke="#f2c84b" d="M14 2v6h5"/>
    <rect x="2" y="11" width="20" height="8" rx="2" fill="#f2c84b" stroke="none"/>
    <text x="12" y="17" style="fill:#2b2100" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">JS</text></g>
-<text x="1232" y="552" class="rotulo">Dados de referência</text>
-<text x="1232" y="571" class="descricao">database, optativas,</text>
-<text x="1232" y="590" class="descricao">horários e guia</text>
+<text x="1232" y="482" class="rotulo">Regras puras (UMD)</text>
+<text x="1232" y="501" class="descricao">progresso, conquistas, js/regras</text>
+<text x="1232" y="520" class="descricao">testadas no Node</text>
+</g>
+<g id="persist" class="tipo-privado">
+<rect x="1170" y="260" width="300" height="120" rx="12" class="no privado"/>
+<g transform="translate(1186 304) scale(1.3333333333333333)" class="icone"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="m3 10 3-6h12l3 6M3 15h18m-13 2h1"/></g>
+<text x="1232" y="307" class="rotulo">Persistência local</text>
+<text x="1232" y="326" class="descricao">localStorage, exportar e</text>
+<text x="1232" y="345" class="descricao">carregar perfil</text>
+</g>
+<g id="dados" class="tipo-parte">
+<rect x="1170" y="600" width="300" height="120" rx="12" class="no"/>
+<g transform="translate(1186 644) scale(1.3333333333333333)" class="icone"><path fill="#fff" stroke="#f2c84b" d="M6 2h8l5 5v15H6z"/><path stroke="#f2c84b" d="M14 2v6h5"/>
+   <rect x="2" y="11" width="20" height="8" rx="2" fill="#f2c84b" stroke="none"/>
+   <text x="12" y="17" style="fill:#2b2100" stroke="none" font-family="Arial, sans-serif" font-size="6" font-weight="700" text-anchor="middle">JS</text></g>
+<text x="1232" y="647" class="rotulo">Dados de referência</text>
+<text x="1232" y="666" class="descricao">database, optativas,</text>
+<text x="1232" y="685" class="descricao">horários e guia</text>
 </g>
 <g class="rotulos">
 <text x="256" y="347" class="rel">usa</text>
-<text x="678" y="147" class="rel">aplica</text>
-<text x="678" y="267" class="rel">aciona</text>
-<text x="634" y="432" class="rel">pede os cálculos</text>
-<text x="581" y="692" class="rel">abre as experiências</text>
-<text x="855" y="351" class="rel" text-anchor="middle">preferências e exportação</text>
-<text x="996" y="267" class="rel">grava o perfil confirmado</text>
-<text x="1084" y="441" class="rel">lê o perfil</text>
-<text x="1104" y="582" class="rel">consulta</text>
+<text x="648" y="147" class="rel">aplica</text>
+<text x="630" y="307" class="rel" text-anchor="middle">desenha a aba da rota</text>
+<text x="619" y="386" class="rel">liga os cliques</text>
+<text x="551" y="692" class="rel">abre as experiências</text>
+<text x="1118" y="157" class="rel">aciona</text>
+<text x="1049" y="512" class="rel">pede os cálculos</text>
+<text x="1070" y="388" class="rel" text-anchor="middle">perfil e preferências</text>
+<text x="1311" y="252" class="rel" text-anchor="end">grava o perfil confirmado</text>
+<text x="1329" y="579" class="rel">consulta</text>
 </g>
 <g class="legenda-bloco">
 <rect x="20" y="798" width="1460" height="56" rx="8" class="legenda-fundo"/>
