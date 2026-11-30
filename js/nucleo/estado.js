@@ -71,35 +71,26 @@
   const marcacoesValidas = (v) => objeto(v) && Object.entries(v).every(([c, t]) => codigo(c) && texto(t));
   const listasValidas = (v) => opcional(v.equivalencias, (e) => listaDe(e, pedidoValido))
     && opcional(v.extensao, (e) => listaDe(e, extensaoValida));
+  /** Erro de uma lista opcional do perfil: o caminho dela, se não for lista, ou o do primeiro item inválido. */
+  function erroLista(lista, caminho, erroItem) {
+    if (lista == null) return null;
+    if (!Array.isArray(lista)) return caminho;
+    for (const [i, x] of lista.entries()) {
+      const erro = erroItem(x, `${caminho}[${i}]`);
+      if (erro) return erro;
+    }
+    return null;
+  }
+  function erroPeriodo(periodo, caminho) {
+    return erroCampos(periodo, camposPeriodo, caminho) || erroLista(periodo.disciplinas, caminho + ".disciplinas", erroDisciplina);
+  }
   function erroPerfil(p) {
     if (!objeto(p)) return "objeto do perfil";
     if (!Array.isArray(p.periodos)) return "periodos";
-    for (const [i, periodo] of p.periodos.entries()) {
-      const caminho = `periodos[${i}]`;
-      const erro = erroCampos(periodo, camposPeriodo, caminho);
-      if (erro) return erro;
-      if (periodo.disciplinas != null) {
-        if (!Array.isArray(periodo.disciplinas)) return caminho + ".disciplinas";
-        for (const [j, d] of periodo.disciplinas.entries()) {
-          const erro = erroDisciplina(d, `${caminho}.disciplinas[${j}]`);
-          if (erro) return erro;
-        }
-      }
-    }
-    if (p.aprovacoesDeclaradas != null) {
-      if (!Array.isArray(p.aprovacoesDeclaradas)) return "aprovacoesDeclaradas";
-      for (const [i, d] of p.aprovacoesDeclaradas.entries()) {
-        const erro = window.PROGRESSO.erroDeclarada(d, `aprovacoesDeclaradas[${i}]`);
-        if (erro) return erro;
-      }
-    }
-    if (p.tags != null) {
-      if (!Array.isArray(p.tags)) return "tags";
-      for (const [i, t] of p.tags.entries()) {
-        const erro = erroCampos(t, camposTag, `tags[${i}]`);
-        if (erro) return erro;
-      }
-    }
+    const erro = erroLista(p.periodos, "periodos", erroPeriodo)
+      || erroLista(p.aprovacoesDeclaradas, "aprovacoesDeclaradas", (d, caminho) => window.PROGRESSO.erroDeclarada(d, caminho))
+      || erroLista(p.tags, "tags", (t, caminho) => erroCampos(t, camposTag, caminho));
+    if (erro) return erro;
     return erroCampos(p, {
       equivalencias: (v) => opcional(v, (e) => listaDe(e, pedidoValido)),
       extensao: (v) => opcional(v, (e) => listaDe(e, extensaoValida)),
