@@ -57,16 +57,7 @@
   const chDe = (c) => { const b = boaDe(c); if (b && b.ch) return b.ch; const i = S.M.info(c); return i ? (i.workload || 0) : 0; };
   const crDe = (c) => { const b = boaDe(c); if (b) return b.credits; const i = S.M.info(c); return i ? i.credits || 0 : 0; };
   // Quem usa cada cursada: dispensa automática ou pedido (exceto indeferidos)
-  function usosDe(code, ignorar) {
-    const u = [];
-    if (S.M.dispensou[code]) u.push({ tipo: "dispensa", txt: `dispensou ${S.M.dispensou[code].join(", ")}` });
-    getEq().forEach((e, k) => {
-      if (k === ignorar || (e.status || "a pedir") === "indeferido") return;
-      const c = cursadasDe(e).find((x) => x.code === code);
-      if (c) u.push({ tipo: "pedido", k, txt: `${e.status || "a pedir"} → ${e.pedida}${c.papel === "horas" ? " (só horas)" : ""}` });
-    });
-    return u;
-  }
+  const usosDe = (code, ignorar) => G.regras.equivalencias.usosDe(code, S.M.dispensou, getEq(), ignorar);
 
   function descr(code) {
     const i = S.M.info(code);
@@ -106,15 +97,9 @@
     // ----- contas -----
     const livreExig = tot[3].total;
     const livreHoje = tot[3].ok + tot[3].prev;
-    const reservado = [...S.M.pendConsumo].filter((c) => !S.M.consumidas.has(c) && (S.M.info(c) || {}).category == 3).reduce((a, c) => a + crDe(c), 0);
+    const reservado = G.regras.equivalencias.reservadoLivre(S.M, crDe);
     const livreDepois = livreHoje - reservado;
-    const cenario = (k) => {
-      const T = tot[k];
-      const depois = T.ok + T.prev + T.analise;
-      const falta = Math.max(0, T.total - depois);
-      const sobra = depois + T.plan - T.total;
-      return { T, depois, falta, faltaSemPlano: Math.max(0, falta - T.plan), sobra };
-    };
+    const cenario = (k) => G.regras.equivalencias.cenarioGrupo(tot[k]);
     const op = cenario(2), hu = cenario(4);
     const planejadas = (k) => G.periodosPlanejaveis().flatMap((p) => p.itens.filter((it) => it.category == k && emCurso(it.status)).map((it) => ({ p: p.nome, it })));
     const sobraTxt = (k, c) => {

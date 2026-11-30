@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const G = window.Grade, S = G.estado;
-  const { esc, fmt, CATS, FORCA, CICLO_BASICO, semestreValido, semIdx, parseHorarios, montaRegistros, concluido,
+  const { esc, fmt, CATS, CICLO_BASICO, semestreValido, semIdx, parseHorarios, montaRegistros, concluido,
     emCurso, save, COR_STATUS } = G;
 
   // Listas editáveis no app (o navegador guarda as edições até exportar)
@@ -146,78 +146,31 @@
     return p.itens.filter((it) => it.alvo !== ignorar && it.code !== ignorar && it.status !== "reprovado" && [...it.cel].some((c) => cel.has(c))).map((it) => it.code);
   }
 
-  const valorCat = (i) => (i.category == 5 ? (i.horas != null ? i.horas : i.credits) : i.credits);
+  const valorCat = (i) => G.regras.equivalencias.valorCat(i);
 
+  /** Extensão / ACE confirmada e "a confirmar" (regra em js/regras/equivalencias.js). */
   function resumoExtensao() {
-    const confirmadas = [], porCodigo = new Map();
-    const codigosDuvidosos = new Set();
-    let aConfirmar = 0;
-    function inclui(item) {
-      if (!(item.horas > 0)) return;
-      if (!item.code) {
-        confirmadas.push(item);
-        return;
-      }
-      const periodos = porCodigo.get(item.code) || new Map();
-      const grupo = periodos.get(item.semestre) || [];
-      grupo.push(item);
-      periodos.set(item.semestre, grupo);
-      porCodigo.set(item.code, periodos);
-    }
-
+    const itens = [];
     new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)]).forEach((code) => {
       if (S.M.consumidas.has(code) || statusDe(code) !== "aprovado") return;
       const info = S.M.info(code);
       if (info?.category != 5) return;
       const registros = (S.M.regs[code] || []).filter((r) => r.status === "aprovado");
       if (!registros.length) {
-        inclui({ code, nome: info.name, horas: valorCat(info), semestre: null, historico: true, origem: "pincel" });
+        itens.push({ code, nome: info.name, horas: valorCat(info), semestre: null, historico: true, origem: "pincel" });
       }
       // Cada ocorrência guarda a própria origem (importado ou registrada por você) para fase e conquistas.
-      registros.forEach((r) => inclui({
+      registros.forEach((r) => itens.push({
         code, nome: info.name, horas: r.horas ?? valorCat(info),
         semestre: semestreDoRegistro(r), historico: true, origem: r.origem === "declarado" ? "declarado" : "importado",
       }));
     });
     getExt().forEach((a) => {
       if (a.status !== "validada") return;
-      inclui({ code: (a.code || "").trim().toUpperCase(), nome: a.nome || a.code || "atividade",
+      itens.push({ code: (a.code || "").trim().toUpperCase(), nome: a.nome || a.code || "atividade",
         horas: Number(a.horas) || 0, semestre: semIdx(a.periodo), origem: "importado" });
     });
-
-    for (const [code, periodos] of porCodigo) {
-      const semData = periodos.get(null) || [];
-      const grupos = [...periodos].filter(([semestre]) => semestre != null)
-        .sort(([a], [b]) => a - b).map(([, grupo]) => grupo);
-      if (semData.length) {
-        // Uma data desconhecida pode repetir qualquer período. Mantemos separados os
-        // períodos conhecidos e comparamos os valores sem data com o maior já registrado.
-        let grupoMaior = null, maisHoras = 0;
-        for (const grupo of grupos) {
-          for (const item of grupo) {
-            if (item.horas > maisHoras) {
-              grupoMaior = grupo;
-              maisHoras = item.horas;
-            }
-          }
-        }
-        if (grupoMaior) {
-          semData.forEach((item) => grupoMaior.push(item));
-        } else {
-          grupos.push(semData);
-        }
-      }
-      grupos.forEach((grupo) => {
-        // Empate: fica a origem mais forte (registro importado antes de registrada por você e do pincel).
-        const peso = { importado: 0, declarado: 1, pincel: 2 };
-        const maior = grupo.reduce((a, b) => (a.horas > b.horas || (a.horas === b.horas && (peso[a.origem] ?? 0) <= (peso[b.origem] ?? 0)) ? a : b));
-        confirmadas.push(maior);
-        if (grupo.length < 2) return;
-        codigosDuvidosos.add(code);
-        aConfirmar += grupo.reduce((soma, a) => soma + a.horas, 0) - maior.horas;
-      });
-    }
-    return { confirmadas, aConfirmar, codigosDuvidosos };
+    return G.regras.equivalencias.resumoExtensao(itens);
   }
 
   function totais(extensao = resumoExtensao()) {
@@ -242,51 +195,9 @@
   }
 
   // Distribui as disciplinas feitas/planejadas pelos blocos genéricos ("Atividades Acad. Optativas" etc.)
-  function preenchimentoBlocos() {
-    const filas = {};
-    new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)]).forEach((code) => {
-      if (S.M.curr[code] || S.M.consumidas.has(code) || S.M.origensDispensa.has(code)) return;
-      const i = S.M.info(code); if (!i) return;
-      const s = statusDe(code); if (!(concluido(s) || emCurso(s))) return;
-      if (i.category == 5 && s === "aprovado") return;
-      (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s, f: FORCA[s] });
-    });
-    // Pedida de pedido pendente: preenche o bloco depois das aprovadas, previstas e planejadas (PC-20).
-    Object.keys(S.M.pendEq).forEach((code) => {
-      if (S.M.curr[code] || S.M.consumidas.has(code) || statusDe(code) !== "analise") return;
-      const i = S.M.info(code); if (!i || i.category == 5) return;
-      (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s: "analise", f: FORCA.analise });
-    });
-    resumoExtensao().confirmadas.forEach((a) => {
-      (filas[5] = filas[5] || []).push({ code: a.historico ? a.code : null, name: a.nome, v: a.horas, s: "aprovado", f: FORCA.aprovado });
-    });
-    getExt().forEach((a) => {
-      const h = Number(a.horas) || 0;
-      if (h && a.status !== "validada") (filas[5] = filas[5] || []).push({ code: null, name: a.nome || a.code || "atividade", v: h, s: "planejado", f: FORCA.planejado });
-    });
-    for (const k in S.creditosManuais) {
-      const v = Number(S.creditosManuais[k]) || 0;
-      if (v) (filas[k] = filas[k] || []).push({ code: null, name: "créditos manuais", v, s: "aprovado", f: 5 });
-    }
-    for (const k in filas) filas[k].sort((a, b) => b.f - a.f);
-    const fill = {};
-    S.M.grade.slice().sort((a, b) => a.semester - b.semester || a.idx - b.idx).forEach((c) => {
-      if (c.code) return;
-      const fila = filas[c.category] || [];
-      const f = { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
-      let livre = c.credits;
-      while (livre > 0 && fila.length) {
-        const x = fila[0];
-        const usa = Math.min(livre, x.v);
-        if (x.s === "aprovado") f.ok += usa; else if (x.s === "previsto") f.prev += usa; else if (x.s === "analise") f.analise += usa; else f.plan += usa;
-        if (!x.usado) { f.nomes.push(x); x.usado = true; }
-        x.v -= usa; livre -= usa;
-        if (x.v <= 0) fila.shift();
-      }
-      fill[c.idx] = f;
-    });
-    return fill;
-  }
+  const preenchimentoBlocos = () => G.regras.equivalencias.preenchimentoBlocos({ m: S.M,
+    codigos: [...Object.keys(S.M.regs), ...Object.keys(S.marcacoes)], statusDe,
+    confirmadas: resumoExtensao().confirmadas, extensao: getExt(), creditosManuais: S.creditosManuais });
 
   // ---------- Vista: Equivalências & Extensão ----------
   const semAtual = () => { const d = new Date(); return d.getFullYear() * 2 + (d.getMonth() < 6 ? 0 : 1); };

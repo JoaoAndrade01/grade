@@ -102,7 +102,7 @@
     })).join("");
     for (const k of ["2", "4", "3", "5"]) {
       // A pedida de um pedido pendente sai do "sem período": fica na coluna "Pedidos de equivalência" (PC-20).
-      const T = tot[k]; const resta = T.total - T.ok - T.prev - T.plan - T.analise;
+      const T = tot[k]; const resta = G.regras.equivalencias.restaAAlocar(T);
       if (resta > 0) cards += card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
     }
     html += colunaPedidos();
@@ -112,12 +112,12 @@
 
   /** Coluna "Pedidos de equivalência": um cartão por pedida "a pedir"/"em análise"; some quando não há nenhuma (PC-20). */
   function colunaPedidos() {
-    const pedidas = Object.keys(S.M.pendEq).filter((code) => statusDe(code) === "analise" && S.M.info(code)).sort();
+    const E = G.regras.equivalencias;
+    const pedidas = E.pedidasPendentes(S.M, statusDe);
     if (!pedidas.length) return "";
-    let cr = 0;
+    const cr = E.creditosEmAnalise(S.M, pedidas);
     const cards = pedidas.map((code) => {
       const e = S.M.pendEq[code], i = S.M.info(code), v = valorCat(i);
-      if (i.category != 5) cr += v;
       return card({ code, name: i.name, cat: i.category, status: "analise",
         meta: metaDe(code, v, i.category) + (CATS[i.category] ? ` · ${CATS[i.category].nome}` : ""),
         sub: `${esc(e.status || "a pedir")} · com ${cursadasDe(e).map((c) => esc(c.code)).join(" + ")}` });
