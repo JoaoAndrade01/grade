@@ -418,11 +418,13 @@ cadeia(v) = maior cadeia(p) dos pré-requisitos + [v]   (com memória)</pre>
   function difere(a, b, caminho = "", out = []) {
     if (out.length >= 6) return out;
     if (JSON.stringify(canon(a)) === JSON.stringify(canon(b))) return out;
-    if (a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)) {
+    if (mesmoTipoDeObjeto(a, b)) {
       new Set([...Object.keys(a), ...Object.keys(b)]).forEach((k) => difere(a[k], b[k], Array.isArray(a) ? `${caminho}[${k}]` : `${caminho}.${k}`, out));
     } else out.push({ caminho: caminho || "(raiz)", js: a, py: b });
     return out;
   }
+  /** Os dois são objetos, ou os dois são listas: a comparação desce campo a campo. */
+  const mesmoTipoDeObjeto = (a, b) => !!(a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b));
   const CENARIOS = {
     real: { rot: "Real: as duas implementações como estão", sim: false },
     regra: { rot: "Simulado: divergência de regra (o JavaScript passa a tratar RM como aprovado)", sim: true },
