@@ -12,22 +12,12 @@
 (() => {
   "use strict";
   const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
-  const { $, esc, fmt, rotulo, anuncia, CATS, GRUPOS_OPT, ICONE_GRUPO, ROTULO, cursadasDe, concluido, emCurso, save,
-    statusDe, periodoDe, faltamHoje, paridade, ofertaDe, seloGuia, textoPresenca, paridadesOferta, ativa, chocaCom,
+  const { $, esc, fmt, rotulo, anuncia, CATS, GRUPOS_OPT, ICONE_GRUPO, ROTULO, cursadasDe, concluido, save,
+    statusDe, periodoDe, paridade, ofertaDe, seloGuia, textoPresenca, paridadesOferta, ativa, chocaCom,
     valorCat, totais, notaRA20, metaDe, botaoAceso, render } = G;
 
   // ---------- Vista: Optativas ----------
-  function situacaoOpt(i) {
-    const s = statusDe(i.code);
-    if (concluido(s)) return { cls: "feita", txt: `${ROTULO[s]}${periodoDe(i.code, concluido).length ? " em " + periodoDe(i.code, concluido).pop() : ""}` };
-    if (emCurso(s)) return { cls: "plan", txt: `${ROTULO[s]} em ${periodoDe(i.code, emCurso).pop()}` };
-    if (s === "analise") { const e = S.M.pendEq[i.code]; return { cls: "plan", txt: `Equivalência ${e.status || "a pedir"} (com ${cursadasDe(e).map((c) => c.code).join(" + ")})` }; }
-    const f = faltamHoje(i);
-    if (!f.length) return { cls: "livre", txt: "Liberada" };
-    const futuros = f.filter((r) => emCurso(statusDe(r)));
-    if (futuros.length === f.length) return { cls: "breve", txt: `Libera após ${f.map((r) => `${r} (${periodoDe(r, emCurso).pop()})`).join(", ")}` };
-    return { cls: "bloq", txt: `Falta ${f.join(", ")}` };
-  }
+  const situacaoOpt = (i) => G.regras.optativas.situacao(i, { statusDe, periodoDe, pedido: (code) => S.M.pendEq[code], rotulo: ROTULO, cursadasDe });
 
   function renderOptativas() {
     if (!S.M.catalogo.length) return `<div class="sem-perfil"><h2>Sem catálogo de optativas</h2><p>Inclua <code>js/optativas.js</code> com <code>window.optativas[${S.M.cursoId}]</code>.</p></div>`;
@@ -43,16 +33,8 @@
       if (!of) return { of: null };
       return { of, choques: chocaCom(of, alvo, code) };
     };
-    const itens = lista.map((o) => S.M.info(o.code)).filter((i) => {
-      if (S.filtros.prefixo && !i.code.startsWith(S.filtros.prefixo)) return false;
-      if (S.filtros.ativas && S.M.ref && !ativa(i.code) && !concluido(statusDe(i.code)) && !emCurso(statusDe(i.code))) return false;
-      if (q && !(i.name.toLowerCase().includes(q) || i.code.toLowerCase().includes(q))) return false;
-      const s = statusDe(i.code);
-      if (S.filtros.ocultarFeitas && concluido(s)) return false;
-      if (S.filtros.liberadas && !concluido(s) && !emCurso(s) && faltamHoje(i).length) return false;
-      if (S.filtros.cabe && alvo) { const e = encaixe(i.code); if (!e.of || e.choques.length) return false; }
-      return true;
-    });
+    const ctxFiltro = { statusDe, temRef: !!S.M.ref, ativa, q, alvo, encaixe };
+    const itens = lista.map((o) => S.M.info(o.code)).filter((i) => G.regras.optativas.passaFiltros(i, S.filtros, ctxFiltro));
     // "Todas acesas" só tira o esmaecimento das inativas: habilitado quando há uma inativa na lista (inclusive as
     // cursadas e planejadas que "só ativas" mantém); desabilitado, a preferência fica guardada.
     const temInativa = !!S.M.ref && itens.some((i) => !paridadesOferta(i.code).length);

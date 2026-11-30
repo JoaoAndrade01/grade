@@ -12,7 +12,7 @@
   "use strict";
   const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
   const { $, esc, decimal, fmt, rotulo, ROTULO, concluido, save, focoAtivo, statusPerfil, statusDe, tagDe, notaDe,
-    periodoDe, guiaDe, PRESENCA, seloGuia, resumoExtensao, preenchimentoBlocos, textoAConfirmar, metaDe,
+    periodoDe, guiaDe, textoPresenca, seloGuia, resumoExtensao, preenchimentoBlocos, textoAConfirmar, metaDe,
     situacaoOrigem, ORIGEM_DECL, ESTADO_DO_STATUS, ICONE_MARCACAO, ICONE_DECLARADA, nomeDoCartao, card, coluna,
     botaoAceso, render } = G;
   S.ferrAberto = false;            // painel ⋯ das ferramentas (Minimalista), só nesta visita
@@ -32,7 +32,7 @@
     const extras = [
       ver.codigo ? esc(metaDe(c.code, c.credits, c.category)) : "",
       ver.dificuldade && g && g.nivel ? seloGuia(c.code, true) : "",
-      ver.presenca && g && g.presenca ? esc(PRESENCA[g.presenca]) : "",
+      ver.presenca && g && g.presenca ? esc(textoPresenca(c.code)) : "",
     ].filter(Boolean).join(" · ");
     const prot = G.protegida(c.code);
     const exp = S.seletorECI && window.ECI.tem(c.code);

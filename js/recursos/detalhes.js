@@ -13,8 +13,8 @@
   "use strict";
   const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
   const { $, esc, chaveFoco, preservaFoco, focaTitulo, CATS, GRUPOS_OPT, ROTULO, semIdx, anoDoBloco, concluido, save,
-    getDecl, aprovacaoManual, fonteDe, statusDe, tagDe, requisitosPorMarcacao, requisitosPorDeclarada, guiaDe,
-    PRESENCA, avisoOferta, valorCat, preenchimentoBlocos, semAtual, notaRA20, notaHtml, metaDe, ORIGEM_DECL,
+    getDecl, aprovacaoManual, fonteDe, statusDe, tagDe, requisitosPorMarcacao, requisitosPorDeclarada,
+    avisoOferta, valorCat, preenchimentoBlocos, semAtual, notaRA20, notaHtml, metaDe, ORIGEM_DECL,
     ICONE_DECLARADA, iconeEstado, render } = G;
   function linhaCurso(code, requisito = false) {
     const i = S.M.info(code), s = statusDe(code);
@@ -68,15 +68,15 @@
           return lst.length ? `<ul class="lista avisos-det">${lst.map(([n, a]) => `<li class="aviso-oferta">${esc(n)}: ${esc(a.texto)}</li>`).join("")}</ul>${notaHtml(notaRA20())}` : "";
         })()}
         ${(() => {
-          const g = guiaDe(code); if (!g) return "";
-          const n = g.nivel ? S.M.guia.niveis[g.nivel] : null;
+          const g = G.regras.optativas.dadosGuia(S.M.guia, code); if (!g) return "";
+          const n = g.nivel;
           return `<h4>Guia dos alunos</h4><div class="guia">
             ${n ? `<p><b>${n.emoji} ${esc(n.nome)}</b> — ${esc(n.texto)}</p>` : ""}
-            ${g.presenca ? `<p>👤 ${esc(PRESENCA[g.presenca])}</p>` : ""}
+            ${g.presenca ? `<p>👤 ${esc(g.presenca)}</p>` : ""}
             ${g.descricao ? `<p>${esc(g.descricao)}</p>` : ""}
             ${g.avaliacao ? `<p><b>Avaliação:</b> ${esc(g.avaliacao)}</p>` : ""}
             ${g.dicas ? `<p><b>Dicas:</b> ${esc(g.dicas)}</p>` : ""}
-            <p class="dica">Fonte: ${esc(S.M.guia.fonte || "")}. Opinião geral de alunos — não tome como lei.</p></div>`;
+            <p class="dica">Fonte: ${esc(g.fonte)}. Opinião geral de alunos — não tome como lei.</p></div>`;
         })()}
         ${hist ? `<h4>Histórico</h4><ul class="lista">${hist}</ul>` : ""}
         ${i.req.length ? `<h4>Pré-requisitos</h4><ul class="lista">${i.req.map((r) => linhaCurso(r, true)).join("")}</ul>` : ""}

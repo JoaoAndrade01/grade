@@ -101,20 +101,19 @@
       .concat(i.coreq.filter((r) => !requisitoCumprido(r, semestre, true)).map((r) => `Co-requisito ${r} não cumprido até este período`));
   }
   // Para o catálogo: requisitos que faltam hoje (aprovado/previsto contam)
-  const faltamHoje = (i) => i.req.filter((r) => !concluido(statusDe(r)));
+  const faltamHoje = (i) => G.regras.optativas.faltamHoje(i, statusDe);
 
   // Horários de referência (js/horarios.js) conforme a paridade do semestre ("/1" ímpar, "/2" par)
   const paridade = (nome) => G.regras.horariosChoques.paridade(nome);
   const ofertaDe = (code, nome) => G.regras.horariosChoques.ofertaDe(S.M.ref, code, nome);
   // Guia (dificuldade/presença/comentários)
-  const guiaDe = (code) => (S.M.guia && S.M.guia.disciplinas && S.M.guia.disciplinas[code]) || null;
-  const PRESENCA = { com: "com presença", sem: "sem presença", depende: "presença: depende" };
+  const guiaDe = (code) => G.regras.optativas.guiaDe(S.M.guia, code);
   function seloGuia(code, curto) {
     const g = guiaDe(code); if (!g || !g.nivel) return "";
     const n = S.M.guia.niveis[g.nivel];
-    return `<span class="nivel" title="${esc(n.nome)}: ${esc(n.texto)}${g.presenca ? " · " + esc(PRESENCA[g.presenca]) : ""}">${n.emoji}${curto ? "" : " " + esc(n.nome)}</span>`;
+    return `<span class="nivel" title="${esc(n.nome)}: ${esc(n.texto)}${g.presenca ? " · " + esc(textoPresenca(code)) : ""}">${n.emoji}${curto ? "" : " " + esc(n.nome)}</span>`;
   }
-  const textoPresenca = (code) => { const g = guiaDe(code); return g && g.presenca ? PRESENCA[g.presenca] : ""; };
+  const textoPresenca = (code) => G.regras.optativas.textoPresenca(S.M.guia, code);
 
   // Eletiva "ativa" = tem turma na referência (Notion) em algum semestre
   const paridadesOferta = (code) => G.regras.horariosChoques.paridadesOferta(S.M.ref, code);
@@ -310,7 +309,7 @@
   const textoAConfirmar = (T5) => (T5 && T5.aConfirmar ? `+${fmt(T5.aConfirmar)} h a confirmar` : "");
   Object.assign(G, { getEq, getExt, getDecl, setLista, montaModelo, semestreDoRegistro, statusPerfil, tagPorId,
     statusDaTag, aprovacaoManual, fonteDe, statusDe, tagDe, notaDe, periodoDe, requisitoCumprido,
-    requisitosPorMarcacao, requisitosPorDeclarada, avisos, faltamHoje, paridade, ofertaDe, guiaDe, PRESENCA,
+    requisitosPorMarcacao, requisitosPorDeclarada, avisos, faltamHoje, paridade, ofertaDe, guiaDe,
     seloGuia, textoPresenca, paridadesOferta, avisoOferta, ativa, chocaCom, valorCat, resumoExtensao, totais,
     preenchimentoBlocos, semAtual, numerosLivreEscolha, NOTA_RA13, NOTA_RA09, NOTA_RA19, notaRA20, notaHtml,
     textoAConfirmar });
