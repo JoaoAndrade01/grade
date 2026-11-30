@@ -162,6 +162,19 @@
     mostraPainel();
   }
 
+  /** Linha da confirmação pelo SIGA de uma aprovação registrada (ou da divergência de semestre). */
+  function htmlConfirmacaoSiga(d, c) {
+    if (!c) return "";
+    if (c.diverge) return `<p class="alerta" role="note">Você registrou ${esc(d.semestre)}; o SIGA traz ${esc(c.nome)}. Vale o SIGA.</p>`;
+    return `<p class="det-meta">Confirmada pelo SIGA${c.nome ? ` em ${esc(c.nome)}` : ""}${c.via && /dispensa|equival/.test(c.via) ? " como dispensa ou equivalência" : ""}. Fica guardada, fora da conta.</p>`;
+  }
+  /** Linhas das notas do SIGA (reprovação anterior) e do BOA (em curso) sobre uma aprovação registrada. */
+  function htmlNotasSiga(n) {
+    return [
+      n && n.tipo === "reprovacao-antes" ? `<p class="det-meta">O SIGA traz reprovação em ${esc(n.nome)}. Sua aprovação registrada ainda não aparece no Histórico.</p>` : "",
+      n && n.tipo === "cursando" ? `<p class="det-meta">O BOA mostra a disciplina em curso${n.nome ? ` em ${esc(n.nome)}` : ""}.</p>` : "",
+    ];
+  }
   /** Seção "Aprovação registrada por você" do detalhe: o registro, a confirmação pelo SIGA e as divergências. */
   function htmlDeclarada(code) {
     const d = getDecl().find((x) => x.code === code);
@@ -171,11 +184,9 @@
     const linhas = [
       `<p class="det-meta">${iconeEstado(ICONE_DECLARADA)} Registrada por você${d.registradoEm ? ` em ${esc(d.registradoEm)}` : ""} · ${d.semestre ? `semestre ${esc(d.semestre)}` : "semestre não informado"}. Não é registro do SIGA.</p>`,
       futuro ? `<p class="alerta">O semestre informado (${esc(d.semestre)}) é posterior ao atual. Confira.</p>` : "",
-      c && c.diverge ? `<p class="alerta" role="note">Você registrou ${esc(d.semestre)}; o SIGA traz ${esc(c.nome)}. Vale o SIGA.</p>`
-        : c ? `<p class="det-meta">Confirmada pelo SIGA${c.nome ? ` em ${esc(c.nome)}` : ""}${c.via && /dispensa|equival/.test(c.via) ? " como dispensa ou equivalência" : ""}. Fica guardada, fora da conta.</p>` : "",
+      htmlConfirmacaoSiga(d, c),
       k ? `<p class="alerta" role="note">O SIGA traz reprovação em ${esc(k.nome)}, no semestre ou depois da aprovação que você registrou. Ela não conta até você editar o semestre ou remover o registro.</p>` : "",
-      n && n.tipo === "reprovacao-antes" ? `<p class="det-meta">O SIGA traz reprovação em ${esc(n.nome)}. Sua aprovação registrada ainda não aparece no Histórico.</p>` : "",
-      n && n.tipo === "cursando" ? `<p class="det-meta">O BOA mostra a disciplina em curso${n.nome ? ` em ${esc(n.nome)}` : ""}.</p>` : "",
+      ...htmlNotasSiga(n),
     ];
     return `<section class="det-declarada" aria-label="Aprovação registrada por você"><h4>Aprovação registrada por você</h4>${linhas.join("")}
       <label class="rotulo" for="decl-semestre">Semestre da aprovação <span class="opcional">opcional</span></label>
@@ -241,16 +252,20 @@
   function reabreDetalhes() {
     return preservaFoco(reabreDetalhes0, () => { focaPainel(); return document.activeElement; });
   }
+  /** Painéis que não são detalhes de disciplina ou bloco: reabrem pela própria função. */
+  const REABRE = { tags: () => G.abreEditorTags(), importar: () => G.abreImportador(),
+    privacidade: () => G.abrePrivacidade(), referencias: () => G.abreReferencias() };
+  /** Alvo de abreDetalhes guardado no painel (ver guardaAlvoCurso). */
+  function alvoGuardado(box) {
+    const t = box.dataset.alvo.slice(0, 1), v = box.dataset.alvo.slice(2);
+    return t === "c" ? { code: v, periodo: box.dataset.periodo || null, reg: box.dataset.reg ? +box.dataset.reg : null,
+      status: box.dataset.status || null, transferida: box.dataset.transferida === "1", declarada: box.dataset.declarada === "1" } : { idx: v };
+  }
   function reabreDetalhes0() {
     const box = $("#detalhes");
     if (box.hidden || !box.dataset.alvo) return;
-    if (box.dataset.alvo === "tags") return G.abreEditorTags();
-    if (box.dataset.alvo === "importar") return G.abreImportador();
-    if (box.dataset.alvo === "privacidade") return G.abrePrivacidade();
-    if (box.dataset.alvo === "referencias") return G.abreReferencias();
-    const t = box.dataset.alvo.slice(0, 1), v = box.dataset.alvo.slice(2);
-    abreDetalhes(t === "c" ? { code: v, periodo: box.dataset.periodo || null, reg: box.dataset.reg ? +box.dataset.reg : null,
-      status: box.dataset.status || null, transferida: box.dataset.transferida === "1", declarada: box.dataset.declarada === "1" } : { idx: v });
+    if (Object.prototype.hasOwnProperty.call(REABRE, box.dataset.alvo)) return REABRE[box.dataset.alvo]();
+    abreDetalhes(alvoGuardado(box));
   }
   G.acoes.naCadeia("painel:click", 100, (ev, t) => {
     const el = t.closest(".card");
