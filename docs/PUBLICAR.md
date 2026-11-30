@@ -147,12 +147,12 @@ que essa é a origem configurada.
 ## 7. Tag e release
 
 Com a publicação conferida, registre a versão: uma **tag anotada** no hash aprovado e uma **release** no GitHub com as
-notas de [MUDANCAS.md](MUDANCAS.md). A versão vigente é a `v2.1.0`, já publicada com a tag no hash verificado
-`f3c78f5ff3b0683b79b0e06bb08353d3437817d9` ([registro](PLANO-DE-TESTE.md#candidato-da-v210)). Para a próxima, troque
+notas de [MUDANCAS.md](MUDANCAS.md). A versão vigente é a `v2.1.1`, já publicada com a tag no hash verificado
+`39b453b5aefc61640798eefbab8a2c79af43289c` ([registro](PLANO-DE-TESTE.md#candidato-da-v211)). Para a próxima, troque
 `<versão>` pelo número novo, o mesmo que o rodapé mostra:
 
 ```powershell
-$versao = '<versão>'   # por exemplo, v2.1.1
+$versao = '<versão>'   # por exemplo, v2.1.2
 git tag -a $versao $shaAprovado -m "Grade ECI $versao"
 git push origin $versao
 ```

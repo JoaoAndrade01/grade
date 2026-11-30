@@ -261,11 +261,12 @@ repositório segue este plano.
 
 **Último hash validado.** Anote a cada publicação o hash completo que passou pela lista de verificação. Só um hash desta
 tabela serve de ponto de volta. Para os dados de referência, só serve um par que passou pelo validador. O **ponto de
-volta validado vigente é a v2.1.0**, na primeira linha.
+volta validado vigente é a v2.1.1**, na primeira linha; o anterior é a v2.1.0.
 
 | Hash completo | Data | Resultado da verificação |
 | --- | --- | --- |
-| `f3c78f5ff3b0683b79b0e06bb08353d3437817d9` | 2026-11-27 | **Vigente.** Candidato da v2.1.0 verificado e publicado com a tag `v2.1.0` no mesmo hash: resultado em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato) |
+| `39b453b5aefc61640798eefbab8a2c79af43289c` | 2026-11-30 | **Vigente.** Candidato da v2.1.1 verificado e publicado com a tag `v2.1.1` no mesmo hash: resultado em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato) |
+| `f3c78f5ff3b0683b79b0e06bb08353d3437817d9` | 2026-11-27 | **Anterior.** Candidato da v2.1.0 verificado e publicado com a tag `v2.1.0` no mesmo hash: resultado em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato) |
 | `ad60477607747f4e835776110aaf869bf5e00c22` | 2026-11-26 | Candidato da v2.0.0 verificado. A tag `v2.0.0` foi para `26403e7bbf22e6ea11a586e192bf201db52ae5d2`, que difere deste hash no app, no importador e no kit, sem verificação registrada naquele hash ([PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#8-resultado-por-candidato)). Não use como ponto de volta para a v2.0.0 publicada |
 
 **Como agir** (sempre por commit novo; **nunca** reescreva a `master` com `git push --force`):
