@@ -90,7 +90,7 @@ Confira:
 
 - a Grade abre no modo Clássico, só com o seletor "Clássico | Planejador" e o botão de tema no topo, e o aviso no
   rodapé; a engrenagem de Configurações aparece no Planejador;
-- o rodapé mostra a versão a publicar (hoje, `v2.1.0`) e a data de conferência do currículo;
+- o rodapé mostra a versão a publicar (hoje, `v2.1.1`) e a data de conferência do currículo;
 - em **F12 → Rede**, o app carrega os recursos do próprio site, sem buscar `perfil/perfil.js` e sem erro 404;
 - no Planejador, **Configurações → Referências** abre os links certos;
 - **A ECI por trás da Grade** funciona sem perfil;
@@ -147,12 +147,12 @@ que essa é a origem configurada.
 ## 7. Tag e release
 
 Com a publicação conferida, registre a versão: uma **tag anotada** no hash aprovado e uma **release** no GitHub com as
-notas de [MUDANCAS.md](MUDANCAS.md). A versão vigente é a `v2.1.0`, já publicada com a tag no hash verificado
-`f3c78f5ff3b0683b79b0e06bb08353d3437817d9` ([registro](PLANO-DE-TESTE.md#candidato-da-v210)). Para a próxima, troque
+notas de [MUDANCAS.md](MUDANCAS.md). A versão vigente é a `v2.1.1`, já publicada com a tag no hash verificado
+`39b453b5aefc61640798eefbab8a2c79af43289c` ([registro](PLANO-DE-TESTE.md#candidato-da-v211)). Para a próxima, troque
 `<versão>` pelo número novo, o mesmo que o rodapé mostra:
 
 ```powershell
-$versao = '<versão>'   # por exemplo, v2.1.1
+$versao = '<versão>'   # por exemplo, v2.1.2
 git tag -a $versao $shaAprovado -m "Grade ECI $versao"
 git push origin $versao
 ```

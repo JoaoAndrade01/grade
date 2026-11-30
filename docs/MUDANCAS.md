@@ -4,6 +4,43 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
+## v2.1.1 — Pedidos de equivalência no plano
+
+Publicada em 2026-11-30, com a tag `v2.1.1`; as notas da release vão de "O que mudou" até "Limitações conhecidas". Os
+perfis e as preferências salvos na v2.1.0 continuam valendo.
+
+### O que mudou para quem usa
+
+- **Pedidos de equivalência no plano.** Uma pedida "a pedir" ou "em análise" agora aparece no estado Equivalência
+  pedida: numa coluna nova da Linha do tempo, "Pedidos de equivalência" (some quando não há pedido), no bloco genérico
+  da Grade e num trecho "Em análise" da barra do topo. Ela sai do "faltam N cr sem período" e de "Não planejada", sem
+  virar Planejada. Na legenda da barra, "Prevista" e "Em análise" só aparecem quando passam de zero (PC-20).
+- **Página de funcionalidades.** [`funcionalidades.html`](../funcionalidades.html) mostra as principais funções em
+  clipes curtos, com dados fictícios. É uma página à parte: não lê nem grava o armazenamento do navegador.
+
+### Limitações conhecidas
+
+- As limitações da v2.1.0 continuam valendo.
+
+### Para quem contribui
+
+O kit de interface passa a 158 cenários por `file://` e 159 por HTTP, com o caso 10i (RF-10). A cópia pública do
+executor aceita os clipes `.webm` de `static/funcionalidades/`. A decisão nova é PC-20 ([DECISOES.md](DECISOES.md)).
+
+### Documentação depois da v2.1.0
+
+- **Registro da verificação.** O resultado do candidato da v2.1.0 (`f3c78f5`) está no
+  [plano de teste](PLANO-DE-TESTE.md#candidato-da-v210), e esse hash é o ponto de volta vigente
+  ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)). O registro da v2.0.0 foi corrigido: a tag `v2.0.0` aponta para
+  `26403e7`, que difere do hash verificado (`ad60477`) também em código.
+- **Privacidade.** O armazenamento do navegador é separado por origem, não por caminho. No GitHub Pages, os sites da
+  mesma conta compartilham a origem. Passa a constar como limitação conhecida
+  ([PRIVACIDADE.md](PRIVACIDADE.md#limitação-conhecida-armazenamento-por-origem)).
+- **Métricas.** Nova linha de base de complexidade, medida em `f3c78f5` e com `js/progresso.js` e `js/conquistas.js`
+  ([MANUTENCAO.md](MANUTENCAO.md#métricas)).
+
+---
+
 ## v2.1.0 — Clássico para pintar, Trilha ao segurar e aba Conquistas
 
 A data de publicação é a da release `v2.1.0` no GitHub, que usa o texto de "O que mudou" até "Limitações conhecidas"
@@ -68,27 +105,6 @@ como notas. Os perfis e as preferências salvos na v2.0.0 continuam valendo.
 O helper `abre()` dos testes ganhou `modo=` (padrão Planejador; os cenários do Clássico pedem `modo="classico"`). O kit
 de interface passa a 157 cenários por `file://` e 158 por HTTP ([testes/README.md](../testes/README.md)). As decisões
 novas são PC-15 a PC-19 ([DECISOES.md](DECISOES.md)).
-
-### Depois da publicação
-
-Ainda sem versão nova; a publicada continua a da tag `v2.1.0`.
-
-- **Pedidos de equivalência no plano.** Uma pedida "a pedir" ou "em análise" agora aparece no estado Equivalência
-  pedida: numa coluna nova da Linha do tempo, "Pedidos de equivalência" (some quando não há pedido), no bloco genérico
-  da Grade e num trecho "Em análise" da barra do topo. Ela sai do "faltam N cr sem período" e de "Não planejada", sem
-  virar Planejada. Na legenda da barra, "Prevista" e "Em análise" só aparecem quando passam de zero (PC-20). O kit de
-  interface passa a 167 cenários por `file://` e 168 por HTTP.
-- **Página de funcionalidades.** [`funcionalidades.html`](../funcionalidades.html) mostra as principais funções em
-  clipes curtos, com dados fictícios. É uma página à parte: não lê nem grava o armazenamento do navegador.
-- **Registro da verificação.** O resultado do candidato da v2.1.0 (`f3c78f5`) está no
-  [plano de teste](PLANO-DE-TESTE.md#candidato-da-v210), e esse hash é o ponto de volta vigente
-  ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)). O registro da v2.0.0 foi corrigido: a tag `v2.0.0` aponta para
-  `26403e7`, que difere do hash verificado (`ad60477`) também em código.
-- **Privacidade.** O armazenamento do navegador é separado por origem, não por caminho. No GitHub Pages, os sites da
-  mesma conta compartilham a origem. Passa a constar como limitação conhecida
-  ([PRIVACIDADE.md](PRIVACIDADE.md#limitação-conhecida-armazenamento-por-origem)).
-- **Métricas.** Nova linha de base de complexidade, medida em `f3c78f5` e com `js/progresso.js` e `js/conquistas.js`
-  ([MANUTENCAO.md](MANUTENCAO.md#métricas)).
 
 ---
 

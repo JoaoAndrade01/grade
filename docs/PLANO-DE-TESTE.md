@@ -277,10 +277,31 @@ candidato; um item que falha volta a verificação ao começo com um novo hash.
 
 Um registro curto por candidato; a lista da seção 7 consulta este registro. O mais recente vem primeiro.
 
+### Candidato da v2.1.1
+
+**Hash verificado: `39b453b5aefc61640798eefbab8a2c79af43289c`**, o mesmo da tag `v2.1.1`. Conferido em 2026-11-30, no
+Windows 11 (10.0.26300). É o **ponto de volta validado vigente** ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)).
+
+| Campo | Valor |
+| --- | --- |
+| Hash do app | `39b453b5aefc61640798eefbab8a2c79af43289c` (tag `v2.1.1`) |
+| SHA-256 da suíte e das fixtures | `4d1459fdcaa54aa8b083c679c350962377f85207a4c7033be773167b010e203d` |
+| Versões | Chromium 159.0.8154.6, Python 3.12.10, Node 26.13.1 |
+| Matriz | Chromium: `file://` 158/158 e HTTP 159/159, zero eventos inesperados, com o caso 10i (PC-20). Firefox e WebKit não foram repetidos neste hash |
+| Ensaio de publicação sob `/grade/` | ok (caso P, Chromium por HTTP) |
+| Paridade e oráculos | Paridade do importador: 6/6. Oráculos (`importador.py`): 27/27 |
+| Validador RF-17 | `referencia_casos.py` 80/80 |
+| Regras do cálculo (Node) | `node testes/progresso.js` 44/44 |
+| Site publicado | *pages build and deployment* concluído com sucesso no mesmo hash |
+| Aceite | Candidato **verificado** e publicado como `v2.1.1` |
+
+**Limitações conhecidas do candidato.** As da v2.1.0 (abaixo) continuam valendo. Neste hash, a matriz rodou só no
+Chromium; Firefox e WebKit ficaram com a última execução completa, da v2.1.0.
+
 ### Candidato da v2.1.0
 
 **Hash verificado: `f3c78f5ff3b0683b79b0e06bb08353d3437817d9`**, o mesmo da tag `v2.1.0`. Verificado em 2026-11-27.
-É o **ponto de volta validado vigente** ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)).
+Foi o ponto de volta validado até a v2.1.1; hoje é o **anterior** ([MANUTENCAO.md](MANUTENCAO.md#plano-de-reversão)).
 
 | Campo | Valor |
 | --- | --- |
@@ -359,7 +380,7 @@ git diff --stat ad60477607747f4e835776110aaf869bf5e00c22 26403e7bbf22e6ea11a586e
 ```
 
 A verificação desta seção vale para `ad60477`. Não há registro dela repetida sobre `26403e7` neste documento. Por isso
-`ad60477` não é o código da v2.0.0 publicada. O ponto de volta validado vigente é a v2.1.0 (registro acima).
+`ad60477` não é o código da v2.0.0 publicada. O ponto de volta validado vigente é a v2.1.1 (registro acima).
 
 **Limitações conhecidas do candidato.** As cinco exceções do validador foram conferidas no Notion em 2026-11-26
 (ver [MANUTENCAO.md](MANUTENCAO.md)); leitor de tela real, Safari no Mac e iPhone real não foram verificados; as
