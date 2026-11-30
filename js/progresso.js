@@ -263,11 +263,7 @@
       const aprovadas = rs.filter((r) => r.status === "aprovado");
       if (aprovadas.length) {
         // Vale o SIGA. O bloco de transferidas é confirmação: compara-se só com `aprovadaEm`, quando houver (A8).
-        const r = aprovadas[aprovadas.length - 1];
-        const p = periodos[r.pi];
-        const doSiga = sem(r) ?? (p && anoDoBloco(p.nome) != null ? semIdx(r.aprovadaEm) : null);
-        confirmadas[d.code] = { semestre: doSiga, nome: doSiga != null ? nomeDoSemestre(doSiga) : p ? p.nome : null, via: r.via || null,
-          diverge: informado != null && doSiga != null && doSiga !== informado };
+        confirmadas[d.code] = confirmacaoDoSiga(aprovadas[aprovadas.length - 1], informado, periodos);
         return;
       }
       const reprov = rs.filter((r) => r.status === "reprovado" && sem(r) != null);
@@ -277,15 +273,27 @@
         conflitos[d.code] = { semestre: s, nome: nomeDoSemestre(s) };
         return;
       }
-      if (reprov.length) {
-        const s = Math.max(...reprov.map(sem));
-        notas[d.code] = { tipo: "reprovacao-antes", semestre: s, nome: nomeDoSemestre(s) };
-      }
-      const cur = rs.find((r) => r.status === "cursando");
-      if (cur && !notas[d.code]) notas[d.code] = { tipo: "cursando", semestre: sem(cur), nome: periodos[cur.pi] ? periodos[cur.pi].nome : null };
+      anotaDeclarada(d.code, rs, reprov, notas, periodos);
       ativas.push(d);
     });
     return { ativas, confirmadas, conflitos, notas };
+  }
+  /** Confirmação de uma declarada pela aprovação importada `r` (vale o SIGA). */
+  function confirmacaoDoSiga(r, informado, periodos) {
+    const p = periodos[r.pi];
+    const doSiga = semestreDoRegistro(r, periodos) ?? (p && anoDoBloco(p.nome) != null ? semIdx(r.aprovadaEm) : null);
+    return { semestre: doSiga, nome: doSiga != null ? nomeDoSemestre(doSiga) : p ? p.nome : null, via: r.via || null,
+      diverge: informado != null && doSiga != null && doSiga !== informado };
+  }
+  /** Nota de uma declarada que conta: a reprovação anterior ou, sem ela, o curso em andamento. */
+  function anotaDeclarada(code, rs, reprov, notas, periodos) {
+    const sem = (r) => semestreDoRegistro(r, periodos);
+    if (reprov.length) {
+      const s = Math.max(...reprov.map(sem));
+      notas[code] = { tipo: "reprovacao-antes", semestre: s, nome: nomeDoSemestre(s) };
+    }
+    const cur = rs.find((r) => r.status === "cursando");
+    if (cur && !notas[code]) notas[code] = { tipo: "cursando", semestre: sem(cur), nome: periodos[cur.pi] ? periodos[cur.pi].nome : null };
   }
 
   /**
