@@ -99,8 +99,8 @@ Itens para depois da publicação. A ordem é a de prioridade dentro de cada gru
 
 | # | Item | Critério de pronto |
 | --- | --- | --- |
-| 1 | CI mínima: paridade e kit em um motor a cada push | Ver RNF-12 em [REQUISITOS.md](REQUISITOS.md#5-requisitos-não-funcionais) |
-| 2 | Testes de unidade das regras de crédito: extrair funções puras de `js/app.js`, uma a uma | Cada regra extraída com teste, coberta pelos casos de [REQUISITOS.md](REQUISITOS.md), sem mudar comportamento |
+| 1 | CI mínima: paridade e kit em um motor a cada push | Ver RNF-12 em [REQUISITOS.md](REQUISITOS.md#5-requisitos-não-funcionais). **Parcial** na refatoração v3: CI na branch com Node, importador, referência e Chromium nos dois transportes, sem check obrigatório |
+| 2 | Testes de unidade das regras de crédito: extrair funções puras de `js/app.js`, uma a uma | **Feito na refatoração v3** (PUB-13): `js/regras/*` e `testes/regras-*.js`, seis módulos no Node |
 | 3 | PR ao Grêmio com as correções de `js/database.js` e conversa sobre manutenção conjunta | PR aberto em [`gremio-eci/grade`](https://github.com/gremio-eci/grade) |
 | 4 | Passada com leitor de tela (NVDA) e com teclado no Safari, no fluxo principal. Inclui Tab e Option+Tab nos links no Safari do Mac e no iPhone real (o WebKit do Playwright no Windows não alcança links; [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md#6-limite-do-ambiente-webkit)) | Problemas registrados por severidade |
 | 5 | Atualização do PDF.js (hoje 3.11.174). Manter a biblioteca e o worker na mesma versão e preservar `isEvalSupported: false` ([aviso de segurança](https://github.com/mozilla/pdf.js/security/advisories/GHSA-wgrm-67xf-hhpq)) | Importação local por HTTP e `file://`, paridade com PDFs fictícios, CSP e nenhuma requisição externa |
