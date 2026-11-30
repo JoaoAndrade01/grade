@@ -12,7 +12,7 @@
   "use strict";
   const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
   const { $, esc, fmt, clone, formataHorarios, CATS, GRUPOS_OPT, FORCA, EQ_STATUS, EXT_STATUS, cursadasDe, concluido,
-    emCurso, getEq, getExt, setLista, fonteDe, statusDe, periodoDe, ativa, valorCat, resumoExtensao, totais,
+    getEq, getExt, setLista, fonteDe, statusDe, periodoDe, ativa, valorCat, resumoExtensao, totais,
     semAtual, numerosLivreEscolha, NOTA_RA13, NOTA_RA09, notaHtml, textoAConfirmar, metaDe } = G;
   // Base do prazo de 5 anos (CR-04): semestre real, ou só o ano de um bloco de transferidos (`anoDoBloco`).
   // Com só o ano, a idade fica entre `min` e `max`; `aprovadaEm` (data original) não conta para o prazo (D-03), só para requisitos (D-08).
@@ -101,7 +101,7 @@
     const livreDepois = livreHoje - reservado;
     const cenario = (k) => G.regras.equivalencias.cenarioGrupo(tot[k]);
     const op = cenario(2), hu = cenario(4);
-    const planejadas = (k) => G.periodosPlanejaveis().flatMap((p) => p.itens.filter((it) => it.category == k && emCurso(it.status)).map((it) => ({ p: p.nome, it })));
+    const planejadas = (k) => G.regras.planejamento.planejadasDoGrupo(S.M.periodos, k);
     const sobraTxt = (k, c) => {
       if (c.sobra <= 0) return "";
       const lista = planejadas(k).filter((x) => valorCat(x.it) <= c.sobra);

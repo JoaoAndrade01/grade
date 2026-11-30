@@ -68,9 +68,9 @@
           && !(it.status === "reprovado" && (passado || concluido(statusDe(it.alvo))))) };
         if (passado && !col.itens.length) return;
       }
-      let cr = 0, temOferta = false;
+      const cr = G.regras.planejamento.creditosDoPeriodo(col.itens.map(({ it }) => it));
+      let temOferta = false;
       const cards = col.itens.map(({ it, bloco, decl }) => {
-        if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
         const subs = bloco != null ? [`<span class="etq-transferida">transferida · bloco ${bloco}</span>`]
           : decl ? [`<span class="etq-transferida etq-declarada">${iconeEstado(ICONE_DECLARADA, 12)} registrada por você${it.semestreDeclarado ? "" : " · sem semestre"}</span>`] : [];
         if (it.equivale && S.M.curr[it.equivale]) subs.push(`${icone("equivalencias", 12)} ${esc(it.equivale)} ${esc(S.M.curr[it.equivale].name)}`);

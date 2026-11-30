@@ -1,0 +1,69 @@
+/*
+ * regras/planejamento.js — Planejamento por período, sem DOM e sem armazenamento.
+ * Navegador: window.Grade.regras.planejamento · Node: require (testes/regras-planejamento.js).
+ *
+ * Períodos do modelo (PROGRESSO.montaRegistros): tipo "cursado", "atual" ou "planejado". Planejáveis = atual e
+ * planejados (o Cronograma e a linha do tempo editam só esses). Um período novo precisa de nome próprio: não repete
+ * outro período nem o período virtual "Registradas por você". Na prévia do SIGA, o período atual pode manter o
+ * próprio nome, mas não o de outro período (conflito); ao renomeá-lo, as atividades de extensão dele acompanham.
+ */
+(function (raiz, fabrica) {
+  if (typeof module === "object" && module.exports) module.exports = fabrica(require("../progresso.js"));
+  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).planejamento = fabrica(raiz.PROGRESSO); }
+})(typeof self !== "undefined" ? self : this, function (P) {
+  "use strict";
+
+  const { emCurso, NOME_DECL } = P;
+
+  /** Atual e planejados, na ordem do modelo. */
+  const periodosPlanejaveis = (periodos) => periodos.filter((p) => p.tipo !== "cursado");
+  /** Só os planejados (o atual fica de fora). */
+  const periodosFuturos = (periodos) => periodos.filter((p) => p.tipo === "planejado");
+
+  /** Conflito de nome do período atual com outro período do mesmo perfil (o atual pode manter o próprio nome). */
+  function conflitoPeriodo(p, nome) {
+    const atual = p.periodos.find((x) => x.atual);
+    const outro = p.periodos.find((x) => x.nome === nome && x !== atual);
+    return outro ? `${nome} já existe como período ${outro.planejado ? "planejado" : "cursado"}. Escolha outro semestre ou deixe em branco; nada foi alterado.` : null;
+  }
+  /** Renomeia o período atual de `p` (perfil já clonado) e acompanha as atividades de extensão daquele período. */
+  function renomeiaPeriodoAtual(p, para) {
+    const atual = p.periodos.find((x) => x.atual);
+    if (!atual || atual.nome === para) return;
+    const de = atual.nome;
+    atual.nome = para;
+    delete atual.deduzido;      // o semestre mudou: não é mais o deduzido pelo importador
+    (p.extensao || []).forEach((a) => { if (a.periodo === de) a.periodo = para; });
+  }
+
+  /**
+   * Erro ao criar um período planejado com o nome `nome` (já sem espaços nas pontas), ou null.
+   * @param nomeValido validação do nome (a mesma do perfil: js/nucleo/estado.js `nomePeriodo`)
+   */
+  const erroNovoPeriodo = (nome, periodos, nomeValido) => !nomeValido(nome) ? "Informe o nome do período, por exemplo 2028/1."
+    : periodos.some((p) => p.nome === nome) || nome === NOME_DECL ? `O período ${nome} já existe.` : null;
+  /** Sugestão de nome para o próximo período: o semestre seguinte ao último período datado (sem o virtual). */
+  function sugestaoNovoPeriodo(periodos) {
+    const ult = periodos.filter((p) => !p.declarado).pop();
+    let sug = "";
+    if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
+    return sug;
+  }
+  /**
+   * Período em foco depois de excluir `nome`: o planejado seguinte, senão o anterior, senão o primeiro planejável.
+   * @param ordem nomes dos planejáveis antes da exclusão · futuros, resta: planejados e planejáveis depois dela
+   */
+  function periodoAposExcluir(ordem, nome, futuros, resta) {
+    const i = ordem.indexOf(nome);
+    return futuros.find((x) => ordem.indexOf(x) > i) || futuros.filter((x) => ordem.indexOf(x) < i).pop() || resta[0] || null;
+  }
+
+  /** Créditos de uma coluna de período: sem reprovações e sem a Extensão (que conta em horas). */
+  const creditosDoPeriodo = (itens) => itens.reduce((cr, it) => (it.status !== "reprovado" && it.category != 5 ? cr + it.credits : cr), 0);
+  /** Disciplinas planejadas ou em curso de um grupo (categoria `k`), com o nome do período: [{p, it}]. */
+  const planejadasDoGrupo = (periodos, k) => periodosPlanejaveis(periodos)
+    .flatMap((p) => p.itens.filter((it) => it.category == k && emCurso(it.status)).map((it) => ({ p: p.nome, it })));
+
+  return { periodosPlanejaveis, periodosFuturos, conflitoPeriodo, renomeiaPeriodoAtual, erroNovoPeriodo,
+    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo };
+});

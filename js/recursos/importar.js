@@ -224,21 +224,10 @@
     }
   }
 
-  /** Conflito de nome do período atual com outro período do mesmo perfil (o atual pode manter o próprio nome). */
-  function conflitoPeriodo(p, nome) {
-    const atual = p.periodos.find((x) => x.atual);
-    const outro = p.periodos.find((x) => x.nome === nome && x !== atual);
-    return outro ? `${nome} já existe como período ${outro.planejado ? "planejado" : "cursado"}. Escolha outro semestre ou deixe em branco; nada foi alterado.` : null;
-  }
+  /** Conflito de nome do período atual com outro período do mesmo perfil (regra em js/regras/planejamento.js). */
+  const conflitoPeriodo = (p, nome) => G.regras.planejamento.conflitoPeriodo(p, nome);
   /** Renomeia o período atual de `p` (perfil já clonado) e acompanha as atividades de extensão daquele período. */
-  function renomeiaPeriodoAtual(p, para) {
-    const atual = p.periodos.find((x) => x.atual);
-    if (!atual || atual.nome === para) return;
-    const de = atual.nome;
-    atual.nome = para;
-    delete atual.deduzido;      // o semestre mudou: não é mais o deduzido pelo importador
-    (p.extensao || []).forEach((a) => { if (a.periodo === de) a.periodo = para; });
-  }
+  const renomeiaPeriodoAtual = (p, para) => G.regras.planejamento.renomeiaPeriodoAtual(p, para);
   /** Valida o semestre digitado na prévia do SIGA. Vazio = período atual sem data ("atual"). */
   function validaAtualImportado(r) {
     if (!r.atual) return null;
