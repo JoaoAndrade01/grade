@@ -238,40 +238,48 @@
   function lerBOA(texto) {
     const linhas = normalizarLinhas(texto);
     const out = { emissao: null, cursando: [], equivalencias: [], naoExplicitadas: [], naoExplicitadasPresente: false, reprovacoes: [] };
-    let secao = null;
-    for (const l of linhas) {
-      if (!out.emissao) { const e = RE.boaEmissao.exec(l); if (e) out.emissao = e[1]; }
-      if (secaoNE.test(l)) { secao = "ne"; out.naoExplicitadasPresente = true; continue; }
-      if (secaoElenco.test(l)) { secao = "elenco"; continue; }
-      if (secaoReprov.test(l)) { secao = "reprov"; continue; }
-      if (totalNE.test(l) && secao === "ne") { secao = null; continue; }
-
-      if (secao === "ne") {
-        const m = RE.boaNaoExplicitada.exec(l);
-        if (m) out.naoExplicitadas.push({ code: m[1], name: m[2].trim(), credits: num(m[3]), ch: num(m[4]), grau: m[5] });
-        continue;
-      }
-      // reprovações podem aparecer em qualquer ponto após o título (layout de colunas)
-      const r = RE.boaReprovacao.exec(l);
-      if (r) {
-        const periodos = (r[4].match(/\d{4}\/\d/g) || []);
-        out.reprovacoes.push({ code: r[1], name: r[2].trim(), periodos });
-        continue;
-      }
-      if (secao === "elenco") {
-        const m = RE.boaElenco.exec(l);
-        if (!m) continue;
-        const resto = m[6].trim();
-        if (/^Cursando\b/i.test(resto)) {
-          const ncc = m[3] === "NCC";
-          out.cursando.push({ code: m[1], name: m[2].trim(), credits: ncc ? 0 : num(m[3]), ch: num(m[4]), ncc });
-        } else {
-          const c = RE.origemCodigo.exec(resto);
-          if (c && c[1] !== m[1]) out.equivalencias.push({ recomendada: m[1], cursada: c[1] });
-        }
-      }
-    }
+    const st = { secao: null };
+    for (const l of linhas) lerLinhaBOA(l, out, st);
     return out;
+  }
+  /** Seções do BOA, na ordem em que os títulos são conferidos. */
+  const SECOES_BOA = [[secaoNE, "ne"], [secaoElenco, "elenco"], [secaoReprov, "reprov"]];
+  function lerLinhaBOA(l, out, st) {
+    if (!out.emissao) { const e = RE.boaEmissao.exec(l); if (e) out.emissao = e[1]; }
+    const titulo = SECOES_BOA.find(([re]) => re.test(l));
+    if (titulo) {
+      st.secao = titulo[1];
+      if (st.secao === "ne") out.naoExplicitadasPresente = true;
+      return;
+    }
+    if (totalNE.test(l) && st.secao === "ne") { st.secao = null; return; }
+    if (st.secao === "ne") { lerNaoExplicitadaBOA(l, out); return; }
+    // reprovações podem aparecer em qualquer ponto após o título (layout de colunas)
+    if (lerReprovacaoBOA(l, out)) return;
+    if (st.secao === "elenco") lerElencoBOA(l, out);
+  }
+  function lerNaoExplicitadaBOA(l, out) {
+    const m = RE.boaNaoExplicitada.exec(l);
+    if (m) out.naoExplicitadas.push({ code: m[1], name: m[2].trim(), credits: num(m[3]), ch: num(m[4]), grau: m[5] });
+  }
+  function lerReprovacaoBOA(l, out) {
+    const r = RE.boaReprovacao.exec(l);
+    if (!r) return false;
+    const periodos = (r[4].match(/\d{4}\/\d/g) || []);
+    out.reprovacoes.push({ code: r[1], name: r[2].trim(), periodos });
+    return true;
+  }
+  function lerElencoBOA(l, out) {
+    const m = RE.boaElenco.exec(l);
+    if (!m) return;
+    const resto = m[6].trim();
+    if (/^Cursando\b/i.test(resto)) {
+      const ncc = m[3] === "NCC";
+      out.cursando.push({ code: m[1], name: m[2].trim(), credits: ncc ? 0 : num(m[3]), ch: num(m[4]), ncc });
+      return;
+    }
+    const c = RE.origemCodigo.exec(resto);
+    if (c && c[1] !== m[1]) out.equivalencias.push({ recomendada: m[1], cursada: c[1] });
   }
 
   // ---------------------------------------------------------------------------
