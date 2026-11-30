@@ -15,15 +15,25 @@
   function setLista(chave, arr) { S.plano[chave] = arr; save("plano", S.plano); montaModelo(); G.render(); }
 
   // ---------- Modelo ----------
-  function montaModelo() {
-    const cursoId = S.perfil && S.perfil.curso != null ? S.perfil.curso : 1;
+  /** Grade do curso (com índice e categoria) e catálogo de optativas sem as que já estão na grade. */
+  function curriculoDoCurso(cursoId) {
     const grade = ((window.courses || [])[cursoId] || []).map((c, i) =>
       Object.assign({}, c, { idx: i, category: c.category || 1 }));
     const codigosGrade = new Set(grade.map((c) => c.code).filter(Boolean));
     const catalogo = ((window.optativas || {})[cursoId] || []).filter((o) => !codigosGrade.has(o.code));
+    return { grade, catalogo };
+  }
+  /** Períodos do perfil sem os planos removidos, mais os períodos novos do plano. */
+  function periodosDoPlano() {
     const removidos = new Set(S.plano.removidos || []);
     const base = ((S.perfil && S.perfil.periodos) || []).filter((p) => !(p.planejado && removidos.has(p.nome))).map((p) => ({ ...p }));
     (S.plano.novos || []).forEach((n) => { if (!base.some((p) => p.nome === n.nome)) base.push({ disciplinas: [], ...n }); });
+    return base;
+  }
+  function montaModelo() {
+    const cursoId = S.perfil && S.perfil.curso != null ? S.perfil.curso : 1;
+    const { grade, catalogo } = curriculoDoCurso(cursoId);
+    const base = periodosDoPlano();
     const r = montaRegistros({ grade, catalogo, periodos: base, editados: S.plano.periodos, pedidos: getEq(), declaradas: getDecl() });
     const ref = (window.horarios || {})[cursoId] || null;
     const guia = (window.guia || {})[cursoId] || null;
