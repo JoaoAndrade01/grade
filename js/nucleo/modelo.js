@@ -127,6 +127,12 @@
 
   // Eletiva "ativa" = tem turma na referência (Notion) em algum semestre
   const paridadesOferta = (code) => G.regras.horariosChoques.paridadesOferta(S.M.ref, code);
+  /** Sem aviso de oferta: outro curso, sem horários de referência, fora das obrigatórias ou no ciclo básico. */
+  function semAvisoDeOferta(code) {
+    if (S.M.cursoId !== 1 || !S.M.ref) return true;
+    const c = S.M.curr[code];
+    return !c || c.category !== 1 || CICLO_BASICO.has(code);
+  }
   /**
    * Aviso de oferta para uma obrigatória da ECI (fora do ciclo básico) planejada no período `nome`.
    * Só compara paridades quando o período está no formato AAAA/1 ou AAAA/2; sem referência em nenhuma
@@ -134,9 +140,7 @@
    * @returns {{curto: string, texto: string} | null}
    */
   function avisoOferta(code, nome) {
-    if (S.M.cursoId !== 1 || !S.M.ref) return null;
-    const c = S.M.curr[code];
-    if (!c || c.category !== 1 || CICLO_BASICO.has(code)) return null;
+    if (semAvisoDeOferta(code)) return null;
     const pars = paridadesOferta(code);
     if (!pars.length) return { curto: "Sem oferta de referência", texto: "Sem oferta de referência. Confira no SIGA." };
     if (!semestreValido(nome)) return null;
