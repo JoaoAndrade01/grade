@@ -198,6 +198,62 @@
       ${naoEncontradas.length ? `<li class="alerta">Registradas por você e não encontradas no Histórico importado: ${naoEncontradas.map(esc).join(", ")}.</li>` : ""}`;
   }
 
+  /** Lê os PDFs escolhidos: as linhas de cada um e se é BOA ou Histórico. */
+  async function lePdfs(arquivos) {
+    await carregaPdfJs();
+    const lidos = [];
+    for (const f of arquivos) {
+      let linhas;
+      // A mensagem do leitor de PDF vem em inglês e não ajuda: troca por orientação, sem nome nem conteúdo do arquivo.
+      try { linhas = await linhasPDF(f); }
+      catch (e) { throw new Error(MSG_PDF_ILEGIVEL); }
+      const tipo = linhas.some((l) => /BOLETIM DE ORIENTA/i.test(l)) ? "BOA" : "Histórico";
+      lidos.push({ tipo, linhas });
+    }
+    return lidos;
+  }
+  /** Categorias do currículo e do catálogo, no formato que o importador espera. */
+  function categoriasDoModelo() {
+    const curriculo = {}, catalogo = {};
+    S.M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
+    S.M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
+    return { curriculo, catalogo };
+  }
+  /** Históricos (os que têm registros), linhas ignoradas e o BOA, a partir dos PDFs lidos. */
+  function documentosSiga(lidos) {
+    const lidosHistorico = lidos.filter((x) => x.tipo === "Histórico").map((x) => window.SIGA.lerHistorico(x.linhas));
+    const ignoradas = lidosHistorico.reduce((n, h) => n + h.ignoradas, 0);
+    const historicos = lidosHistorico.filter((h) => h.registros.length);
+    const boaL = lidos.find((x) => x.tipo === "BOA");
+    const boa = boaL ? window.SIGA.lerBOA(boaL.linhas) : null;
+    return { ignoradas, historicos, boa };
+  }
+  /** Resultado da importação antes da prévia (ver derivaPrevia), com o perfil atual como base. */
+  function novoResultado({ ignoradas, historicos, boa }, { curriculo, catalogo }) {
+    const anterior = G.perfilExportado();
+    const atualAnterior = anterior.periodos.find((p) => p.atual);
+    // Com BOA, a mesclagem do período atual depende da escolha feita na prévia.
+    const base = boa ? { ...anterior, periodos: anterior.periodos.filter((p) => !p.atual) } : anterior;
+    const semCategoria = [...new Set((boa?.cursando || [])
+      .filter((c) => c.ncc && !curriculo[c.code] && !catalogo[c.code]).map((c) => c.code))].sort();
+    return { boa, semCategoria, ignoradas, historicos: historicos.length,
+      entrada: { historicos, boa, curriculo, catalogo, base, anterior, atualAnterior },
+      atualAnterior, conflito: null, atualEditado: false, descartarPlanos: false };
+  }
+  function mostraPrevia() {
+    abreImportador();
+    // A prévia substitui o conteúdo do painel: o foco vai para o resultado e a região viva estável avisa.
+    const resumo = focaTitulo($(".resumo-import h4")); if (resumo) resumo.focus();
+    anuncia("Prévia pronta. Confira o resumo e escolha Usar este perfil ou Baixar perfil.js.");
+  }
+  function liberaGerar(status) {
+    if (status.isConnected) {
+      const eraFoco = document.activeElement === document.body || document.activeElement === $("#siga-gerar");
+      $("#siga-gerar").disabled = false;
+      if (eraFoco && !S.resultadoImportacao) $("#siga-gerar").focus();     // desativado durante a leitura, o botão perdeu o foco
+    }
+  }
+
   async function geraPerfilDoSiga() {
     const arquivos = [...($("#siga-pdfs").files || [])];
     const status = $("#siga-status");
@@ -208,50 +264,21 @@
     $("#siga-gerar").disabled = true;
     status.textContent = "Lendo PDFs…";
     try {
-      await carregaPdfJs();
-      const lidos = [];
-      for (const f of arquivos) {
-        let linhas;
-        // A mensagem do leitor de PDF vem em inglês e não ajuda: troca por orientação, sem nome nem conteúdo do arquivo.
-        try { linhas = await linhasPDF(f); }
-        catch (e) { throw new Error(MSG_PDF_ILEGIVEL); }
-        const tipo = linhas.some((l) => /BOLETIM DE ORIENTA/i.test(l)) ? "BOA" : "Histórico";
-        lidos.push({ tipo, linhas });
-      }
-      const curriculo = {}, catalogo = {};
-      S.M.grade.forEach((c) => { if (c.code) curriculo[c.code] = { category: c.category }; });
-      S.M.catalogo.forEach((o) => { catalogo[o.code] = { category: o.category || 2 }; });
-      const lidosHistorico = lidos.filter((x) => x.tipo === "Histórico").map((x) => window.SIGA.lerHistorico(x.linhas));
-      const ignoradas = lidosHistorico.reduce((n, h) => n + h.ignoradas, 0);
-      const historicos = lidosHistorico.filter((h) => h.registros.length);
-      const boaL = lidos.find((x) => x.tipo === "BOA");
-      const boa = boaL ? window.SIGA.lerBOA(boaL.linhas) : null;
-      if (!historicos.length && !boa) throw new Error("não reconheci nenhum Histórico ou BOA do SIGA nesses arquivos");
+      const lidos = await lePdfs(arquivos);
+      const categorias = categoriasDoModelo();
+      const docs = documentosSiga(lidos);
+      if (!docs.historicos.length && !docs.boa) throw new Error("não reconheci nenhum Histórico ou BOA do SIGA nesses arquivos");
       if (!status.isConnected || $("#detalhes").hidden) return;
-      const anterior = G.perfilExportado();
-      const atualAnterior = anterior.periodos.find((p) => p.atual);
-      // Com BOA, a mesclagem do período atual depende da escolha feita na prévia.
-      const base = boa ? { ...anterior, periodos: anterior.periodos.filter((p) => !p.atual) } : anterior;
-      const semCategoria = [...new Set((boa?.cursando || [])
-        .filter((c) => c.ncc && !curriculo[c.code] && !catalogo[c.code]).map((c) => c.code))].sort();
+      const resultado = novoResultado(docs, categorias);
       S.previaObsoleta = false;
-      S.resultadoImportacao = { boa, semCategoria, ignoradas, historicos: historicos.length,
-        entrada: { historicos, boa, curriculo, catalogo, base, anterior, atualAnterior },
-        atualAnterior, conflito: null, atualEditado: false, descartarPlanos: false };
+      S.resultadoImportacao = resultado;
       derivaPrevia(S.resultadoImportacao, null);
       avaliaImportacao(S.resultadoImportacao);
-      abreImportador();
-      // A prévia substitui o conteúdo do painel: o foco vai para o resultado e a região viva estável avisa.
-      const resumo = focaTitulo($(".resumo-import h4")); if (resumo) resumo.focus();
-      anuncia("Prévia pronta. Confira o resumo e escolha Usar este perfil ou Baixar perfil.js.");
+      mostraPrevia();
     } catch (e) {
       status.innerHTML = `${esc("Não deu certo: " + e.message)} ${G.htmlRelato()}`;
     } finally {
-      if (status.isConnected) {
-        const eraFoco = document.activeElement === document.body || document.activeElement === $("#siga-gerar");
-        $("#siga-gerar").disabled = false;
-        if (eraFoco && !S.resultadoImportacao) $("#siga-gerar").focus();     // desativado durante a leitura, o botão perdeu o foco
-      }
+      liberaGerar(status);
     }
   }
 
