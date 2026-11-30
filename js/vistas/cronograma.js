@@ -129,13 +129,9 @@
   }
 
   // ---------- Vista: Cronograma ----------
-  function renderCronograma() {
-    const ps = G.periodosPlanejaveis();
-    if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
-    if (!ps.some((p) => p.nome === S.cronoPeriodo)) S.cronoPeriodo = (G.periodosFuturos()[0] || ps[0] || {}).nome || null;
-    const p = S.M.periodos.find((x) => x.nome === S.cronoPeriodo);
+  function htmlTopoCrono(ps, p) {
     const abas = ps.map((x) => `<button type="button" data-cperiodo="${esc(x.nome)}" aria-pressed="${x.nome === S.cronoPeriodo}">${esc(x.nome)}${x.tipo === "atual" ? " · atual" : ""}</button>`).join("");
-    const topo = `<div class="crono-topo">
+    return `<div class="crono-topo">
         <div class="seg seg-sm" role="group" aria-label="Período">${abas}</div>
         <button type="button" class="btn btn-sm ctl" id="novo-periodo" title="Adicionar período" aria-label="Adicionar período">${rotulo(icone("mais", 16), "Período")}</button>
         <span class="espaco"></span>
@@ -144,48 +140,51 @@
         ${p && p.editado && G.periodoDoPerfil(p.nome) ? `<button type="button" class="btn btn-sm btn-ghost" id="descartar" title="Volta ao conteúdo original do perfil">Descartar edições de ${esc(p.nome)}</button>` : ""}
         ${p && p.tipo === "planejado" ? `<button type="button" class="btn btn-sm btn-perigo-ghost ctl" id="excluir-periodo" title="Excluir período">${rotulo(icone("lixeira", 14), "Excluir período")}</button>` : ""}
       </div>`;
-    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p></div>`;
+  }
 
-    const cor = {};
-    p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
-    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
+  function textoMetaItem(it) {
+    return `${esc(metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category))}${it.status !== "planejado" ? " · " + ROTULO[it.status].toLowerCase() : ""}${textoPresenca(it.alvo) ? " · " + esc(textoPresenca(it.alvo)) : ""}`;
+  }
 
-    // ocupação e choques
-    const { ocup, choques, textoChoques } = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
+  function htmlHorarioItem(it) {
+    return `<small class="${it.cel.size ? "" : "alerta"}">${it.cel.size ? `${formataHorarios(it.cel).join(", ")} · ${it.cel.size} h/sem` : "sem horário"}</small>`;
+  }
 
-    let cr = 0, hs = 0;
-    const lista = p.itens.map((it) => {
-      if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
-      hs += it.cel.size;
-      const aviso = p.tipo !== "cursado" && it.status !== "reprovado" ? avisos(it.alvo, p.semestre) : [];
-      const oferta = p.tipo === "planejado" && it.status !== "reprovado" ? avisoOferta(it.alvo, p.nome) : null;
-      return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
+  function htmlRefLinha(it, p) {
+    const of = ofertaDe(it.code, p.nome);
+    if (!of) return "";
+    const igual = formataHorarios(parseHorarios(of)).join(",") === formataHorarios(it.cel).join(",");
+    if (igual) return `<div class="ref-linha ok">✓ igual ao horário de referência</div>`;
+    return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
+  }
+
+  function htmlItemCrono(it, p, cor) {
+    const vale = it.status !== "reprovado";
+    const aviso = p.tipo !== "cursado" && vale ? avisos(it.alvo, p.semestre) : [];
+    const oferta = p.tipo === "planejado" && vale ? avisoOferta(it.alvo, p.nome) : null;
+    return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
         <button type="button" class="crono-pick" data-csel="${esc(it.code)}">
-          <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${esc(metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category))}${it.status !== "planejado" ? " · " + ROTULO[it.status].toLowerCase() : ""}${textoPresenca(it.alvo) ? " · " + esc(textoPresenca(it.alvo)) : ""}</small>
-          <small class="${it.cel.size ? "" : "alerta"}">${it.cel.size ? `${formataHorarios(it.cel).join(", ")} · ${it.cel.size} h/sem` : "sem horário"}</small>
+          <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${textoMetaItem(it)}</small>
+          ${htmlHorarioItem(it)}
           ${aviso.length ? `<small class="alerta">${icone("alerta", 13)} ${esc(aviso.join("; "))}</small>` : ""}
           ${oferta ? `<small class="aviso-oferta">${icone("alerta", 13)} ${esc(oferta.texto)}</small>` : ""}</span>
         </button>
         <button type="button" class="x" data-cremove="${esc(it.code)}" title="Remover do período" aria-label="Remover ${esc(it.code)} do período">${icone("fechar", 16)}</button>
-        ${(() => {
-          const of = ofertaDe(it.code, p.nome);
-          if (!of) return "";
-          const igual = formataHorarios(parseHorarios(of)).join(",") === formataHorarios(it.cel).join(",");
-          if (igual) return `<div class="ref-linha ok">✓ igual ao horário de referência</div>`;
-          return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
-        })()}
+        ${htmlRefLinha(it, p)}
       </li>`;
-    }).join("");
+  }
 
-    // opções para adicionar: obrigatórias pendentes + catálogo ainda não feitas
+  // opções para adicionar: obrigatórias pendentes + catálogo ainda não feitas
+  function htmlOpcoesAdd(p) {
     const jaNo = new Set(p.itens.map((it) => it.alvo));
-    const opcoes = S.M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
+    return S.M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
       .map((c) => `<option value="${esc(c.code)}">${esc(c.code)} — ${esc(c.name)} (obrigatória)</option>`)
       .concat(S.M.catalogo.filter((o) => !concluido(statusDe(o.code)) && !jaNo.has(o.code))
         .map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${GRUPOS_OPT[o.category] || "optativa"})</option>`)).join("");
+  }
 
-    // grade semanal
-    const linhas = H_FIM - H_INI;
+  // grade semanal: rótulos de hora e células clicáveis
+  function htmlCelulas(ocup) {
     const celFoco = S.celTab != null && S.celTab % 100 >= H_INI && S.celTab % 100 < H_FIM && S.celTab < DIAS.length * 100 ? S.celTab : H_INI;
     let celulas = "";
     for (let h = H_INI; h < H_FIM; h++) {
@@ -199,6 +198,10 @@
           aria-label="${DIAS_NOME[di]} ${pad(h)}h: ${esc(estado)}"${pressionado} style="grid-row:${h - H_INI + 2};grid-column:${di + 2}"></button>`;
       });
     }
+    return celulas;
+  }
+
+  function htmlBlocos(p, cor) {
     let blocos = "";
     DIAS.forEach((d, di) => {
       // blocos contínuos por disciplina, com faixas (lanes) para choques
@@ -229,20 +232,28 @@
           <b>${seloGuia(r.it.alvo, true)} ${esc(r.it.code)}</b><span>${esc(r.it.name)}</span><small>${pad(ini)}–${pad(fim)}h</small></div>`;
       });
     });
-    const foraFaixa = p.itens.filter((it) => [...it.cel].some((c) => c % 100 < H_INI || c % 100 >= H_FIM));
+    return blocos;
+  }
 
-    return `<div class="crono">
-      ${topo}
-      <div class="crono-corpo">
-        <aside class="crono-lista">
+  function htmlCarga(p) {
+    if (!S.M.guia) return "";
+    const cont = {};
+    p.itens.forEach((it) => { const g = guiaDe(it.alvo); if (g && g.nivel && it.status !== "reprovado") cont[g.nivel] = (cont[g.nivel] || 0) + 1; });
+    const ks = Object.keys(cont).sort();
+    return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${S.M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
+  }
+
+  function htmlListaCrono(p, cor) {
+    let cr = 0, hs = 0;
+    p.itens.forEach((it) => {
+      if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
+      hs += it.cel.size;
+    });
+    const lista = p.itens.map((it) => htmlItemCrono(it, p, cor)).join("");
+    const opcoes = htmlOpcoesAdd(p);
+    return `<aside class="crono-lista">
           <h3>${esc(p.nome)} <small>${fmt(cr)} cr · ${hs} h/sem</small></h3>
-          ${(() => {
-            if (!S.M.guia) return "";
-            const cont = {};
-            p.itens.forEach((it) => { const g = guiaDe(it.alvo); if (g && g.nivel && it.status !== "reprovado") cont[g.nivel] = (cont[g.nivel] || 0) + 1; });
-            const ks = Object.keys(cont).sort();
-            return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${S.M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
-          })()}
+          ${htmlCarga(p)}
           <p class="dica">${S.cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(S.cronoSel)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
           <ul>${lista || `<li class="vazio">Nenhuma disciplina.</li>`}</ul>
           ${S.M.ref && p.tipo !== "cursado" ? notaHtml(notaRA20()) : ""}
@@ -251,8 +262,15 @@
             <datalist id="opcoes-add">${opcoes}</datalist>
             <button type="button" class="btn btn-sm" id="add-btn">Adicionar</button>
           </div>
-        </aside>
-        <div class="crono-grade-wrap">
+        </aside>`;
+  }
+
+  function htmlGradeCrono(p, cor, { ocup, choques, textoChoques }) {
+    const linhas = H_FIM - H_INI;
+    const celulas = htmlCelulas(ocup);
+    const blocos = htmlBlocos(p, cor);
+    const foraFaixa = p.itens.filter((it) => [...it.cel].some((c) => c % 100 < H_INI || c % 100 >= H_FIM));
+    return `<div class="crono-grade-wrap">
           ${choques.length ? `<div class="choques">⚠ Choque de horário: ${Object.entries(textoChoques).map(([k, cs]) => `<b>${esc(k)}</b> (${formataHorarios(new Set(cs)).join(", ")})`).join(" · ")}</div>` : `<div class="choques ok">Sem choques de horário.</div>`}
           ${foraFaixa.length ? `<p class="dica">Fora da faixa ${H_INI}h–${H_FIM}h: ${foraFaixa.map((it) => esc(it.code)).join(", ")}</p>` : ""}
           <div class="crono-grade${S.cronoSel ? " editando" : " buscando"}" role="group" aria-label="Horários da semana: setas movem entre as células, Espaço ou Enter marca" style="--linhas:${linhas}">
@@ -260,7 +278,36 @@
             ${DIAS_NOME.map((d, i) => `<div class="dia" style="grid-column:${i + 2}">${d}</div>`).join("")}
             ${celulas}${blocos}
           </div>
-        </div>
+        </div>`;
+  }
+
+  // Garante um período escolhido entre os planejáveis e devolve esse período (ou undefined)
+  function periodoEscolhido(ps) {
+    if (!ps.some((p) => p.nome === S.cronoPeriodo)) S.cronoPeriodo = (G.periodosFuturos()[0] || ps[0] || {}).nome || null;
+    return S.M.periodos.find((x) => x.nome === S.cronoPeriodo);
+  }
+
+  function renderCronograma() {
+    const ps = G.periodosPlanejaveis();
+    if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
+    const p = periodoEscolhido(ps);
+    const topo = htmlTopoCrono(ps, p);
+    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p></div>`;
+
+    const cor = {};
+    p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
+    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
+
+    // ocupação e choques
+    const ocupacao = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
+    const lista = htmlListaCrono(p, cor);
+    const grade = htmlGradeCrono(p, cor, ocupacao);
+
+    return `<div class="crono">
+      ${topo}
+      <div class="crono-corpo">
+        ${lista}
+        ${grade}
       </div>
       ${p.tipo === "planejado" ? renderPlanejamento(p) : ""}
     </div>`;
