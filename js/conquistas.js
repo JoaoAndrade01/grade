@@ -243,16 +243,18 @@
     const grupos = Object.values(e.grupos);
     if (grupos.every((g) => g.falta <= 0) && !e.obrigatoriasSemPlano.length) return { estado: "concluido", texto: "Você já cumpriu tudo o que a Grade modela." };
     const pend = grupos.filter((g) => g.falta > g.planejado).map((g) => `${fmtN(g.falta - g.planejado)} ${g.un} de ${g.nome}`);
-    const passado = e.noPassado && e.noPassado.length
-      ? ` O plano em ${e.noPassado.join(", ")} está num período que já passou e não conta: mova para o atual ou um futuro.` : "";
-    if (e.obrigatoriasSemPlano.length || pend.length) {
-      const cr = grupos.filter((g) => g.un === "cr").reduce((a, g) => a + Math.max(0, g.falta - g.planejado), 0);
-      const ob = e.obrigatoriasSemPlano;
-      const nomes = ob.length > 5 ? [...ob.slice(0, 5), `e mais ${ob.length - 5} obrigatórias`] : ob;
-      return { estado: "pendente", cr, texto: `${cr ? `Planeje os ${fmtN(cr)} cr que faltam` : "Planeje o que falta"}: ${[...nomes, ...pend].join(", ")}.${passado}` };
-    }
+    const passado = avisoDoPassado(e.noPassado);
+    if (e.obrigatoriasSemPlano.length || pend.length) return previsaoPendente(e.obrigatoriasSemPlano, grupos, pend, passado);
     if (e.semDataNecessaria || e.ultimoSemestre == null) return { estado: "indisponivel", texto: "Algo necessário no plano está sem semestre (um período ou horas de ACE): não dá para calcular a previsão." };
     return { estado: "previsao", semestre: e.nomeDoSemestre(e.ultimoSemestre), texto: `No seu plano, você forma em ${e.nomeDoSemestre(e.ultimoSemestre)} (estimativa).${passado}` };
+  }
+  const avisoDoPassado = (noPassado) => (noPassado && noPassado.length
+    ? ` O plano em ${noPassado.join(", ")} está num período que já passou e não conta: mova para o atual ou um futuro.` : "");
+  /** Previsão quando falta planejar algo: as obrigatórias sem plano (até cinco nomes) e o que falta de cada grupo. */
+  function previsaoPendente(ob, grupos, pend, passado) {
+    const cr = grupos.filter((g) => g.un === "cr").reduce((a, g) => a + Math.max(0, g.falta - g.planejado), 0);
+    const nomes = ob.length > 5 ? [...ob.slice(0, 5), `e mais ${ob.length - 5} obrigatórias`] : ob;
+    return { estado: "pendente", cr, texto: `${cr ? `Planeje os ${fmtN(cr)} cr que faltam` : "Planeje o que falta"}: ${[...nomes, ...pend].join(", ")}.${passado}` };
   }
   const nomeSem = (i) => i == null ? null : `${Math.floor(i / 2)}/${(i % 2) + 1}`;
   const fmtN = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));   // texto em pt-BR: vírgula decimal
