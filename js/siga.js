@@ -110,57 +110,73 @@
   function filtrarPaginaPDF(texto) {
     const linhas = normalizarLinhas(texto);
     const boa = linhas.findIndex((l) => tituloBOA.test(l));
-    if (boa >= 0) {
-      const cabecalho = linhas.findIndex((l, i) => i > boa && colunasBOA.test(l));
-      if (cabecalho < 0) return [];
-      const saida = ["BOLETIM DE ORIENTAÇÃO ACADÊMICA"];
-      const emissao = RE.boaEmissao.exec(linhas[cabecalho + 1] || "");
-      if (emissao) saida.push(emissao[0]);
-      for (const l of linhas.slice(cabecalho + 2)) {
-        if (secaoNE.test(l)) saida.push("Cursadas e Não Explicitadas");
-        else if (secaoElenco.test(l)) saida.push("Atividades Acadêmicas Obrigatórias");
-        else if (secaoReprov.test(l)) saida.push("Frequência de reprovações");
-        else if (totalNE.test(l)) saida.push("Total:");
-        else if (RE.boaNaoExplicitada.test(l)) saida.push(l);
-        else {
-          const rp = RE.boaReprovacao.exec(l);
-          if (rp) {
-            const periodos = rp[4].match(/\d{4}\/\d/g);
-            if (periodos) saida.push(l.slice(0, l.length - rp[4].length) + periodos.join(" "));
-            continue;
-          }
-          const el = RE.boaElenco.exec(l);
-          if (!el) continue;
-          const situacao = /^Cursando\b/i.exec(el[6]) || RE.origemCodigo.exec(el[6]);
-          if (situacao) saida.push(l.slice(0, l.length - el[6].length) + situacao[0]);
-        }
-      }
-      return saida;
-    }
+    return boa >= 0 ? filtrarBOAPDF(linhas, boa) : filtrarHistoricoPDF(linhas);
+  }
 
+  /** Títulos de seção do BOA, na ordem em que são conferidos, e o texto conservado de cada um. */
+  const TITULOS_BOA = [
+    [secaoNE, "Cursadas e Não Explicitadas"],
+    [secaoElenco, "Atividades Acadêmicas Obrigatórias"],
+    [secaoReprov, "Frequência de reprovações"],
+    [totalNE, "Total:"],
+  ];
+  function filtrarBOAPDF(linhas, boa) {
+    const cabecalho = linhas.findIndex((l, i) => i > boa && colunasBOA.test(l));
+    if (cabecalho < 0) return [];
+    const saida = ["BOLETIM DE ORIENTAÇÃO ACADÊMICA"];
+    const emissao = RE.boaEmissao.exec(linhas[cabecalho + 1] || "");
+    if (emissao) saida.push(emissao[0]);
+    for (const l of linhas.slice(cabecalho + 2)) {
+      const f = linhaBOAFiltrada(l);
+      if (f != null) saida.push(f);
+    }
+    return saida;
+  }
+  /** Uma linha do corpo do BOA: o texto conservado, ou null para descartar. */
+  function linhaBOAFiltrada(l) {
+    const titulo = TITULOS_BOA.find(([re]) => re.test(l));
+    if (titulo) return titulo[1];
+    if (RE.boaNaoExplicitada.test(l)) return l;
+    const rp = RE.boaReprovacao.exec(l);
+    if (rp) {
+      const periodos = rp[4].match(/\d{4}\/\d/g);
+      return periodos ? l.slice(0, l.length - rp[4].length) + periodos.join(" ") : null;
+    }
+    const el = RE.boaElenco.exec(l);
+    if (!el) return null;
+    const situacao = /^Cursando\b/i.exec(el[6]) || RE.origemCodigo.exec(el[6]);
+    return situacao ? l.slice(0, l.length - el[6].length) + situacao[0] : null;
+  }
+
+  function filtrarHistoricoPDF(linhas) {
     const cabecalho = linhas.findIndex((l) => colunasHist.test(l));
     if (cabecalho < 0) return [];
     const saida = [];
-    let aguardandoOrigem = false;
+    const estado = { aguardandoOrigem: false };
     for (const l of linhas.slice(cabecalho + 1)) {
-      const registro = RE.histLinha.exec(l);
-      if (registro) {
-        saida.push(registro[0]);
-        aguardandoOrigem = false;
-      } else if (/^Disciplina origem da Dispensa:?(?:\s|$)/.test(l)) {
-        const codigo = RE.origemCodigo.exec(RE.origemTitulo.exec(l)[1]);
-        saida.push("Disciplina origem da Dispensa:" + (codigo ? " " + codigo[1] : ""));
-        aguardandoOrigem = !codigo;
-      } else if (aguardandoOrigem && RE.origemCodigo.test(l)) {
-        saida.push(RE.origemCodigo.exec(l)[1]);
-        aguardandoOrigem = false;
-      } else if (/^\d{4}(?:\/\d)?(?:$|\s+Matr[íi]cula\b)/i.test(l)) {
-        saida.push(RE.histPeriodo.exec(l)[1]);
-      } else if (RE.histIlegivel.test(l)) {
-        saida.push(LINHA_ILEGIVEL);
-      }
+      const f = linhaHistoricoFiltrada(l, estado);
+      if (f != null) saida.push(f);
     }
     return saida;
+  }
+  /** Uma linha do Histórico: o texto conservado, ou null para descartar. */
+  function linhaHistoricoFiltrada(l, estado) {
+    const registro = RE.histLinha.exec(l);
+    if (registro) {
+      estado.aguardandoOrigem = false;
+      return registro[0];
+    }
+    if (/^Disciplina origem da Dispensa:?(?:\s|$)/.test(l)) {
+      const codigo = RE.origemCodigo.exec(RE.origemTitulo.exec(l)[1]);
+      estado.aguardandoOrigem = !codigo;
+      return "Disciplina origem da Dispensa:" + (codigo ? " " + codigo[1] : "");
+    }
+    if (estado.aguardandoOrigem && RE.origemCodigo.test(l)) {
+      estado.aguardandoOrigem = false;
+      return RE.origemCodigo.exec(l)[1];
+    }
+    if (/^\d{4}(?:\/\d)?(?:$|\s+Matr[íi]cula\b)/i.test(l)) return RE.histPeriodo.exec(l)[1];
+    return RE.histIlegivel.test(l) ? LINHA_ILEGIVEL : null;
   }
 
   // ---------------------------------------------------------------------------
