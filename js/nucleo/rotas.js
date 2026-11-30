@@ -30,27 +30,39 @@
   const onde = () => S.modoClassico ? "no Clássico" : ONDE[S.vistaAtual] || "na Grade";
   const classicoSalvo = () => G.load("modoClassico", true);
 
+  function leSimples(rota) {
+    if (rota === "classico") return { tipo: "classico" };
+    if (Object.hasOwn(ROTAS, rota)) return { tipo: "aba", vista: ROTAS[rota] };
+    return { tipo: "invalida" };
+  }
+  function leComArgumento(rota, arg) {
+    if (rota === "cronograma" && arg != null) return { tipo: "aba", vista: "cronograma", periodo: arg };
+    if (rota === "disciplina" && arg) return { tipo: "disciplina", code: arg.toUpperCase() };
+    return { tipo: "invalida" };
+  }
   function le(hash) {
     const partes = hash.slice(2).split("/").map((p) => { try { return decodeURIComponent(p); } catch { return null; } });
     const [rota, arg] = partes;
-    if (partes.length === 1 && rota === "classico") return { tipo: "classico" };
-    if (partes.length === 1 && Object.hasOwn(ROTAS, rota)) return { tipo: "aba", vista: ROTAS[rota] };
-    if (partes.length === 2 && rota === "cronograma" && arg != null) return { tipo: "aba", vista: "cronograma", periodo: arg };
-    if (partes.length === 2 && rota === "disciplina" && arg) return { tipo: "disciplina", code: arg.toUpperCase() };
+    if (partes.length === 1) return leSimples(rota);
+    if (partes.length === 2) return leComArgumento(rota, arg);
     return { tipo: "invalida" };
   }
 
+  /** Detalhes abertos pela rota #/disciplina/… (ou ainda por abrir, depois do desenho). */
+  function disciplinaAberta() {
+    const box = document.querySelector("#detalhes");
+    return disciplina && ((pendente && pendente.code === disciplina) || (!box.hidden && box.dataset.alvo === "c:" + disciplina));
+  }
+  /** Cronograma num período planejável: o hash leva o período. */
+  const cronoNaRota = (v) => v === "cronograma" && PERIODO_NOME.test(S.cronoPeriodo || "")
+    && G.periodosPlanejaveis().some((p) => p.nome === S.cronoPeriodo);
   /** Hash que descreve a tela atual. */
   function canonica() {
-    const box = document.querySelector("#detalhes");
-    if (disciplina && ((pendente && pendente.code === disciplina) || (!box.hidden && box.dataset.alvo === "c:" + disciplina))) {
-      return "#/disciplina/" + disciplina;
-    }
+    if (disciplinaAberta()) return "#/disciplina/" + disciplina;
     disciplina = null;
     if (S.modoClassico) return "#/classico";
     const v = S.vistaAtual;
-    if (v === "cronograma" && PERIODO_NOME.test(S.cronoPeriodo || "")
-      && G.periodosPlanejaveis().some((p) => p.nome === S.cronoPeriodo)) return "#/cronograma/" + S.cronoPeriodo.replace("/", "-");
+    if (cronoNaRota(v)) return "#/cronograma/" + S.cronoPeriodo.replace("/", "-");
     return "#/" + (ROTA_DA_VISTA[v] || "grade");
   }
   function escreve(h, empilha) {
