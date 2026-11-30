@@ -97,18 +97,21 @@
       </section>`;
   }
   /** Redesenha Configurações aberta (após uma mudança) e devolve o foco ao mesmo controle. */
+  /** Seletor que reencontra o controle depois de redesenhar (null se não houver como). */
+  function seletorDoControle(a) {
+    if (a.id) return "#" + a.id;
+    if (a.dataset.fixar) return `[data-fixar="${a.dataset.fixar}"]`;
+    if (a.dataset.abrirAtalho) return `[data-abrir-atalho="${a.dataset.abrirAtalho}"]`;
+    if (a.dataset.exibir) return `[data-exibir="${a.dataset.exibir}"]`;
+    if (a.dataset.declSel) return `[data-decl-sel="${a.dataset.declSel}"]`;
+    if (a.name) return `input[name="${a.name}"][value="${a.value}"]`;
+    return null;
+  }
   function atualizaConfig() {
     const d = $("#dlg-config"); if (!d.open) return;
     const a = document.activeElement;
     let sel = null;
-    if (a && d.contains(a)) {
-      if (a.id) sel = "#" + a.id;
-      else if (a.dataset.fixar) sel = `[data-fixar="${a.dataset.fixar}"]`;
-      else if (a.dataset.abrirAtalho) sel = `[data-abrir-atalho="${a.dataset.abrirAtalho}"]`;
-      else if (a.dataset.exibir) sel = `[data-exibir="${a.dataset.exibir}"]`;
-      else if (a.dataset.declSel) sel = `[data-decl-sel="${a.dataset.declSel}"]`;
-      else if (a.name) sel = `input[name="${a.name}"][value="${a.value}"]`;
-    }
+    if (a && d.contains(a)) sel = seletorDoControle(a);
     renderConfig();
     const el = sel && d.querySelector(sel); if (el) el.focus();
   }
