@@ -5058,6 +5058,25 @@ def t_rotas_transporte(b):
 CASOS += CASOS7
 
 
+# ------------------------------------------------------------------ L4 da refatoração v3: lacunas de interface
+@caso("RF-06 (06n): NCC em curso sem créditos, fora do currículo e do catálogo: a prévia identifica a atividade e pede conferência")
+def t_06n_ncc_desconhecida(b):
+    ctx, pg = abre(b, nome="06n-ncc-desconhecida", relogio=RELOGIO)
+    gera(pg, ["historico-ficticio.pdf", "boa-ncc-desconhecida.pdf"])
+    aviso = pg.locator(".resumo-import li.alerta", has_text="XYZ900")
+    expect(aviso).to_have_count(1)
+    assert aviso.inner_text() == "Atividades sem créditos fora do currículo e catálogo. Confira se são ACE: XYZ900.", aviso.inner_text()
+    assert "MAC128" not in aviso.inner_text()                         # a obrigatória em curso não pede conferência
+    foto(pg, "06n-previa-ncc-desconhecida")
+    ctx.close()
+    ctx, pg = abre(b, nome="06n-sem-ncc", relogio=RELOGIO)
+    gera(pg, ["historico-ficticio.pdf", "boa-ficticio.pdf"])           # BOA sem NCC desconhecida: nenhum aviso
+    expect(pg.locator(".resumo-import li.alerta", has_text="Confira se são ACE")).to_have_count(0)
+    ctx.close()
+
+CASOS += [t_06n_ncc_desconhecida]
+
+
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
     global URL, OUT, PDFS
     URL, OUT, PDFS = url, pasta, fixtures_pdf

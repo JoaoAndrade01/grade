@@ -54,8 +54,8 @@
     if (!it.horarios.length) delete it.horarios;
     gravaItens(nome, arr);
   }
-  const periodosPlanejaveis = () => S.M.periodos.filter((p) => p.tipo !== "cursado");
-  const periodosFuturos = () => S.M.periodos.filter((p) => p.tipo === "planejado");
+  const periodosPlanejaveis = () => G.regras.planejamento.periodosPlanejaveis(S.M.periodos);
+  const periodosFuturos = () => G.regras.planejamento.periodosFuturos(S.M.periodos);
 
   function alternaPlano(nome, code) {
     const p = S.M.periodos.find((x) => x.nome === nome); if (!p) return;
@@ -74,8 +74,7 @@
   function criaPeriodo(ev) {
     ev.preventDefault();
     const campo = $("#periodo-nome"), nome = campo.value.trim();
-    const erro = !nomePeriodo(nome) ? "Informe o nome do período, por exemplo 2028/1."
-      : S.M.periodos.some((p) => p.nome === nome) || nome === window.PROGRESSO.NOME_DECL ? `O período ${nome} já existe.` : null;
+    const erro = G.regras.planejamento.erroNovoPeriodo(nome, S.M.periodos, nomePeriodo);
     if (erro) { $("#periodo-msg").textContent = erro; campo.setAttribute("aria-invalid", "true"); campo.focus(); return; }
     $("#dlg-periodo").close("ok");
     if ((S.plano.removidos || []).includes(nome)) S.plano.removidos = S.plano.removidos.filter((x) => x !== nome);   // recria vazio
@@ -104,7 +103,6 @@
     });
     if (!ok) return;
     const ordem = periodosPlanejaveis().map((x) => x.nome);
-    const i = ordem.indexOf(nome);
     S.plano.novos = (S.plano.novos || []).filter((x) => x.nome !== nome);
     delete S.plano.periodos[nome];
     if (periodoDoPerfil(nome)) S.plano.removidos = [...new Set([...(S.plano.removidos || []), nome])];
@@ -113,7 +111,7 @@
     montaModelo();
     const resta = periodosPlanejaveis().map((x) => x.nome);
     const futuros = periodosFuturos().map((x) => x.nome);
-    S.cronoPeriodo = futuros.find((x) => ordem.indexOf(x) > i) || futuros.filter((x) => ordem.indexOf(x) < i).pop() || resta[0] || null;
+    S.cronoPeriodo = G.regras.planejamento.periodoAposExcluir(ordem, nome, futuros, resta);
     save("cronoPeriodo", S.cronoPeriodo);
     S.cronoSel = null; S.cronoSlot = null;
     render();
@@ -132,10 +130,7 @@
     }
     if (t.closest("#excluir-periodo")) { excluiPeriodo(S.cronoPeriodo); return; }
     if (t.closest("#novo-periodo")) {
-      const ult = S.M.periodos.filter((p) => !p.declarado).pop();
-      let sug = "";
-      if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
-      return abreDialogoPeriodo(sug);
+      return abreDialogoPeriodo(G.regras.planejamento.sugestaoNovoPeriodo(S.M.periodos));
     }
     return SEGUE;
   });
