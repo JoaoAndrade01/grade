@@ -4528,15 +4528,19 @@ def t_trilha_soltar_tarde(b):
 def t_trilha_teclado_modificadores(b):
     ctx, pg = abre(b, vp={"width": 1000, "height": 600}, nome="trilha-teclado", modo="classico")
     card = pg.locator('#painel .card[data-code="MAC248"]')
+    # Espera por condição, não por tempo (A18): o temporizador de 400 ms e o evento de rolagem podem atrasar no WebKit.
+    acesa = "() => [...document.querySelectorAll('#painel .card.hl-self[data-code]')].map((e) => e.dataset.code).join() === 'MAC248'"
+    apagada = "() => !document.querySelector('#painel').classList.contains('destacando')"
     def segura(tecla, apaga):
-        pg.evaluate("window.scrollTo(0, 0)"); card.focus(); pg.wait_for_timeout(100)
-        pg.keyboard.down(" "); pg.wait_for_timeout(650)
+        pg.evaluate("window.scrollTo(0, 0)"); card.focus(); expect(card).to_be_focused()
+        pg.keyboard.down(" "); pg.wait_for_function(acesa)
         assert destaque(pg)["self"] == ["MAC248"], (tecla, apaga)
         if apaga == "rolagem":
-            y = pg.evaluate("scrollY"); pg.evaluate("window.scrollBy(0, 50)"); pg.wait_for_timeout(100)
+            y = pg.evaluate("scrollY"); pg.evaluate("window.scrollBy(0, 50)")
+            pg.wait_for_function("y => scrollY - y >= 40", arg=y)
             assert pg.evaluate("scrollY") - y >= 40, "a página não rolou"
-        if apaga == "foco": pg.evaluate("document.activeElement.blur()"); pg.wait_for_timeout(100)
-        if apaga: assert not destaque(pg)["ativo"], (tecla, apaga)          # a trilha apagou antes da outra tecla
+        if apaga == "foco": pg.evaluate("document.activeElement.blur()")
+        if apaga: pg.wait_for_function(apagada); assert not destaque(pg)["ativo"], (tecla, apaga)          # a trilha apagou antes da outra tecla
         if tecla == "repeat": pg.keyboard.down(" ")            # a mesma tecla de novo, com repeat
         elif tecla: pg.keyboard.press(tecla)
         pg.keyboard.up(" "); pg.wait_for_timeout(150)
