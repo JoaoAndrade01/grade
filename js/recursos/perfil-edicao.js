@@ -51,10 +51,11 @@
       ".\n// Salve como perfil/perfil.js (ignorado pelo git).\nwindow.PERFIL = " + linhas.join("\n") + ";\n";
   }
   function exportaPerfil() { baixa("perfil.js", textoPerfil(perfilExportado())); }
-  const temEdicoes = () => Object.keys(S.plano.periodos).length > 0 || (S.plano.novos || []).length > 0 || (S.plano.removidos || []).length > 0
-    || !!S.plano.equivalencias || !!S.plano.extensao || !!S.plano.aprovacoesDeclaradas
-    || JSON.stringify(S.marcacoes) !== JSON.stringify((S.perfil && S.perfil.marcacoes) || {})
-    || JSON.stringify(S.tags) !== JSON.stringify(normalizaTags(migraTags((S.perfil && S.perfil.tags) || TAGS_PADRAO, S.marcacoes)));
+  const planoEditado = () => Object.keys(S.plano.periodos).length > 0 || (S.plano.novos || []).length > 0 || (S.plano.removidos || []).length > 0
+    || !!S.plano.equivalencias || !!S.plano.extensao || !!S.plano.aprovacoesDeclaradas;
+  const marcacoesEditadas = () => JSON.stringify(S.marcacoes) !== JSON.stringify((S.perfil && S.perfil.marcacoes) || {});
+  const tagsEditadas = () => JSON.stringify(S.tags) !== JSON.stringify(normalizaTags(migraTags((S.perfil && S.perfil.tags) || TAGS_PADRAO, S.marcacoes)));
+  const temEdicoes = () => planoEditado() || marcacoesEditadas() || tagsEditadas();
 
   /** "Usando o perfil importado do SIGA (BOA de …)" ou "Usando o perfil salvo" (aviso e Configurações). */
   function textoPerfilSalvo() {
@@ -89,31 +90,47 @@
    * Cria (ou edita) o perfil a partir do que já está no navegador: marcações, tags, planos, pedidos e extensão
    * continuam. Nome e semestre atual são opcionais. Devolve a mensagem de erro, ou null se salvou.
    */
-  function salvaPerfilCriado(nomeTxt, semTxt, ajusta = null) {
-    const nome = String(nomeTxt || "").trim().replace(/\s+/g, " ");
-    const sem = String(semTxt || "").trim();
-    if (sem && !semestreValido(sem)) return "Use o formato AAAA/1 ou AAAA/2, ou deixe em branco.";
+  /** Perfil exportado com o título da Grade, o nome (ou sem nome) e o curso padrão. */
+  function perfilComNome(nome) {
     const novo = perfilExportado();
     novo.titulo = TITULO;
     if (nome) novo.nome = nome; else delete novo.nome;
     if (novo.curso == null) novo.curso = 1;
-    const atual = novo.periodos.find((p) => p.atual);
-    // Vazio: período atual datado passa a "atual" (sem data); um nome fora do padrão AAAA/n é mantido como está.
-    const alvo = sem || (atual ? (semestreValido(atual.nome) ? "atual" : atual.nome) : "");
-    if (alvo) {
-      const conflito = G.conflitoPeriodo(novo, alvo);
-      if (conflito) return conflito;
-      if (atual) G.renomeiaPeriodoAtual(novo, alvo);
-      else {
-        const i = novo.periodos.findIndex((p) => p.planejado);
-        novo.periodos.splice(i < 0 ? novo.periodos.length : i, 0, { nome: alvo, atual: true, disciplinas: [] });
-      }
+    return novo;
+  }
+  /** Põe o período atual `alvo` no perfil: renomeia o atual ou cria um antes dos planejados. Devolve o conflito, ou null. */
+  function colocaPeriodoAtual(novo, alvo, atual) {
+    const conflito = G.conflitoPeriodo(novo, alvo);
+    if (conflito) return conflito;
+    if (atual) G.renomeiaPeriodoAtual(novo, alvo);
+    else {
+      const i = novo.periodos.findIndex((p) => p.planejado);
+      novo.periodos.splice(i < 0 ? novo.periodos.length : i, 0, { nome: alvo, atual: true, disciplinas: [] });
     }
+    return null;
+  }
+  /** Marca a origem (se faltar), aplica o ajuste e usa o perfil. Devolve a mensagem de erro, ou null. */
+  function gravaPerfilCriado(novo, ajusta) {
     if (!novo.fonte) novo.fonte = { geradoPor: "Grade ECI (Criar perfil)", geradoEm: new Date().toISOString().slice(0, 10) };
     if (ajusta) ajusta(novo);
     try { G.usaPerfilImportado(novo, { irParaLinhaDoTempo: false }); }
     catch (e) { return "Não consegui salvar o perfil: " + e.message; }
     return null;
+  }
+  // Semestre vazio: período atual datado passa a "atual" (sem data); um nome fora do padrão AAAA/n é mantido como está.
+  const alvoSemSemestre = (atual) => (atual ? (semestreValido(atual.nome) ? "atual" : atual.nome) : "");
+  function salvaPerfilCriado(nomeTxt, semTxt, ajusta = null) {
+    const nome = String(nomeTxt || "").trim().replace(/\s+/g, " ");
+    const sem = String(semTxt || "").trim();
+    if (sem && !semestreValido(sem)) return "Use o formato AAAA/1 ou AAAA/2, ou deixe em branco.";
+    const novo = perfilComNome(nome);
+    const atual = novo.periodos.find((p) => p.atual);
+    const alvo = sem || alvoSemSemestre(atual);
+    if (alvo) {
+      const conflito = colocaPeriodoAtual(novo, alvo, atual);
+      if (conflito) return conflito;
+    }
+    return gravaPerfilCriado(novo, ajusta);
   }
   G.acoes.naCadeia("painel:click", 60, (ev, t) => {
     if (t.closest("#exportar")) return exportaPerfil();
