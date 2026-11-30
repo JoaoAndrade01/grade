@@ -90,7 +90,7 @@ Confira:
 
 - a Grade abre no modo Clássico, só com o seletor "Clássico | Planejador" e o botão de tema no topo, e o aviso no
   rodapé; a engrenagem de Configurações aparece no Planejador;
-- o rodapé mostra a versão a publicar (hoje, `v2.1.0`) e a data de conferência do currículo;
+- o rodapé mostra a versão a publicar (hoje, `v2.1.1`) e a data de conferência do currículo;
 - em **F12 → Rede**, o app carrega os recursos do próprio site, sem buscar `perfil/perfil.js` e sem erro 404;
 - no Planejador, **Configurações → Referências** abre os links certos;
 - **A ECI por trás da Grade** funciona sem perfil;
