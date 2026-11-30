@@ -182,6 +182,12 @@
     return G.regras.equivalencias.resumoExtensao(itens);
   }
 
+  /** Soma os créditos `v` de uma disciplina no total da categoria, conforme o status. */
+  function somaNoTotal(T, s, v) {
+    if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
+    else if (s === "analise") T.analise += v;
+    if (s === "cursando") T.cur += v;
+  }
   function totais(extensao = resumoExtensao()) {
     const t = {};
     // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · analise = pedido em análise
@@ -192,9 +198,7 @@
       const i = S.M.info(code); if (!i || !t[i.category]) return;
       const T = t[i.category], v = valorCat(i), s = statusDe(code);
       if (i.category == 5 && s === "aprovado") return; // tratado por ocorrência
-      if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
-      else if (s === "analise") T.analise += v;
-      if (s === "cursando") T.cur += v;
+      somaNoTotal(T, s, v);
     });
     t[5].ok = extensao.confirmadas.reduce((soma, a) => soma + a.horas, 0);
     t[5].aConfirmar = extensao.aConfirmar;
