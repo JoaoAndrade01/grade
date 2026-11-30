@@ -46,25 +46,37 @@
     return `<span class="nome" aria-hidden="true">${estadoHtml(estado)}${esc(nome)}</span><span class="sr">${esc(nome)}, ${esc(texto)}</span>`;
   }
 
-  function card(o) {
-    const temAviso = o.aviso && o.aviso.length;
-    const attrs = [
+  const registroDoCard = (o) => o.ri != null ? `data-reg="${o.ri}" data-status="${esc(o.status)}"${o.transferida ? " data-transferida" : ""}${o.declarada ? " data-declarada" : ""}` : "";
+  const estiloDoCard = (fill) => fill ? `style="--ok:${fill.ok}%;--prev:${fill.prev}%;--plan:${fill.plan}%;--fill-analise:${fill.analise ?? fill.plan}%;${fill.cores || ""}"` : "";
+  const tituloDoCard = (o, temAviso) => `title="${esc(ROTULO[o.status] || "")}${o.titulo ? " · " + esc(o.titulo) : ""}${temAviso ? " — " + esc(o.aviso.join("; ")) : ""}"`;
+  function atributosDoCard(o, temAviso) {
+    return [
       `class="card s-${esc(o.status)} cat-${esc(o.cat)}${temAviso ? " tem-aviso" : ""}${o.classe ? " " + o.classe : ""}"`,
       o.code ? `data-code="${esc(o.code)}"` : "",
       o.periodo ? `data-periodo="${esc(o.periodo)}"` : "",
-      o.ri != null ? `data-reg="${o.ri}" data-status="${esc(o.status)}"${o.transferida ? " data-transferida" : ""}${o.declarada ? " data-declarada" : ""}` : "",
+      registroDoCard(o),
       o.idx != null ? `data-idx="${o.idx}"` : "",
       o.inerte ? "inert" : "",
-      o.fill ? `style="--ok:${o.fill.ok}%;--prev:${o.fill.prev}%;--plan:${o.fill.plan}%;--fill-analise:${o.fill.analise ?? o.fill.plan}%;${o.fill.cores || ""}"` : "",
-      `title="${esc(ROTULO[o.status] || "")}${o.titulo ? " · " + esc(o.titulo) : ""}${temAviso ? " — " + esc(o.aviso.join("; ")) : ""}"`,
+      estiloDoCard(o.fill),
+      tituloDoCard(o, temAviso),
     ].join(" ");
+  }
+  function notaDoCard(o) {
     const nota = o.nota != null && o.nota !== "" ? (typeof o.nota === "number" ? decimal(o.nota) : o.nota) : null;
+    return nota != null ? `<span class="nota">${esc(nota)}</span>` : "";
+  }
+  const nomeDoCard = (o) => nomeDoCartao(o.name, o.semIcone ? "" : o.icone || ESTADO_DO_STATUS[o.status],
+    ESTADO_DO_STATUS[o.status] && ROTULO[o.status] ? ROTULO[o.status] + (o.origem ? " · " + o.origem : "") : "");
+  const metaDoCard = (o) => o.semMeta ? "" : `<span class="meta">${o.code ? seloGuia(o.code, true) + " " : ""}${esc(o.meta)}</span>`;
+  function card(o) {
+    const temAviso = o.aviso && o.aviso.length;
+    const attrs = atributosDoCard(o, temAviso);
     return `<button type="button" ${attrs}>
-      ${nota != null ? `<span class="nota">${esc(nota)}</span>` : ""}
+      ${notaDoCard(o)}
       ${temAviso ? `<span class="aviso" aria-label="aviso">!</span>` : ""}
-      ${nomeDoCartao(o.name, o.semIcone ? "" : o.icone || ESTADO_DO_STATUS[o.status], ESTADO_DO_STATUS[o.status] && ROTULO[o.status] ? ROTULO[o.status] + (o.origem ? " · " + o.origem : "") : "")}
+      ${nomeDoCard(o)}
       ${o.sub ? `<span class="sub">${o.sub}</span>` : ""}
-      ${o.semMeta ? "" : `<span class="meta">${o.code ? seloGuia(o.code, true) + " " : ""}${esc(o.meta)}</span>`}
+      ${metaDoCard(o)}
     </button>`;
   }
 
