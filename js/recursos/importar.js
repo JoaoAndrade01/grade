@@ -66,6 +66,33 @@
       ${msg}
     </fieldset>`;
   }
+  /** Planos guardados à parte, período atual do BOA e último semestre real do Histórico. */
+  function periodosDaPrevia(r, e) {
+    // O importador descarta os planejados até o semestre inferido. Guardamos esses planos para devolvê-los
+    // depois da escolha do período atual (ou pedir uma decisão explícita se ainda colidirem).
+    r.planosFora = clone(e.anterior.periodos.filter((p) => p.planejado
+      && !r.perfil.periodos.some((q) => q.planejado && q.nome === p.nome)));
+    r.atual = e.boa ? r.perfil.periodos.find((p) => p.atual) || null : null;
+    r.ultimoReal = r.perfil.periodos.filter((p) => !p.atual && !p.planejado && semestreValido(p.nome)).map((p) => p.nome).pop() || null;
+  }
+  /** O período atual já salvo tem semestre, posterior ao último do Histórico e sem conflito. */
+  const anteriorDatado = (r, ant) => semestreValido(ant?.nome) && (!r.ultimoReal || ant.nome > r.ultimoReal) && !conflitoPeriodo(r.perfil, ant.nome);
+  /** O período atual salvo não tem data e veio do mesmo BOA. */
+  const mesmoBoaSemData = (e, ant) => ant?.nome === "atual" && e.boa?.emissao && e.boa.emissao === e.anterior.fonte?.boaEmissao;
+  // RA-19: só há "deduzido" quando o semestre sugerido é um semestre real. Um período já marcado como deduzido
+  // continua deduzido ao reimportar, enquanto a pessoa mantiver o mesmo semestre.
+  function deduzidoDa(r, ant, datado, sugerido) {
+    if (!r.atual || !semestreValido(sugerido)) return null;
+    return datado ? (ant.deduzido ? ant.nome : null) : r.atual.nome;
+  }
+  function sugereAtual(r, e) {
+    const ant = e.atualAnterior;
+    const datado = anteriorDatado(r, ant);
+    const semData = mesmoBoaSemData(e, ant);
+    const sugerido = datado ? ant.nome : r.atual?.nome;
+    r.deduzido = deduzidoDa(r, ant, datado, sugerido);
+    if (!r.atualEditado) r.atualEscolhido = r.atual && !semData && semestreValido(sugerido) ? sugerido : "";
+  }
   /**
    * Tudo o que depende de qual histórico é o do curso atual: perfil, papel, período atual sugerido, planos que
    * ficam de fora e a marca de período deduzido. Roda na geração e a cada troca na prévia, para que "Usar este
@@ -77,20 +104,8 @@
     r.papel = window.SIGA.papelHistoricos(e.historicos, escolha);
     r.perfil = window.SIGA.montarPerfil({ historicos: e.historicos, boa: e.boa, curriculo: e.curriculo, catalogo: e.catalogo,
       anterior: e.base, atualIdx: escolha });
-    // O importador descarta os planejados até o semestre inferido. Guardamos esses planos para devolvê-los
-    // depois da escolha do período atual (ou pedir uma decisão explícita se ainda colidirem).
-    r.planosFora = clone(e.anterior.periodos.filter((p) => p.planejado
-      && !r.perfil.periodos.some((q) => q.planejado && q.nome === p.nome)));
-    r.atual = e.boa ? r.perfil.periodos.find((p) => p.atual) || null : null;
-    r.ultimoReal = r.perfil.periodos.filter((p) => !p.atual && !p.planejado && semestreValido(p.nome)).map((p) => p.nome).pop() || null;
-    const ant = e.atualAnterior;
-    const anteriorDatado = semestreValido(ant?.nome) && (!r.ultimoReal || ant.nome > r.ultimoReal) && !conflitoPeriodo(r.perfil, ant.nome);
-    const mesmoBoaSemData = ant?.nome === "atual" && e.boa?.emissao && e.boa.emissao === e.anterior.fonte?.boaEmissao;
-    const sugerido = anteriorDatado ? ant.nome : r.atual?.nome;
-    // RA-19: só há "deduzido" quando o semestre sugerido é um semestre real. Um período já marcado como deduzido
-    // continua deduzido ao reimportar, enquanto a pessoa mantiver o mesmo semestre.
-    r.deduzido = !r.atual || !semestreValido(sugerido) ? null : anteriorDatado ? (ant.deduzido ? ant.nome : null) : r.atual.nome;
-    if (!r.atualEditado) r.atualEscolhido = r.atual && !mesmoBoaSemData && semestreValido(sugerido) ? sugerido : "";
+    periodosDaPrevia(r, e);
+    sugereAtual(r, e);
   }
   /** Refaz a prévia com a escolha do histórico atual; aplicar e baixar leem o mesmo resultado. */
   function recalculaPapel(r, escolha) {
