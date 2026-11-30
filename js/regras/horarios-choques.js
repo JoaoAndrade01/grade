@@ -1,0 +1,52 @@
+/*
+ * regras/horarios-choques.js — Horários de referência e choques de horário, sem DOM e sem armazenamento.
+ * Funciona no navegador (window.Grade.regras.horariosChoques) e no Node (require), para os testes diretos em
+ * testes/regras-horarios-choques.js.
+ *
+ * Horários em células: dia * 100 + hora (a leitura de "ter 08-10" é parseHorarios, em js/progresso.js).
+ * Referência (js/horarios.js): { impar: { CODIGO: ["ter 08-10", …] }, par: { … } }, conforme a paridade do semestre
+ * ("/1" ímpar, "/2" par). Sem horário de referência não quer dizer sem oferta: só não há horário para comparar.
+ * Um item de período é { code, alvo, status, cel: Set<número> }; o reprovado não ocupa horário na detecção.
+ */
+(function (raiz, fabrica) {
+  if (typeof module === "object" && module.exports) module.exports = fabrica();
+  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).horariosChoques = fabrica(); }
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /** Paridade do semestre pelo nome: "AAAA/1" → "impar", "AAAA/2" → "par"; outro formato → null. */
+  const paridade = (nome) => { const m = /\/(\d)\s*$/.exec(nome || ""); return m ? (m[1] === "1" ? "impar" : "par") : null; };
+
+  /** Horários de referência de `code` no semestre `nome`, ou null se a referência não lista turma nessa paridade. */
+  const ofertaDe = (ref, code, nome) => {
+    const par = paridade(nome);
+    return (ref && par && ref[par] && ref[par][code]) || null;
+  };
+
+  /** Paridades ("impar", "par") em que a referência lista turma de `code`. */
+  const paridadesOferta = (ref, code) => ["impar", "par"].filter((k) => ref && ref[k] && ref[k][code]);
+
+  /** Códigos dos itens do período que chocam com as células `cel` (exceto `ignorar` e os reprovados). */
+  function chocaCom(cel, itens, ignorar) {
+    return itens.filter((it) => it.alvo !== ignorar && it.code !== ignorar && it.status !== "reprovado" && [...it.cel].some((c) => cel.has(c))).map((it) => it.code);
+  }
+
+  /**
+   * Ocupação de um período: `ocup` (célula → códigos), `choques` (células com mais de um código, em ordem) e
+   * `textoChoques` (par de códigos "A × B" → células do choque). Conta todos os itens, como o Cronograma mostra.
+   */
+  function ocupacaoDoPeriodo(itens) {
+    const ocup = {};
+    itens.forEach((it) => it.cel.forEach((c) => (ocup[c] = ocup[c] || []).push(it.code)));
+    const choques = Object.entries(ocup).filter(([, v]) => v.length > 1)
+      .map(([c, v]) => ({ c: +c, v })).sort((a, b) => a.c - b.c);
+    const textoChoques = {};
+    choques.forEach(({ c, v }) => {
+      const k = v.slice().sort().join(" × ");
+      (textoChoques[k] = textoChoques[k] || []).push(c);
+    });
+    return { ocup, choques, textoChoques };
+  }
+
+  return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo };
+});

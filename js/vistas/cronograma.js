@@ -151,15 +151,7 @@
     if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
 
     // ocupação e choques
-    const ocup = {};
-    p.itens.forEach((it) => it.cel.forEach((c) => (ocup[c] = ocup[c] || []).push(it.code)));
-    const choques = Object.entries(ocup).filter(([, v]) => v.length > 1)
-      .map(([c, v]) => ({ c: +c, v })).sort((a, b) => a.c - b.c);
-    const textoChoques = {};
-    choques.forEach(({ c, v }) => {
-      const k = v.slice().sort().join(" × ");
-      (textoChoques[k] = textoChoques[k] || []).push(c);
-    });
+    const { ocup, choques, textoChoques } = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
 
     let cr = 0, hs = 0;
     const lista = p.itens.map((it) => {

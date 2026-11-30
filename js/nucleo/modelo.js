@@ -104,11 +104,8 @@
   const faltamHoje = (i) => i.req.filter((r) => !concluido(statusDe(r)));
 
   // Horários de referência (js/horarios.js) conforme a paridade do semestre ("/1" ímpar, "/2" par)
-  const paridade = (nome) => { const m = /\/(\d)\s*$/.exec(nome || ""); return m ? (m[1] === "1" ? "impar" : "par") : null; };
-  const ofertaDe = (code, nome) => {
-    const par = paridade(nome);
-    return (S.M.ref && par && S.M.ref[par] && S.M.ref[par][code]) || null;
-  };
+  const paridade = (nome) => G.regras.horariosChoques.paridade(nome);
+  const ofertaDe = (code, nome) => G.regras.horariosChoques.ofertaDe(S.M.ref, code, nome);
   // Guia (dificuldade/presença/comentários)
   const guiaDe = (code) => (S.M.guia && S.M.guia.disciplinas && S.M.guia.disciplinas[code]) || null;
   const PRESENCA = { com: "com presença", sem: "sem presença", depende: "presença: depende" };
@@ -120,7 +117,7 @@
   const textoPresenca = (code) => { const g = guiaDe(code); return g && g.presenca ? PRESENCA[g.presenca] : ""; };
 
   // Eletiva "ativa" = tem turma na referência (Notion) em algum semestre
-  const paridadesOferta = (code) => ["impar", "par"].filter((k) => S.M.ref && S.M.ref[k] && S.M.ref[k][code]);
+  const paridadesOferta = (code) => G.regras.horariosChoques.paridadesOferta(S.M.ref, code);
   /**
    * Aviso de oferta para uma obrigatória da ECI (fora do ciclo básico) planejada no período `nome`.
    * Só compara paridades quando o período está no formato AAAA/1 ou AAAA/2; sem referência em nenhuma
@@ -142,8 +139,7 @@
   // Choques de uma lista de horários com as disciplinas já no período (exceto "ignorar")
   function chocaCom(horarios, nome, ignorar) {
     const p = S.M.periodos.find((x) => x.nome === nome); if (!p) return [];
-    const cel = parseHorarios(horarios);
-    return p.itens.filter((it) => it.alvo !== ignorar && it.code !== ignorar && it.status !== "reprovado" && [...it.cel].some((c) => cel.has(c))).map((it) => it.code);
+    return G.regras.horariosChoques.chocaCom(parseHorarios(horarios), p.itens, ignorar);
   }
 
   const valorCat = (i) => (i.category == 5 ? (i.horas != null ? i.horas : i.credits) : i.credits);
