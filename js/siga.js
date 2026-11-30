@@ -346,6 +346,45 @@
     return { semestre: reais.length ? reais[reais.length - 1] : null, bloco: blocos.length ? Math.max(...blocos) : null, registros: regs.length };
   }
 
+  const chaveReg = (r) => r.code + "|" + r.sf + "|" + r.grau;
+  /** Passo 1 de montarPerfil: registros de todos os históricos, sem as repetições entre bloco e semestre real. */
+  function juntarRegistros(historicos, papel) {
+    const todos = [];
+    historicos.forEach((h, i) => (h.registros || []).forEach((r) => todos.push(Object.assign({}, r, { _h: i }))));
+    const doAtual = (r) => papel.indice != null && r._h === papel.indice;
+    const reaisAtual = new Set(todos.filter((r) => semestreReal(r.periodo) && doAtual(r)).map(chaveReg));
+    const reaisOutros = new Map(); // chave -> semestre real mais antigo, em históricos que não são o atual
+    todos.filter((r) => semestreReal(r.periodo) && !doAtual(r)).forEach((r) => {
+      const k = chaveReg(r);
+      if (!reaisOutros.has(k) || chavePeriodo(r.periodo) < chavePeriodo(reaisOutros.get(k))) reaisOutros.set(k, r.periodo);
+    });
+    // Entre blocos de transferidos do mesmo (código, situação, grau) vale um só, escolhido pelos dados e não pela
+    // ordem dos arquivos: o do histórico atual; senão, o mais antigo (o mais prudente para o prazo de 5 anos).
+    const blocoVale = new Map();
+    todos.filter((r) => !semestreReal(r.periodo)).forEach((r) => {
+      const k = chaveReg(r), v = blocoVale.get(k);
+      if (!v || (doAtual(r) && !doAtual(v)) || (doAtual(r) === doAtual(v) && chavePeriodo(r.periodo) < chavePeriodo(v.periodo))) blocoVale.set(k, r);
+    });
+    // O bloco do histórico atual absorve só a ocorrência real mais antiga do outro histórico (vira `aprovadaEm`);
+    // as demais ocorrências reais continuam, pois são aprovações distintas (ex.: ACE em 2020/1 e 2021/1).
+    const absorvida = new Map();
+    blocoVale.forEach((b, k) => { if (doAtual(b) && !reaisAtual.has(k) && reaisOutros.has(k)) absorvida.set(k, reaisOutros.get(k)); });
+    const c = { doAtual, reaisAtual, reaisOutros, blocoVale, absorvida, vistos: new Set() };
+    return todos.filter((r) => registroFica(r, c));
+  }
+  /** Bloco de transferidos que sai: há o semestre real, outro bloco vale, ou a ocorrência real não foi absorvida. */
+  const blocoSai = (r, k0, c) => c.reaisAtual.has(k0) || c.blocoVale.get(k0) !== r || (c.reaisOutros.has(k0) && !c.absorvida.has(k0));
+  function registroFica(r, c) {
+    const real = semestreReal(r.periodo), k0 = chaveReg(r);
+    if (!real && blocoSai(r, k0, c)) return false;
+    if (real && !c.doAtual(r) && c.absorvida.get(k0) === r.periodo) return false;
+    if (!real && c.absorvida.has(k0)) r.aprovadaEm = c.absorvida.get(k0);
+    const k = (real ? r.periodo : "T") + "|" + k0;
+    if (c.vistos.has(k)) return false;
+    c.vistos.add(k);
+    return true;
+  }
+
   /**
    * Monta o perfil a partir dos documentos lidos.
    * @param {object} a
@@ -369,39 +408,7 @@
     //    para o prazo de 5 anos e o semestre real do outro histórico vira `aprovadaEm`, que não conta para o
     //    prazo, mas rege pré e co-requisitos e a posição na Linha do tempo no app (D-08).
     const papel = papelHistoricos(a.historicos || [], a.atualIdx);
-    const todos = [];
-    (a.historicos || []).forEach((h, i) => (h.registros || []).forEach((r) => todos.push(Object.assign({}, r, { _h: i }))));
-    const chaveReg = (r) => r.code + "|" + r.sf + "|" + r.grau;
-    const doAtual = (r) => papel.indice != null && r._h === papel.indice;
-    const reaisAtual = new Set(todos.filter((r) => semestreReal(r.periodo) && doAtual(r)).map(chaveReg));
-    const reaisOutros = new Map(); // chave -> semestre real mais antigo, em históricos que não são o atual
-    todos.filter((r) => semestreReal(r.periodo) && !doAtual(r)).forEach((r) => {
-      const k = chaveReg(r);
-      if (!reaisOutros.has(k) || chavePeriodo(r.periodo) < chavePeriodo(reaisOutros.get(k))) reaisOutros.set(k, r.periodo);
-    });
-    // Entre blocos de transferidos do mesmo (código, situação, grau) vale um só, escolhido pelos dados e não pela
-    // ordem dos arquivos: o do histórico atual; senão, o mais antigo (o mais prudente para o prazo de 5 anos).
-    const blocoVale = new Map();
-    todos.filter((r) => !semestreReal(r.periodo)).forEach((r) => {
-      const k = chaveReg(r), v = blocoVale.get(k);
-      if (!v || (doAtual(r) && !doAtual(v)) || (doAtual(r) === doAtual(v) && chavePeriodo(r.periodo) < chavePeriodo(v.periodo))) blocoVale.set(k, r);
-    });
-    // O bloco do histórico atual absorve só a ocorrência real mais antiga do outro histórico (vira `aprovadaEm`);
-    // as demais ocorrências reais continuam, pois são aprovações distintas (ex.: ACE em 2020/1 e 2021/1).
-    const absorvida = new Map();
-    blocoVale.forEach((b, k) => { if (doAtual(b) && !reaisAtual.has(k) && reaisOutros.has(k)) absorvida.set(k, reaisOutros.get(k)); });
-    const vistos = new Set();
-    const regs = todos.filter((r) => {
-      const real = semestreReal(r.periodo), k0 = chaveReg(r);
-      if (!real && (reaisAtual.has(k0) || blocoVale.get(k0) !== r)) return false;
-      if (!real && reaisOutros.has(k0) && !absorvida.has(k0)) return false;
-      if (real && !doAtual(r) && absorvida.get(k0) === r.periodo) return false;
-      if (!real && absorvida.has(k0)) r.aprovadaEm = absorvida.get(k0);
-      const k = (real ? r.periodo : "T") + "|" + k0;
-      if (vistos.has(k)) return false;
-      vistos.add(k);
-      return true;
-    });
+    const regs = juntarRegistros(a.historicos || [], papel);
 
     // 2) A dispensa acompanha a origem aprovada quando ela está nos documentos.
     const origensAprovadas = new Set(regs.filter((r) => r.grau !== "T" && r.sf === "AP").map((r) => r.code));
