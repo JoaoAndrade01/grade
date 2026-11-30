@@ -83,21 +83,28 @@
     empilhar = true;
   }
 
-  /** Aplica uma rota ao estado. Devolve a mensagem a anunciar (ou ""). Não desenha. */
-  function aplica(r) {
-    if (r.tipo === "invalida") return null;
-    if (r.tipo === "classico") {
-      if (!S.modoClassico) { S.consultado = null; S.modoClassico = true; S.seletorECI = false; }
+  function aplicaClassico() {
+    if (!S.modoClassico) { S.consultado = null; S.modoClassico = true; S.seletorECI = false; }
+    return "";
+  }
+  function aplicaDisciplina(r) {
+    if (S.modoClassico) return "Os Detalhes ficam no Planejador; você está no Clássico.";
+    if (!CODIGO.test(r.code) || !S.M.info(r.code)) {
+      return CODIGO.test(r.code) ? `Disciplina ${r.code} não encontrada; endereço ignorado.` : "Disciplina não encontrada; endereço ignorado.";
+    }
+    disciplina = r.code; pendente = { code: r.code };
+    return "";
+  }
+  /** Período do Cronograma pedido pela rota (2027-1). */
+  function aplicaPeriodo(periodo) {
+    const m = PERIODO.exec(periodo), nome = m ? `${m[1]}/${m[2]}` : null;
+    if (nome && G.periodosPlanejaveis().some((p) => p.nome === nome)) {
+      S.cronoPeriodo = nome; G.save("cronoPeriodo", nome); S.cronoSel = null; S.cronoSlot = null;
       return "";
     }
-    if (r.tipo === "disciplina") {
-      if (S.modoClassico) return "Os Detalhes ficam no Planejador; você está no Clássico.";
-      if (!CODIGO.test(r.code) || !S.M.info(r.code)) {
-        return CODIGO.test(r.code) ? `Disciplina ${r.code} não encontrada; endereço ignorado.` : "Disciplina não encontrada; endereço ignorado.";
-      }
-      disciplina = r.code; pendente = { code: r.code };
-      return "";
-    }
+    return nome ? `O período ${nome} não está no Cronograma.` : "Período não reconhecido no Cronograma.";
+  }
+  function aplicaAba(r) {
     // Aba: uma rota de aba volta ao modo salvo; com o Clássico salvo, a aba fica escondida.
     if (S.modoClassico) {
       if (classicoSalvo()) {
@@ -111,12 +118,14 @@
     }
     S.vistaAtual = r.vista; G.save("vista", S.vistaAtual);   // Conquistas indisponível: o desenho volta à Grade e avisa
     if (r.periodo == null) return "";
-    const m = PERIODO.exec(r.periodo), nome = m ? `${m[1]}/${m[2]}` : null;
-    if (nome && G.periodosPlanejaveis().some((p) => p.nome === nome)) {
-      S.cronoPeriodo = nome; G.save("cronoPeriodo", nome); S.cronoSel = null; S.cronoSlot = null;
-      return "";
-    }
-    return nome ? `O período ${nome} não está no Cronograma.` : "Período não reconhecido no Cronograma.";
+    return aplicaPeriodo(r.periodo);
+  }
+  /** Aplica uma rota ao estado. Devolve a mensagem a anunciar (ou ""). Não desenha. */
+  function aplica(r) {
+    if (r.tipo === "invalida") return null;
+    if (r.tipo === "classico") return aplicaClassico();
+    if (r.tipo === "disciplina") return aplicaDisciplina(r);
+    return aplicaAba(r);
   }
   function trata(hash, inicial) {
     ativa = true;
