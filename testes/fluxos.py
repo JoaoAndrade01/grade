@@ -5058,6 +5058,90 @@ def t_rotas_transporte(b):
 CASOS += CASOS7
 
 
+# ------------------------------------------------------------------ RF-11: optativas, guia e oferta (refatoração v3, L4)
+CASOS8 = []
+def rf11(f): CASOS8.append(f); return f
+
+HORA_REF = re.compile(r"\b(seg|ter|qua|qui|sex) \d\d-\d\d\b")
+def opt_codigos(pg): return pg.evaluate("[...document.querySelectorAll('.opt-grid .opt')].map((e) => e.dataset.code)")
+def perfil_rf11(planejado):
+    """Perfil fictício: EEL670 aprovado, COE241 previsto no período atual, EEL882 pendente e 2027/1 planejado."""
+    return {"periodos": [{"nome": "2025/1", "disciplinas": ["EEL670"]},
+                         {"nome": "2026/2", "atual": True, "disciplinas": [{"code": "COE241", "status": "previsto"}]},
+                         {"nome": "2027/1", "planejado": True, "disciplinas": planejado}]}
+FILTROS_RF11 = {"grupo": "2", "ativas": False, "liberadas": False, "cabe": False, "ocultarFeitas": True, "alvo": "2027/1"}
+
+@rf11
+@caso("RF-11a · Só liberadas: fica a optativa com requisito concluído ou previsto; saem a de requisito só planejado e a de requisito pendente")
+def t_rf11_so_liberadas(b):
+    ctx, pg = abre(b, perfil=perfil_rf11(["EEL871"]), extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="rf11a")
+    antes = opt_codigos(pg)
+    for c in ("EEL890", "COS625", "COS601", "COS600"): assert c in antes, (c, antes)
+    assert "Libera após EEL871 (2027/1)" in pg.locator('.opt[data-code="COS601"] .sit').inner_text()
+    pg.locator('[data-fcheck="liberadas"]').click()
+    expect(pg.locator('[data-fcheck="liberadas"]')).to_have_attribute("aria-pressed", "true")
+    depois = opt_codigos(pg)
+    assert "EEL890" in depois and "COS625" in depois, depois           # EEL670 aprovado; COE241 previsto
+    assert "COS601" not in depois and "COS600" not in depois, depois   # EEL871 só planejado; EEL882 pendente
+    assert ls(pg, "filtros")["liberadas"] is True
+    ctx.close()
+
+@rf11
+@caso("RF-11b · Só as que cabem: com horários ocupados no período-alvo, só ficam as optativas com horário de referência sem choque")
+def t_rf11_so_as_que_cabem(b):
+    ocupada = {"code": "XYZ501", "name": "Ocupada fictícia", "credits": 4, "category": 3, "horarios": ["ter 13-15", "qui 13-15"]}
+    ctx, pg = abre(b, perfil=perfil_rf11([ocupada]), extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="rf11b")
+    expect(pg.locator('.opt[data-code="COS013"] .hor.choca')).to_contain_text("choca com XYZ501")
+    expect(pg.locator('.opt[data-code="COC602"] .hor.cabe')).to_contain_text("cabe em 2027/1")
+    pg.locator('[data-fcheck="cabe"]').click()
+    expect(pg.locator('[data-fcheck="cabe"]')).to_have_attribute("aria-pressed", "true")
+    depois = opt_codigos(pg)
+    assert depois, "a lista ficou vazia"
+    assert "COS013" not in depois and "EEL841" not in depois, depois   # ter/qui 13-15: choque
+    assert "COC602" in depois and "EEL970" in depois, depois           # ter/qui 10-12: cabem
+    assert pg.locator(".opt-grid .opt .hor.choca").count() == 0
+    assert pg.locator(".opt-grid .opt .hor.cabe").count() == len(depois)
+    ctx.close()
+
+@rf11
+@caso("RF-11c · Guia dos alunos: o detalhe da optativa mostra os campos do guia com a fonte; a data de consulta do guia está nas Referências")
+def t_rf11_guia(b):
+    ctx, pg = abre(b, perfil=perfil_rf11(["EEL871"]), extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="rf11c")
+    guia = pg.evaluate("window.guia[1]")
+    g = guia["disciplinas"]["COS013"]; n = guia["niveis"][str(g["nivel"])]
+    assert n["nome"] in pg.locator('.opt[data-code="COS013"] .meta').inner_text()       # selo do guia no cartão
+    pg.locator('.opt[data-code="COS013"] [data-abrir]').click()
+    det = pg.locator("#detalhes")
+    expect(det.locator("h4", has_text="Guia dos alunos")).to_be_visible()
+    txt = det.locator(".guia").inner_text()
+    assert n["nome"] in txt and g["descricao"] in txt, txt
+    assert f"Fonte: {guia['fonte']}" in txt, txt
+    pg.keyboard.press("Escape")
+    pg.click("#btn-referencias")
+    refs = det.locator(".refs").first.inner_text()
+    assert "guia dos alunos" in refs and f"consultado em {guia['consultado']}" in refs, refs
+    ctx.close()
+
+@rf11
+@caso("RF-11d · Optativa sem horário de referência: aparece no catálogo sem horário inventado nem 'sem oferta' e sai do filtro de encaixe")
+def t_rf11_sem_horario(b):
+    ctx, pg = abre(b, perfil=perfil_rf11(["EEL871"]), extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="rf11d")
+    cartao = pg.locator('.opt[data-code="COS600"]')
+    expect(cartao).to_have_count(1)
+    expect(cartao.locator(".hor.sem")).to_have_text("sem turma de referência em 2027/1")
+    txt = cartao.inner_text()
+    assert not HORA_REF.search(txt), txt
+    assert "sem oferta" not in txt.lower(), txt
+    assert cartao.locator(".hor.cabe, .hor.choca").count() == 0
+    pg.locator('[data-fcheck="cabe"]').click()
+    expect(pg.locator('[data-fcheck="cabe"]')).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator('.opt[data-code="COS600"]')).to_have_count(0)
+    assert "COC602" in opt_codigos(pg)                                # o filtro não esvazia a lista
+    ctx.close()
+
+CASOS += CASOS8
+
+
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
     global URL, OUT, PDFS
     URL, OUT, PDFS = url, pasta, fixtures_pdf
