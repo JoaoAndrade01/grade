@@ -22,32 +22,50 @@
    * Extras (código/créditos, nota, dificuldade, presença, plano e o ícone de estado) aparecem conforme o menu "Exibir",
    * só no Planejador. O Clássico é só para pintar: cartão com cor e nome, e a preferência salva não muda.
    */
-  function cardLimpo(c) {
-    const tag = tagDe(c.code), s = statusDe(c.code);
-    const g = guiaDe(c.code);
-    const ver = S.modoClassico ? {} : S.exibir;
-    // O filtro por dificuldade só vale com Exibir → Dificuldade ligado (a fileira fica visível); a escolha salva não muda.
-    const apagado = !S.modoClassico && S.exibir.dificuldade && S.filtroNivel.length && !(g && S.filtroNivel.includes(g.nivel));
-    const nota = ver.notas ? notaDe(c.code) : null;
-    const extras = [
+  // O filtro por dificuldade só vale com Exibir → Dificuldade ligado (a fileira fica visível); a escolha salva não muda.
+  const apagadoPeloFiltro = (g) => !S.modoClassico && S.exibir.dificuldade && S.filtroNivel.length && !(g && S.filtroNivel.includes(g.nivel));
+  function extrasDoCartao(c, ver, g) {
+    return [
       ver.codigo ? esc(metaDe(c.code, c.credits, c.category)) : "",
       ver.dificuldade && g && g.nivel ? seloGuia(c.code, true) : "",
       ver.presenca && g && g.presenca ? esc(textoPresenca(c.code)) : "",
     ].filter(Boolean).join(" · ");
+  }
+  // Exibir → Plano: o primeiro semestre planejado e "+N" se houver outros; a lista completa vai no nome acessível e nos detalhes.
+  function planoDoCartao(c, ver) {
+    const planos = ver.plano ? [...new Set(periodoDe(c.code, (st) => st === "planejado"))] : [];
+    return planos.length ? `<span class="plano-flag" aria-hidden="true" title="Planejada em ${esc(planos.join(", "))}">${icone("calendario-mais", 12)} ${esc(planos[0])}${planos.length > 1 ? ` <b>+${planos.length - 1}</b>` : ""}</span><span class="sr">, planejada em ${esc(planos.join(", "))}</span>` : "";
+  }
+  // Exibir → Situação: liga ou desliga só o ícone; a situação continua no nome acessível e nos detalhes.
+  function iconeDoCartao(c, so, ver) {
+    if (!so.origem || !ver.situacao) return "";
+    return so.origem === "marcação" ? ICONE_MARCACAO : so.origem === ORIGEM_DECL ? ICONE_DECLARADA : ESTADO_DO_STATUS[statusPerfil(c.code)] || "";
+  }
+  const classesDoCartao = (tag, s, apagado, prot, exp) =>
+    `${tag ? " com-tag" : ""}${s === "analise" ? " s-analise" : ""}${apagado ? " apagado" : ""}${prot ? " protegida" : ""}${exp ? " com-eci" : ""}`;
+  const tituloDoCartao = (c, tag, s, prot, exp) =>
+    exp ? "Abrir a experiência: " + esc(window.ECI.tem(c.code).titulo) : esc(tag ? tag.nome : ROTULO[s]) + (prot ? " · protegida pelo cadeado" : "");
+  const atributosEci = (exp) => `${S.seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}`;
+  const seloEci = (exp) => exp ? `<span class="selo-eci">${icone("eci", 12)} ECI por trás</span>` : "";
+  const notaDoCartao = (nota) => nota != null ? `<span class="nota">${esc(typeof nota === "number" ? decimal(nota) : nota)}</span>` : "";
+  function cardLimpo(c) {
+    const tag = tagDe(c.code), s = statusDe(c.code);
+    const g = guiaDe(c.code);
+    const ver = S.modoClassico ? {} : S.exibir;
+    const apagado = apagadoPeloFiltro(g);
+    const nota = ver.notas ? notaDe(c.code) : null;
+    const extras = extrasDoCartao(c, ver, g);
     const prot = G.protegida(c.code);
     const exp = S.seletorECI && window.ECI.tem(c.code);
-    // Exibir → Plano: o primeiro semestre planejado e "+N" se houver outros; a lista completa vai no nome acessível e nos detalhes.
-    const planos = ver.plano ? [...new Set(periodoDe(c.code, (st) => st === "planejado"))] : [];
-    const plano = planos.length ? `<span class="plano-flag" aria-hidden="true" title="Planejada em ${esc(planos.join(", "))}">${icone("calendario-mais", 12)} ${esc(planos[0])}${planos.length > 1 ? ` <b>+${planos.length - 1}</b>` : ""}</span><span class="sr">, planejada em ${esc(planos.join(", "))}</span>` : "";
+    const plano = planoDoCartao(c, ver);
     const so = situacaoOrigem(c.code);
     const estado = so.origem ? `${so.rot} · ${so.origem}` : "";
-    // Exibir → Situação: liga ou desliga só o ícone; a situação continua no nome acessível e nos detalhes.
-    const ico = !so.origem || !ver.situacao ? "" : so.origem === "marcação" ? ICONE_MARCACAO : so.origem === ORIGEM_DECL ? ICONE_DECLARADA : ESTADO_DO_STATUS[statusPerfil(c.code)] || "";
-    return `<button type="button" class="card limpo${tag ? " com-tag" : ""}${s === "analise" ? " s-analise" : ""}${apagado ? " apagado" : ""}${prot ? " protegida" : ""}${exp ? " com-eci" : ""}"
-      data-code="${esc(c.code)}" ${tag ? `style="--tag:${esc(tag.cor)}"` : ""} title="${exp ? "Abrir a experiência: " + esc(window.ECI.tem(c.code).titulo) : esc(tag ? tag.nome : ROTULO[s]) + (prot ? " · protegida pelo cadeado" : "")}"
-      ${S.seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}>
-      ${exp ? `<span class="selo-eci">${icone("eci", 12)} ECI por trás</span>` : ""}
-      ${nota != null ? `<span class="nota">${esc(typeof nota === "number" ? decimal(nota) : nota)}</span>` : ""}
+    const ico = iconeDoCartao(c, so, ver);
+    return `<button type="button" class="card limpo${classesDoCartao(tag, s, apagado, prot, exp)}"
+      data-code="${esc(c.code)}" ${tag ? `style="--tag:${esc(tag.cor)}"` : ""} title="${tituloDoCartao(c, tag, s, prot, exp)}"
+      ${atributosEci(exp)}>
+      ${seloEci(exp)}
+      ${notaDoCartao(nota)}
       ${nomeDoCartao(c.name, ico, estado)}
       ${extras ? `<span class="meta">${extras}</span>` : ""}
       ${plano}
