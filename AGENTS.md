@@ -20,3 +20,20 @@ Visão em [docs/VISAO.md](docs/VISAO.md); arquitetura em [docs/ARQUITETURA.md](d
 - **A Grade orienta, não confirma.** Estimativa e marcação manual aparecem como tais, nunca como dado oficial.
 - **Idioma:** português do Brasil, frases curtas, datas AAAA-MM-DD. Commits em português.
 - **Seja pequeno.** Mudanças focadas, sem refatorar fora do pedido. Declare o uso de IA no Pull Request.
+
+## Onde mexer
+
+Mapa de donos: cada mudança mora num lugar só. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md#nível-3--componentes-da-aplicação).
+
+| Para mudar… | Arquivo | Teste |
+| --- | --- | --- |
+| Uma regra acadêmica (créditos, requisitos, pedidos, filtros, choques) | `js/progresso.js`, `js/conquistas.js`, `js/regras/*.js` (UMD, sem DOM) | `node testes/progresso.js`, `node testes/regras-*.js` |
+| Uma aba | `js/vistas/<aba>.js` | `testes/fluxos.py` |
+| Detalhes, importar, perfil, marcações, Configurações, paleta, Trilha, Foco | `js/recursos/<recurso>.js` | `testes/fluxos.py` |
+| Estado, modelo, topo e barra, rotas `#/…`, despacho de cliques | `js/nucleo/*.js` (só um agente por vez) | `testes/fluxos.py` |
+| Leitura dos PDFs do SIGA | `js/siga.js` e `ferramentas/gerar_perfil.py` juntos | paridade e `testes/importador.py` |
+| Aparência | `static/css/<parte>.css` (a ordem dos `<link>` no `index.html` é a cascata) | matriz |
+
+Regras do código: sem build e sem `type="module"` (o app abre por `file://`); scripts com `defer` e o espaço de nomes
+`window.Grade`; no topo de um arquivo só se desestruturam nomes de `js/nucleo`, e nomes de outros arquivos são chamados
+como `G.nome(...)` na hora da chamada. Funções com complexidade até 10 ([métricas](docs/MANUTENCAO.md#métricas)).
