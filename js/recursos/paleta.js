@@ -27,23 +27,32 @@
    * No modo clássico sempre há um pincel ativo (clique = pintar). No Planejador existe a opção
    * "Detalhes" (pincel nulo): o clique abre o painel da disciplina.
    */
-  function renderPaleta() {
+  /** Quantas disciplinas da grade têm cada tag. */
+  function contaTags() {
     const conta = {};
     S.M.grade.forEach((c) => { if (!c.code) return; const t = tagDe(c.code); if (t && t.id) conta[t.id] = (conta[t.id] || 0) + 1; });
-    const botao = (id, rotulo, cor, extra = "") => {
-      const on = S.pincel === id;
-      return `<button type="button" class="pal-btn${on ? " on" : ""}" data-pincel="${esc(id)}" aria-pressed="${on}"
+    return conta;
+  }
+  const botaoPaleta = (id, rotulo, cor, extra = "") => {
+    const on = S.pincel === id;
+    return `<button type="button" class="pal-btn${on ? " on" : ""}" data-pincel="${esc(id)}" aria-pressed="${on}"
         ${cor ? `style="--tag:${esc(cor)};--tag-txt:${corTextoSobre(cor)}"` : ""} ${extra}>
         ${cor ? `<i class="pal-cor"></i>` : ""}<span>${rotulo}</span></button>`;
-    };
-    const pinc = tagPorId(S.pincel);
+  };
+  /** Consulta por toque: situação e origem da disciplina consultada, no próprio painel da paleta. */
+  function htmlConsulta(pinc) {
     const jaTem = S.consultado && tagDe(S.consultado) && pinc && S.marcacoes[S.consultado] === pinc.id;
-    const consulta = S.consultado && pinc ? (() => {
-      const so = situacaoOrigem(S.consultado), i = S.M.info(S.consultado);
-      return `<p class="consulta" id="consulta" role="status">${esc(S.consultado)} · ${esc(i ? i.name : "")}: ${esc(so.rot)} · ${so.origem ? esc(so.origem) : "sem marcação"}.
+    if (!S.consultado || !pinc) return "";
+    const so = situacaoOrigem(S.consultado), i = S.M.info(S.consultado);
+    return `<p class="consulta" id="consulta" role="status">${esc(S.consultado)} · ${esc(i ? i.name : "")}: ${esc(so.rot)} · ${so.origem ? esc(so.origem) : "sem marcação"}.
         ${jaTem ? `Toque de novo para tirar a tag ${esc(pinc.nome)}.` : `Toque de novo para marcar como ${esc(pinc.nome)}.`}
         ${S.modoClassico ? "" : `<button type="button" class="btn btn-sm" id="consulta-detalhes">Detalhes</button>`}</p>`;
-    })() : "";
+  }
+  function renderPaleta() {
+    const conta = contaTags();
+    const botao = botaoPaleta;
+    const pinc = tagPorId(S.pincel);
+    const consulta = htmlConsulta(pinc);
     return `${consulta}<div class="pal-trilho" role="toolbar" aria-label="Paleta: escolha a tag e clique nas disciplinas">
       ${S.modoClassico ? "" : botao("__detalhes", `${icone("detalhes")} Detalhes`, null, 'title="Clique abre os detalhes da disciplina"')}
       ${S.modoClassico ? "" : `<button type="button" class="pal-btn pal-eci${S.seletorECI ? " on" : ""}" id="pal-eci" aria-pressed="${S.seletorECI}"
@@ -78,14 +87,23 @@
     box.dataset.alvo = "tags";
   }
   /** Salva e redesenha o editor de tags devolvendo o foco ao mesmo controle (o redesenho troca o HTML do painel). */
+  /** Controle do editor de tags com o foco: o atributo data-tag*, o valor dele e o id. */
+  function controleComFoco(box) {
+    const a = document.activeElement;
+    const dentro = !!a && box.contains(a);
+    const attr = dentro ? [...a.attributes].find((x) => x.name.startsWith("data-tag")) : null;
+    return { attr, k: attr && attr.value, id: dentro && a.id };
+  }
+  /** O mesmo controle depois do redesenho; sem ele (ex.: a opção da barra some ao virar "Não conta"), o tipo da mesma tag. */
+  function mesmoControle(box, { attr, k, id }) {
+    const porTag = attr && (box.querySelector(`[${attr.name}="${CSS.escape(k)}"]`) || box.querySelector(`[data-tagstatus="${CSS.escape(k)}"]`));
+    return porTag || (id && document.getElementById(id));
+  }
   function salvaTags() {
-    const a = document.activeElement, box = $("#detalhes");
-    const attr = a && box.contains(a) ? [...a.attributes].find((x) => x.name.startsWith("data-tag")) : null;
-    const k = attr && attr.value, id = a && box.contains(a) && a.id;
+    const box = $("#detalhes");
+    const antes = controleComFoco(box);
     save("tags", S.tags); render(); abreEditorTags();
-    // Sem o controle (ex.: a opção da barra some ao virar "Não conta"), o foco fica no tipo da mesma tag.
-    const alvo = (attr && (box.querySelector(`[${attr.name}="${CSS.escape(k)}"]`) || box.querySelector(`[data-tagstatus="${CSS.escape(k)}"]`)))
-      || (id && document.getElementById(id));
+    const alvo = mesmoControle(box, antes);
     if (alvo) alvo.focus();
   }
 
@@ -131,16 +149,18 @@
     document.addEventListener("touchstart", () => { S.toqueEm = Date.now(); }, { capture: true, passive: true });
     document.addEventListener("pointerdown", (ev) => { if (ev.pointerType === "touch") S.toqueEm = Date.now(); }, true);
   });
+  // Pincel num cartão: por toque, a primeira ativação só consulta; senão, aplica a tag.
+  function pincelNoCartao(code) {
+    if (porToque() && S.consultado !== code && !protegida(code)) return consulta(code);
+    S.consultado = null; return pinta(code);
+  }
   G.acoes.naCadeia("painel:click", 90, (ev, t) => {
     // cartões
     const el = t.closest(".card"); if (!el) return;
     // "ECI por trás" e o pincel só agem na Grade; nas outras vistas o clique abre os detalhes.
     const naGrade = S.modoClassico || S.vistaAtual === "grade";
     if (S.seletorECI && naGrade && el.dataset.code && window.ECI.tem(el.dataset.code)) return window.ECI.abre(el.dataset.code, G.contextoECI(), el);
-    if (S.pincel !== null && el.dataset.code && naGrade) {
-      if (porToque() && S.consultado !== el.dataset.code && !protegida(el.dataset.code)) return consulta(el.dataset.code);
-      S.consultado = null; return pinta(el.dataset.code);
-    }
+    if (S.pincel !== null && el.dataset.code && naGrade) return pincelNoCartao(el.dataset.code);
     return SEGUE;
   });
   G.acoes.naCadeia("doc:click", 70, (ev, t) => {
