@@ -46,14 +46,7 @@
  *    Grade.acoes.liga()  registro.js: instala os ouvintes e as cadeias, na ordem do antigo liga()
  *
  *  MAPA (bloco → arquivo de destino no L3 · linhas neste arquivo)
- *    62–324      js/recursos/detalhes.js            Detalhes da disciplina (painel lateral e folha)
- *    326–746     js/recursos/importar.js            Importar do SIGA (PDFs) e carregar perfil pronto
- *    748–905     js/recursos/perfil-edicao.js       Perfil: exportar, aviso do perfil salvo, criar e editar
- *    907–970     js/recursos/privacidade.js         Privacidade
- *    972–1245    js/recursos/marcacoes.js           Registrar marcações (aprovações registradas por você)
- *    1247–1441   js/recursos/configuracoes.js       Configurações
- *    1443–1747   js/vistas/pedidos.js               Vista Equivalências e Extensão / ACE
- *    1749–1768   fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
+ *    55–74       fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
  *
  *  PRIVACIDADE: o index.html tem Content-Security-Policy com connect-src 'self' — o navegador
  *  bloqueia qualquer envio para outro endereço. Não adicione scripts, fontes ou APIs externas.
