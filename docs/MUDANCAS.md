@@ -4,6 +4,24 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
+## Próxima versão — Refatoração v3 (branch `refatoracao/v3`, ainda não publicada)
+
+### O que mudou para quem usa
+
+- **Endereços por aba.** `#/grade`, `#/linha-do-tempo`, `#/optativas`, `#/cronograma`, `#/pedidos`, `#/eci`,
+  `#/conquistas`, `#/disciplina/<código>`, `#/cronograma/<AAAA-S>` e `#/classico` abrem direto no lugar certo; voltar
+  e avançar do navegador funcionam (RF-23, PC-21). O resto do comportamento é o da v2.1.1.
+
+### Para quem contribui
+
+- `js/app.js` (4.081 linhas) e `static/app.css` viraram módulos: `js/nucleo`, `js/vistas`, `js/recursos`, `js/regras`
+  e `static/css`, sem build e ainda abrindo por `file://` (PUB-13). Mapa em [AGENTS.md](../AGENTS.md#onde-mexer).
+- Regras puras testadas no Node: 2 → 6 módulos (`testes/regras-*.js`). Lacunas 06n e 11a a 11d com teste.
+- Métricas: funções com complexidade > 10, 68 → 0; complexidade máxima 52 → 10; maior função 160 → 67 linhas
+  ([MANUTENCAO.md](MANUTENCAO.md#métricas)).
+- Kit de interface: 172 cenários por `file://` e 173 por HTTP. CI na branch com Node, importador, referência e
+  Chromium nos dois transportes.
+
 ## v2.1.1 — Pedidos de equivalência no plano
 
 Publicada em 2026-11-30, com a tag `v2.1.1`; as notas da release vão de "O que mudou" até "Limitações conhecidas". Os
