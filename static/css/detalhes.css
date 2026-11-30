@@ -17,6 +17,8 @@
 .detalhes h4 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .det-meta { color: var(--muted); margin: 0; font-size: 13px; }
 .det-status { margin: 10px 0 0; font-weight: 600; color: var(--st); }
+/* Cor da tag na barra (PC-20): o texto mistura a cor escolhida com a do texto, para manter o contraste nos dois temas. */
+.det-status[style*="--st"] { color: color-mix(in srgb, var(--st) 50%, var(--text)); }
 .det-ocorrencia { margin: 4px 0 6px; font-weight: 600; color: var(--text); }
 .fechar { font: inherit; font-size: 22px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .cat-pill { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid currentColor; padding: 1px 8px; border-radius: 99px; }

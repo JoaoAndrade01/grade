@@ -55,7 +55,7 @@
       o.ri != null ? `data-reg="${o.ri}" data-status="${esc(o.status)}"${o.transferida ? " data-transferida" : ""}${o.declarada ? " data-declarada" : ""}` : "",
       o.idx != null ? `data-idx="${o.idx}"` : "",
       o.inerte ? "inert" : "",
-      o.fill ? `style="--ok:${o.fill.ok}%;--prev:${o.fill.prev}%;--plan:${o.fill.plan}%"` : "",
+      o.fill ? `style="--ok:${o.fill.ok}%;--prev:${o.fill.prev}%;--plan:${o.fill.plan}%;--fill-analise:${o.fill.analise ?? o.fill.plan}%;${o.fill.cores || ""}"` : "",
       `title="${esc(ROTULO[o.status] || "")}${o.titulo ? " · " + esc(o.titulo) : ""}${temAviso ? " — " + esc(o.aviso.join("; ")) : ""}"`,
     ].join(" ");
     const nota = o.nota != null && o.nota !== "" ? (typeof o.nota === "number" ? decimal(o.nota) : o.nota) : null;

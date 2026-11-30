@@ -1,7 +1,7 @@
 /* ---------- v2.3: equivalências, extensão, planejamento, ativas ---------- */
 .s-analise { --st: var(--analise); --st-bg: var(--analise-bg); }
 .card.s-analise, .opt.s-analise { border-style: dashed; }
-.barra .b-anal { background: repeating-linear-gradient(45deg, var(--analise) 0 3px, transparent 3px 6px); opacity: .8; }
+.barra .b-analise { background: repeating-linear-gradient(45deg, var(--analise) 0 3px, transparent 3px 6px); opacity: .8; }
 
 .selo { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 99px; vertical-align: 1px; border: 1px solid currentColor; }
 .selo.ativa { color: var(--aprovado-txt); }

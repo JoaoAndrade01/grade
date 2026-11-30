@@ -222,8 +222,8 @@
 
   function totais(extensao = resumoExtensao()) {
     const t = {};
-    // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · anal = pedido em análise
-    for (const k in CATS) t[k] = { total: 0, ok: 0, prev: 0, plan: 0, cur: 0, anal: 0 };
+    // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · analise = pedido em análise
+    for (const k in CATS) t[k] = { total: 0, ok: 0, prev: 0, plan: 0, cur: 0, analise: 0 };
     S.M.grade.forEach((c) => { if (t[c.category]) t[c.category].total += c.credits; });
     new Set([...Object.keys(S.M.regs), ...Object.keys(S.marcacoes), ...Object.keys(S.M.pendEq)]).forEach((code) => {
       if (S.M.consumidas.has(code) || S.M.origensDispensa.has(code)) return;
@@ -231,7 +231,7 @@
       const T = t[i.category], v = valorCat(i), s = statusDe(code);
       if (i.category == 5 && s === "aprovado") return; // tratado por ocorrência
       if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
-      else if (s === "analise") T.anal += v;
+      else if (s === "analise") T.analise += v;
       if (s === "cursando") T.cur += v;
     });
     t[5].ok = extensao.confirmadas.reduce((soma, a) => soma + a.horas, 0);
@@ -251,6 +251,12 @@
       if (i.category == 5 && s === "aprovado") return;
       (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s, f: FORCA[s] });
     });
+    // Pedida de pedido pendente: preenche o bloco depois das aprovadas, previstas e planejadas (PC-20).
+    Object.keys(S.M.pendEq).forEach((code) => {
+      if (S.M.curr[code] || S.M.consumidas.has(code) || statusDe(code) !== "analise") return;
+      const i = S.M.info(code); if (!i || i.category == 5) return;
+      (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s: "analise", f: FORCA.analise });
+    });
     resumoExtensao().confirmadas.forEach((a) => {
       (filas[5] = filas[5] || []).push({ code: a.historico ? a.code : null, name: a.nome, v: a.horas, s: "aprovado", f: FORCA.aprovado });
     });
@@ -267,12 +273,12 @@
     S.M.grade.slice().sort((a, b) => a.semester - b.semester || a.idx - b.idx).forEach((c) => {
       if (c.code) return;
       const fila = filas[c.category] || [];
-      const f = { ok: 0, prev: 0, plan: 0, nomes: [] };
+      const f = { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
       let livre = c.credits;
       while (livre > 0 && fila.length) {
         const x = fila[0];
         const usa = Math.min(livre, x.v);
-        if (x.s === "aprovado") f.ok += usa; else if (x.s === "previsto") f.prev += usa; else f.plan += usa;
+        if (x.s === "aprovado") f.ok += usa; else if (x.s === "previsto") f.prev += usa; else if (x.s === "analise") f.analise += usa; else f.plan += usa;
         if (!x.usado) { f.nomes.push(x); x.usado = true; }
         x.v -= usa; livre -= usa;
         if (x.v <= 0) fila.shift();

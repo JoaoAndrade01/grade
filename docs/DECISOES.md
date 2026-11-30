@@ -39,6 +39,7 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 | [PC-17](#pc-17--trilha-dos-requisitos-ao-segurar) | Trilha dos requisitos ao segurar |
 | [PC-18](#pc-18--detalhes-como-folha-no-celular-e-clique-fora) | Detalhes no celular e clique fora |
 | [PC-19](#pc-19--aba-conquistas-no-foco) | Aba Conquistas no Foco |
+| [PC-20](#pc-20--pedidos-de-equivalência-pendentes-no-plano) | Pedidos de equivalência pendentes no plano |
 | [PC-20](#pc-20--rotas-por-hash) | Rotas por hash |
 | [PUB-01](#pub-01--retirada-da-página-legada) | Página legada |
 | [PUB-02](#pub-02--valor-e-condições-para-publicar) | Valor e condições para publicar |
@@ -506,6 +507,29 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   progresso decrescente e, por último, as zeradas (empate na ordem da tabela). O cabeçalho ganha o filtro Todas | Obtidas ·
   N | Faltam · M, na mesma chave do seletor de modo; ele só esconde cartões, sem recalcular, e um grupo sem cartão visível
   mostra uma linha curta. A escolha fica salva (chave `filtroConquistas`). As regras dos selos não mudam.
+
+### PC-20 · Pedidos de equivalência pendentes no plano
+
+- **Estado:** aceita (2026-11-30).
+- **Contexto:** a pedida de um pedido "a pedir" ou "em análise" já tem destino, mas a Grade a tratava como buraco:
+  "A alocar" dizia "faltam N cr sem período", o bloco genérico da Grade ficava vazio e a barra do topo somava os
+  créditos em "Não planejada". Quem esperava a equivalência via um buraco que não ia preencher com disciplina nova.
+- **Decisão:** a pedida pendente aparece em toda parte no estado **Equivalência pedida** (ícone ⇆, cor âmbar,
+  borda tracejada), nunca como Planejada: não entra em período, não cumpre requisito nem dá selo.
+  - *Linha do tempo:* coluna nova **"Pedidos de equivalência"**, antes de "A alocar", com um cartão por pedida
+    ("a pedir · com XYZ101") e os chips "N pedidos" e "N cr em análise". Some quando não há pedido pendente. Deferidos
+    e indeferidos não entram. "A alocar" desconta esses créditos do "sem período".
+  - *Grade:* a pedida preenche o bloco genérico do grupo depois das aprovadas, previstas e planejadas. Bloco com parte
+    vinda de pedido fica no estado Equivalência pedida e diz "(+N em análise)". Na Grade, todo bloco é pintado pela
+    porcentagem: 4 de 8 cr pintam metade, com a cor de cada estado; o trecho em análise tem listras âmbar.
+    As cores são as da barra do topo: com uma tag marcada "Usar a cor desta tag na barra", o trecho do tipo usa um tom
+    dela; sem tag, a cor padrão do estado. Os rótulos dentro do bloco e as bolinhas e o texto da situação nos detalhes seguem a mesma cor.
+  - *Barra do topo:* trecho **"Em análise"**, entre Planejada e Não planejada. Na legenda, "Prevista" e "Em análise" só
+    aparecem quando passam de zero.
+  - *Contas:* o resumo das Optativas e as sugestões do Cronograma usam a mesma conta. O detalhamento por grupo não muda.
+  - As cursadas de origem continuam como estão até o deferimento. Indeferido não conta: os créditos voltam ao "sem
+    período".
+- **Consequências:** caso 10i. Atualiza a ordem dos trechos da barra (caso da barra de quatro trechos).
 
 ### PC-20 · Rotas por hash
 

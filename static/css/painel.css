@@ -11,11 +11,14 @@
 .col-atual { border-color: var(--cursando); background: color-mix(in srgb, var(--cursando) 8%, var(--surface-2)); }
 .col-planejado { background: color-mix(in srgb, var(--planejado) 6%, var(--surface-2)); border: 1px dashed color-mix(in srgb, var(--planejado) 45%, transparent); }
 .col-alocar { border: 1px dashed var(--border); background: transparent; }
+/* PC-20: pedidos "a pedir"/"em análise", antes de "A alocar". */
+.col-pedidos { border: 1px dashed var(--analise); background: color-mix(in srgb, var(--analise-bg) 55%, transparent); }
 .col-topo { padding: 2px 4px 8px; }
 .col-topo h2 { font-size: 14px; margin: 0 0 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
 .chip-ok { color: var(--aprovado-txt); border-color: currentColor; }
+.chip-analise { border-color: var(--analise); color: var(--analise); }
 .chip-atual { color: var(--cursando); border-color: currentColor; font-weight: 600; }
 .chip-plan { color: var(--planejado); border-color: currentColor; }
 .chip-alerta { color: var(--dep); border-color: currentColor; }

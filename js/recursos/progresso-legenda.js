@@ -37,12 +37,12 @@
       if (!T.total) return "";
       const p = (v) => Math.max(0, Math.min(100, (v / T.total) * 100));
       const pOk = p(T.ok), pPrev = Math.min(100 - pOk, p(T.prev)), pPlan = Math.min(100 - pOk - pPrev, p(T.plan));
-      const pAnal = Math.min(100 - pOk - pPrev - pPlan, p(T.anal));
+      const pAnalise = Math.min(100 - pOk - pPrev - pPlan, p(T.analise));
       const falta = Math.max(0, T.total - T.ok - T.prev);
       return `<div class="prog cat-${k}">
         <div class="prog-topo"><span>${c.nome}${k === "3" ? botaoInfoLivre() : ""}</span><b>${fmt(T.ok)}${T.prev ? `<i> +${fmt(T.prev)}</i>` : ""} / ${fmt(T.total)} ${c.un}</b></div>
-        <div class="barra"><span class="b-ok" style="width:${pOk}%"></span><span class="b-prev" style="width:${pPrev}%"></span><span class="b-plan" style="width:${pPlan}%"></span><span class="b-anal" style="width:${pAnal}%"></span></div>
-        <small>${falta ? `faltam ${fmt(falta)} ${c.un}${T.plan ? ` · ${fmt(Math.min(T.plan, falta))} planejados` : ""}${T.anal ? ` · ${fmt(T.anal)} em análise` : ""}` : "completo ✓"}${T.aConfirmar ? ` · ${textoAConfirmar(T)} (possível duplicidade)` : ""}</small>
+        <div class="barra"><span class="b-ok" style="width:${pOk}%"></span><span class="b-prev" style="width:${pPrev}%"></span><span class="b-plan" style="width:${pPlan}%"></span><span class="b-analise" style="width:${pAnalise}%"></span></div>
+        <small>${falta ? `faltam ${fmt(falta)} ${c.un}${T.plan ? ` · ${fmt(Math.min(T.plan, falta))} planejados` : ""}${T.analise ? ` · ${fmt(T.analise)} em análise` : ""}` : "completo ✓"}${T.aConfirmar ? ` · ${textoAConfirmar(T)} (possível duplicidade)` : ""}</small>
         ${k === "3" ? htmlInfoLivre(t) : ""}
       </div>`;
     }).join("")

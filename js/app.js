@@ -41,7 +41,7 @@
  *    iniciaEstado()  estado.js: lê perfil e preferências salvas em Grade.estado (S)
  *    montaModelo()   modelo.js: junta currículo + catálogo + perfil (+ edições) no modelo S.M
  *    statusDe()      modelo.js: status efetivo de uma disciplina (pincel > perfil)
- *    totais()        modelo.js: créditos por grupo: ok / prev / plan / cur / anal
+ *    totais()        modelo.js: créditos por grupo: ok / prev / plan / cur / analise
  *    render()        casca.js: barra geral e a vista ativa (Grade.vistas.obtem(id).render())
  *    Grade.acoes.liga()  registro.js: instala os ouvintes e as cadeias, na ordem do antigo liga()
  *
@@ -72,7 +72,7 @@
   function linhaCurso(code, requisito = false) {
     const i = S.M.info(code), s = statusDe(code);
     const origem = requisito && aprovacaoManual(code) ? " por marcação manual (pincel)" : "";
-    return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
+    return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"${G.estiloCorNaBarra(s)}></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
   }
 
   function abreDetalhes(alvo) {
@@ -103,7 +103,7 @@
         <h3>${esc(i.name)}</h3>
         ${oc ? `<p class="det-ocorrencia s-${oc.status}"><b>${esc(alvo.declarada && !oc.semestreDeclarado ? "Sem semestre" : alvo.periodo)}</b>: ${ROTULO[oc.status]} · ${oc.origem === "declarado" ? ORIGEM_DECL : "perfil"}${oc.nota != null ? ` · nota ${esc(oc.nota)}` : ""}${blocoOc ? ` (transferida, ${esc(blocoOc)})` : ""}</p>` : ""}
         <p class="det-meta">${esc(metaDe(code, valorCat(i), i.category))}${i.workload ? ` · ${i.workload} h` : ""} · ${esc(fonte)}</p>
-        <p class="det-status s-${s}"><i class="dot s-${s}"></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
+        <p class="det-status s-${s}"${G.estiloCorNaBarra(s)}><i class="dot s-${s}"${G.estiloCorNaBarra(s)}></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
           : Object.prototype.hasOwnProperty.call(S.marcacoes, code) ? " (marcada com o pincel)" : s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : ""}</p>
         ${htmlDeclarada(code)}
         ${(() => {
@@ -1546,7 +1546,7 @@
     const livreDepois = livreHoje - reservado;
     const cenario = (k) => {
       const T = tot[k];
-      const depois = T.ok + T.prev + T.anal;
+      const depois = T.ok + T.prev + T.analise;
       const falta = Math.max(0, T.total - depois);
       const sobra = depois + T.plan - T.total;
       return { T, depois, falta, faltaSemPlano: Math.max(0, falta - T.plan), sobra };
@@ -1563,9 +1563,9 @@
     const contas = `<section class="sec">
       <h2>Contas automáticas</h2>
       <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Contas automáticas (tabela)"><table class="tabela contas"><thead><tr><th>Grupo</th><th>Hoje</th><th>Pedidos pendentes</th><th>Se tudo for deferido</th><th>Situação</th></tr></thead><tbody>
-        ${linhaConta("Optativas", op.T.ok + op.T.prev, op.T.anal, op.depois, op.T.total, "cr",
+        ${linhaConta("Optativas", op.T.ok + op.T.prev, op.T.analise, op.depois, op.T.total, "cr",
           op.falta ? `faltam ${fmt(op.falta)} cr · planejados ${fmt(op.T.plan)} cr → ${op.faltaSemPlano ? `<span class="alerta">ainda faltam ${fmt(op.faltaSemPlano)} cr sem período</span>` : `<span class="ok">fecha ✓</span>`}` : `<span class="ok">completo ✓</span>`)}
-        ${linhaConta("Humanas", hu.T.ok + hu.T.prev, hu.T.anal, hu.depois, hu.T.total, "cr",
+        ${linhaConta("Humanas", hu.T.ok + hu.T.prev, hu.T.analise, hu.depois, hu.T.total, "cr",
           hu.falta ? `faltam ${fmt(hu.falta)} cr${hu.faltaSemPlano ? ` · <span class="alerta">${fmt(hu.faltaSemPlano)} cr sem período</span>` : ` · <span class="ok">fecha com o planejado ✓</span>`}` : `<span class="ok">completo ✓</span>`)}
         ${linhaConta("Livre escolha", livreHoje, reservado ? -reservado : 0, livreDepois, livreExig, "cr",
           livreDepois >= livreExig ? `<span class="ok">sobram ${fmt(livreDepois - livreExig)} cr acima do exigido ✓</span>` : `<span class="alerta">ficaria ${fmt(livreExig - livreDepois)} cr abaixo do exigido</span>`)}

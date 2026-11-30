@@ -3,10 +3,21 @@
 .card[style*="--plan"] {
   background:
     linear-gradient(90deg,
-      var(--aprovado-bg) 0 var(--ok),
-      var(--previsto-bg) var(--ok) var(--prev),
-      var(--planejado-bg) var(--prev) var(--plan),
+      var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok),
+      var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev),
+      var(--fill-planejado, var(--planejado-bg)) var(--prev) var(--plan),
       var(--surface) var(--plan));
+}
+/* PC-20: o trecho em análise (de --plan a --fill-analise) fica transparente na camada lisa e mostra as listras de baixo. */
+.card.bloco.s-analise[style*="--plan"] {
+  background:
+    linear-gradient(90deg,
+      var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok),
+      var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev),
+      var(--fill-planejado, var(--planejado-bg)) var(--prev) var(--plan),
+      transparent var(--plan) var(--fill-analise),
+      var(--surface) var(--fill-analise)),
+    repeating-linear-gradient(135deg, var(--analise-bg) 0 7px, color-mix(in srgb, var(--analise) 14%, var(--analise-bg)) 7px 14px);
 }
 .card.bloco .sub { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .mini {

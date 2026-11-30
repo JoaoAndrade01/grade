@@ -9,33 +9,44 @@
 
   /**
    * Barra única de progresso (créditos dos grupos 1–4), nesta ordem: concluída · prevista · cursando · planejada ·
-   * não planejada. Cada trecho usa a cor da tag escolhida para o tipo ("Usar a cor desta tag na barra") ou a padrão.
+   * em análise (equivalência pedida) · não planejada. Prevista e Em análise só entram na legenda quando passam de zero. Cada trecho usa a cor da tag escolhida para o tipo ("Usar a cor desta tag na barra") ou a padrão.
    */
+  /** Cor da tag marcada com "Usar a cor desta tag na barra" para o tipo, ou null (usa a padrão). */
+  const corNaBarra = (status) => { const tg = S.tags.find((x) => x.barra && x.status === status); return tg ? tg.cor : null; };
+  /** Atributo style que troca a cor do estado (--st) pela da barra, para bolinhas e rótulos; vazio sem tag. */
+  const estiloCorNaBarra = (status) => { const c = corNaBarra(status); return c ? ` style="--st:${esc(c)}"` : ""; };
+  /** Fundo dos blocos genéricos com as mesmas cores da barra: tom da cor da tag sobre a superfície (PC-20). */
+  const coresDoPreenchimento = () => ["aprovado", "previsto", "planejado"].map((s) => {
+    const c = corNaBarra(s); return c ? `--fill-${s}:color-mix(in srgb, ${esc(c)} 35%, var(--surface));` : "";
+  }).join("");
+
   function renderBarraGeral() {
     const t = totais();
-    let total = 0, ok = 0, prev = 0, cur = 0, pl = 0;
+    let total = 0, ok = 0, prev = 0, cur = 0, pl = 0, analise = 0;
     ["1", "2", "3", "4"].forEach((k) => {
       const T = t[k]; if (!T.total) return;
       const a = Math.min(T.ok, T.total);
       const b = Math.min(T.prev, T.total - a);
       const c = Math.min(T.cur, T.total - a - b);
       const d = Math.min(Math.max(0, T.plan - T.cur), T.total - a - b - c);
-      total += T.total; ok += a; prev += b; cur += c; pl += d;
+      const e = Math.max(0, Math.min(T.analise, T.total - a - b - c - d));
+      total += T.total; ok += a; prev += b; cur += c; pl += d; analise += e;
     });
-    const resto = Math.max(0, total - ok - prev - cur - pl);
+    const resto = Math.max(0, total - ok - prev - cur - pl - analise);
     const pc = (v) => (total ? (v / total) * 100 : 0);
-    const cor = (status) => { const tg = S.tags.find((x) => x.barra && x.status === status); return tg ? `background:${esc(tg.cor)};` : ""; };
+    const cor = (status) => { const c = corNaBarra(status); return c ? `background:${esc(c)};` : ""; };
     const trechos = [["ok", ok, "Concluída", "aprovado"], ["prev", prev, "Prevista", "previsto"], ["cur", cur, "Cursando", "cursando"],
-      ["plan", pl, "Planejada", "planejado"], ["resto", resto, "Não planejada", null]];
+      ["plan", pl, "Planejada", "planejado"], ["analise", analise, "Em análise", null], ["resto", resto, "Não planejada", null]];
+    const naLegenda = trechos.filter(([cls, v]) => !(cls === "prev" || cls === "analise") || v > 0);
     const T5 = t[5];
     const mini = minimalista();
-    const numeros = `${trechos.map(([, v, nome]) => `${nome} ${pc(v).toFixed(0)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
+    const numeros = `${naLegenda.map(([, v, nome]) => `${nome} ${pc(v).toFixed(0)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
     // No Minimalista a linha de números some da tela, mas continua lida: a barra recebe foco (e toque) e diz os números.
     $("#barra-geral").innerHTML = `
       <div class="bg-barra"${mini ? ` tabindex="0" role="img" aria-label="Progresso geral: ${esc(numeros)}" title="Toque ou foque para ver os números"` : ""}>${trechos.map(([cls, v, nome, st]) =>
         `<span class="seg-${cls}" style="width:${pc(v)}%;${st ? cor(st) : ""}" title="${nome}: ${fmt(v)} cr (${pc(v).toFixed(0)}%)"></span>`).join("")}</div>
       <div class="bg-legenda"${mini ? ' aria-hidden="true"' : ""}>
-        ${trechos.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
+        ${naLegenda.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
         <span class="bg-total">${fmt(ok)} de ${fmt(total)} cr${T5.total ? ` · Extensão/ACE ${fmt(T5.ok)}/${fmt(T5.total)} h${T5.aConfirmar ? ` ${textoAConfirmar(T5)}` : ""}` : ""}</span>
         ${mini ? "" : `<button type="button" class="link" id="bg-detalhes">${S.progressoAberto ? `ocultar detalhes ${icone("seta-cima", 14)}` : `detalhes ${icone("seta-baixo", 14)}`}</button>`}
       </div>`;
@@ -196,5 +207,5 @@
       ev.preventDefault(); abas[j].focus(); abas[j].click();
     });
   });
-  Object.assign(G, { render, painelRef });
+  Object.assign(G, { render, painelRef, corNaBarra, estiloCorNaBarra, coresDoPreenchimento });
 })();

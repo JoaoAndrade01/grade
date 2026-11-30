@@ -82,6 +82,7 @@
   function renderGrade() {
     const n = window.semesters || Math.max(...S.M.grade.map((c) => c.semester));
     const fill = preenchimentoBlocos();
+    const coresFill = G.coresDoPreenchimento();
     const aConfirmarACE = resumoExtensao().aConfirmar;
     let html = "";
     for (let s = 1; s <= n; s++) {
@@ -90,19 +91,19 @@
       const foco = focoAtivo();
       const cards = cs.map((c) => {
         if (!c.code) {
-          const f = fill[c.idx] || { ok: 0, prev: 0, plan: 0, nomes: [] };
+          const f = fill[c.idx] || { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
           const feito = f.ok + f.prev, tudo = feito + f.plan;
           if (feito >= c.credits) feitos++;
-          const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : tudo > 0 ? "planejado" : "pendente";
-          const nomes = f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}">${esc(x.name)}</span>`).join("")
+          const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : f.analise ? "analise" : tudo > 0 ? "planejado" : "pendente";
+          const nomes = f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}"${G.estiloCorNaBarra(x.s)}>${esc(x.name)}</span>`).join("")
             + (f.nomes.length > 4 ? `<span class="mini">+${f.nomes.length - 4}</span>` : "");
           const pc = (v) => (v / c.credits) * 100;
           if (foco && st === "aprovado") return "";      // Foco: o concluído some (previstas ficam)
           visiveis++;
           return card({
             idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: S.seletorECI, semIcone: S.modoClassico || !S.exibir.situacao, semMeta: S.modoClassico,
-            meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
-            sub: S.modoClassico ? "" : nomes, fill: S.modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo) },
+            meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""}${f.analise ? ` (+${fmt(f.analise)} em análise)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
+            sub: S.modoClassico ? "" : nomes, fill: S.modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo), analise: pc(tudo + f.analise), cores: coresFill },
           });
         }
         if (concluido(statusDe(c.code))) feitos++;

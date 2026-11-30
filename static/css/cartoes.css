@@ -47,7 +47,7 @@
 /* blocos genéricos parcialmente cumpridos */
 .card[style*="--ok"] {
   background:
-    linear-gradient(90deg, var(--aprovado-bg) 0 var(--ok), transparent var(--ok)),
-    linear-gradient(90deg, transparent 0 var(--ok), var(--previsto-bg) var(--ok) var(--prev), transparent var(--prev)),
+    linear-gradient(90deg, var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok), transparent var(--ok)),
+    linear-gradient(90deg, transparent 0 var(--ok), var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev), transparent var(--prev)),
     var(--surface);
 }

@@ -38,6 +38,11 @@
   .vista-grade .card { min-height: clamp(40px, calc((100vh - 250px) / 8.6), 66px); padding: 4px 6px; }
   .vista-grade .card .nome { font-size: clamp(10px, .78vw, 13px); line-height: 1.2; }
   .vista-grade .card .meta, .vista-grade .card .sub { font-size: clamp(9px, .62vw, 11px); }
-  .vista-grade .card.bloco { background: var(--surface); border: 1.5px dashed var(--border); text-align: center; align-items: center; justify-content: center; }
+  /* Bloco genérico: preenchido pela porcentagem (aprovada, prevista, planejada e em análise; ver .card[style*="--plan"]).
+     Sem nada, fica neutro (PC-20). */
+  .vista-grade .card.bloco { border: 1.5px dashed var(--border); text-align: center; align-items: center; justify-content: center; }
+  .vista-grade .card.bloco.s-pendente { background: var(--surface); }
+  .vista-grade .card.bloco:not(.s-pendente) { border-color: color-mix(in srgb, var(--st) 55%, transparent); }
   .vista-grade .card.bloco::before { display: none; }
+  .vista-grade .card.bloco.s-analise { border-color: var(--analise); }
 }

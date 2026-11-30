@@ -110,7 +110,7 @@
         <button type="button" class="chip chip-btn${!S.filtros.prefixo ? " on" : ""}" data-fprefixo="">todas</button>
         ${prefixos.map((p) => `<button type="button" class="chip chip-btn${S.filtros.prefixo === p ? " on" : ""}" data-fprefixo="${p}">${p}</button>`).join("")}
       </div>
-      <p class="resumo-opt"><b>${CATS[S.filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[S.filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan))} sem período ${resumoPlan}
+      <p class="resumo-opt"><b>${CATS[S.filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[S.filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan - T.analise))} sem período${T.analise ? ` · ${fmt(T.analise)} ${CATS[S.filtros.grupo].un} em análise` : ""} ${resumoPlan}
         <span class="dica">${itens.length} de ${lista.length} disciplinas</span></p>
       ${futuros.length ? "" : `<p class="dica">Crie um período planejado (na aba Cronograma) para poder planejar optativas.</p>`}
       <div class="opt-grid">${cards || `<p class="vazio">Nenhuma disciplina com esses filtros.</p>`}</div>

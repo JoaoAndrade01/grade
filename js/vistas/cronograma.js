@@ -24,7 +24,7 @@
 
   function necessidades() {
     const t = totais(), need = {};
-    for (const k in t) need[k] = Math.max(0, t[k].total - t[k].ok - t[k].prev - t[k].plan);
+    for (const k in t) need[k] = Math.max(0, t[k].total - t[k].ok - t[k].prev - t[k].plan - t[k].analise);
     return need;
   }
 
@@ -93,7 +93,7 @@
       const pars = paridadesOferta(c.code);
       return `<li><b>${esc(c.code)}</b> ${esc(c.name)} <small>${pars.length ? `turma em ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" e ")}` : "sem horário fixo"}</small></li>`;
     }).join("") + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
-      `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].anal ? ` (${fmt(tot[k].anal)} em análise por equivalência)` : ""}</li>`).join("");
+      `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].analise ? ` · fora ${fmt(tot[k].analise)} em análise por equivalência` : ""}</li>`).join("");
 
     // sugestões (com busca por horário)
     let cands = candidatos(p);
