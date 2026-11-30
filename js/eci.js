@@ -51,31 +51,37 @@
     arestas.forEach((a) => {
       const ea = acha(a.de), eb = acha(a.para);
       if (!ea || !eb) return;
-      const A = caixa(ea), B = caixa(eb);
-      let d;
-      // Destinos a mais de um vão de distância passam pelo espaço entre os cartões (acima do mais alto dos dois),
-      // para não riscar o nome das disciplinas do meio.
-      const vao = (sx, sy, ex, ey, s) => {
-        const gy = Math.min(A.y, B.y) - 4, k = 12 * s;
-        return `M${sx},${sy} C${sx + k},${sy} ${sx + k},${gy} ${sx + 2 * k},${gy} L${ex - 2 * k},${gy} C${ex - k},${gy} ${ex - k},${ey} ${ex},${ey}`;
-      };
-      if (B.x >= A.x + A.w - 2) {            // destino à direita (períodos seguintes)
-        const sx = A.x + A.w, sy = A.y + A.h / 2, ex = B.x - 2, ey = B.y + B.h / 2, dx = Math.max(18, (ex - sx) / 2);
-        d = op.vao !== false && ex - sx > 70 ? vao(sx, sy, ex, ey, 1) : `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
-      } else if (B.x + B.w <= A.x + 2) {     // destino à esquerda (ex.: ligação simulada "para trás")
-        const sx = A.x, sy = A.y + A.h / 2, ex = B.x + B.w + 2, ey = B.y + B.h / 2, dx = Math.max(18, (sx - ex) / 2);
-        d = op.vao !== false && sx - ex > 70 ? vao(sx, sy, ex, ey, -1) : `M${sx},${sy} C${sx - dx},${sy} ${ex + dx},${ey} ${ex},${ey}`;
-      } else {                               // mesma coluna (celular): sai por baixo/cima
-        const desce = B.y > A.y;
-        const sx = A.x + A.w / 2, sy = desce ? A.y + A.h : A.y, ex = B.x + B.w / 2, ey = desce ? B.y - 2 : B.y + B.h + 2;
-        const dy = Math.max(14, Math.abs(ey - sy) / 2) * (desce ? 1 : -1);
-        d = `M${sx},${sy} C${sx},${sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
-      }
-      const papel = a.tipo === "sim" ? "sim" : op.destaque ? (a.de === op.destaque ? "sai" : a.para === op.destaque ? "entra" : "neutra") : "neutra";
+      const d = caminhoDaSeta(caixa(ea), caixa(eb), op);
+      const papel = papelDaSeta(a, op);
       caminhos.push(`<path class="halo" d="${d}"/><path class="seta ${a.tipo} ${papel}" d="${d}" marker-end="url(#${id}-ponta-${papel})"/>`);
     });
     svg.innerHTML = `<defs>${pontas}</defs>${caminhos.join("")}`;
   }
+  /** Caminho SVG (atributo d) de uma seta da caixa A para a caixa B. */
+  function caminhoDaSeta(A, B, op) {
+    // Destinos a mais de um vão de distância passam pelo espaço entre os cartões (acima do mais alto dos dois),
+    // para não riscar o nome das disciplinas do meio.
+    const vao = (sx, sy, ex, ey, s) => {
+      const gy = Math.min(A.y, B.y) - 4, k = 12 * s;
+      return `M${sx},${sy} C${sx + k},${sy} ${sx + k},${gy} ${sx + 2 * k},${gy} L${ex - 2 * k},${gy} C${ex - k},${gy} ${ex - k},${ey} ${ex},${ey}`;
+    };
+    if (B.x >= A.x + A.w - 2) {            // destino à direita (períodos seguintes)
+      const sx = A.x + A.w, sy = A.y + A.h / 2, ex = B.x - 2, ey = B.y + B.h / 2, dx = Math.max(18, (ex - sx) / 2);
+      return op.vao !== false && ex - sx > 70 ? vao(sx, sy, ex, ey, 1) : `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
+    }
+    if (B.x + B.w <= A.x + 2) {            // destino à esquerda (ex.: ligação simulada "para trás")
+      const sx = A.x, sy = A.y + A.h / 2, ex = B.x + B.w + 2, ey = B.y + B.h / 2, dx = Math.max(18, (sx - ex) / 2);
+      return op.vao !== false && sx - ex > 70 ? vao(sx, sy, ex, ey, -1) : `M${sx},${sy} C${sx - dx},${sy} ${ex + dx},${ey} ${ex},${ey}`;
+    }
+    // mesma coluna (celular): sai por baixo/cima
+    const desce = B.y > A.y;
+    const sx = A.x + A.w / 2, sy = desce ? A.y + A.h : A.y, ex = B.x + B.w / 2, ey = desce ? B.y - 2 : B.y + B.h + 2;
+    const dy = Math.max(14, Math.abs(ey - sy) / 2) * (desce ? 1 : -1);
+    return `M${sx},${sy} C${sx},${sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
+  }
+  /** Classe da seta: simulada, saindo ou entrando no código em destaque, ou neutra. */
+  const papelDaSeta = (a, op) => (a.tipo === "sim" ? "sim"
+    : op.destaque ? (a.de === op.destaque ? "sai" : a.para === op.destaque ? "entra" : "neutra") : "neutra");
 
   // ---------------------------------------------------------------------------
   // Catálogo das experiências
@@ -371,7 +377,7 @@ para cada linha do PDF:
           <dd>Precisa de: ${lista(diretos)}${foraReq.length ? ` (e ${foraReq.map(esc).join(", ")}, fora desta mini-grade)` : ""}.
             Libera: ${lista(libera)}${foraLibera.length ? ` (e ${foraLibera.map(esc).join(", ")}, fora da mini-grade)` : ""}.</dd>
           <dt>Cadeia de pré-requisitos</dt>
-          <dd>${cad ? `${cad.map(esc).join(" → ")} (${cad.length - 1} ${cad.length - 1 === 1 ? "ligação" : "ligações"}: o mínimo de períodos antes de chegar aqui)` : "indefinida enquanto houver ciclo"}</dd>
+          <dd>${textoDaCadeia(cad, esc)}</dd>
           <dt><span class="l-tipo l-entra l-tracejada"></span>Co-requisito</dt>
           <dd>${coreqs.length ? `${lista(coreqs)}: pode ser cursada antes ou no mesmo período.` : "nenhum. Veja EEL418, que tem COS231 como co-requisito."}</dd>
         </dl>
@@ -404,6 +410,11 @@ cadeia(v) = maior cadeia(p) dos pré-requisitos + [v]   (com memória)</pre>
     </div>`;
   }
 
+  /** Cadeia de pré-requisitos até a disciplina em foco, com o número de ligações; sem cadeia quando há ciclo. */
+  const textoDaCadeia = (cad, esc) => (cad
+    ? `${cad.map(esc).join(" → ")} (${cad.length - 1} ${cad.length - 1 === 1 ? "ligação" : "ligações"}: o mínimo de períodos antes de chegar aqui)`
+    : "indefinida enquanto houver ciclo");
+
   // ---------------------------------------------------------------------------
   // EEL873 — Paridade JS × Python
   // ---------------------------------------------------------------------------
@@ -412,11 +423,13 @@ cadeia(v) = maior cadeia(p) dos pré-requisitos + [v]   (com memória)</pre>
   function difere(a, b, caminho = "", out = []) {
     if (out.length >= 6) return out;
     if (JSON.stringify(canon(a)) === JSON.stringify(canon(b))) return out;
-    if (a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b)) {
+    if (mesmoTipoDeObjeto(a, b)) {
       new Set([...Object.keys(a), ...Object.keys(b)]).forEach((k) => difere(a[k], b[k], Array.isArray(a) ? `${caminho}[${k}]` : `${caminho}.${k}`, out));
     } else out.push({ caminho: caminho || "(raiz)", js: a, py: b });
     return out;
   }
+  /** Os dois são objetos, ou os dois são listas: a comparação desce campo a campo. */
+  const mesmoTipoDeObjeto = (a, b) => !!(a && b && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b));
   const CENARIOS = {
     real: { rot: "Real: as duas implementações como estão", sim: false },
     regra: { rot: "Simulado: divergência de regra (o JavaScript passa a tratar RM como aprovado)", sim: true },
@@ -484,50 +497,58 @@ exige py = js_a e py = js_b</pre>
   // ---------------------------------------------------------------------------
   // Eventos dentro da experiência
   // ---------------------------------------------------------------------------
+  const ACOES_DE_LEITURA = ["ler", "comparar"];
   async function clique(t) {
     if (!atual) return;
     const st = atual.st, ctx = atual.ctx;
     const b = t.closest("button"); if (!b) return;
-    if (b.dataset.acao === "ler" || b.dataset.acao === "comparar") {
-      b.disabled = true; b.textContent = "Lendo os documentos fictícios…";
-      try { await carregaRecursos(ctx); if (b.dataset.acao === "ler") st.lido = true; else st.js = true; }
-      catch (e) { st.erro = "Não consegui abrir os documentos de demonstração: " + e.message; }
-      if (!atual || atual.st !== st) return;   // a experiência foi fechada (ou trocada) durante a leitura
-      redesenha();
-      const alvo = corpo().querySelector(b.dataset.acao === "ler" ? "[data-linha]" : 'input[name="eci-cenario"]');
-      if (alvo) alvo.focus();
+    if (ACOES_DE_LEITURA.includes(b.dataset.acao)) {
+      await leDocumentos(b, st, ctx);
       return;
     }
     if (b.dataset.linha != null) { st.sel = +b.dataset.linha; st.interagiu = true; return redesenha(); }
     if (b.dataset.acao === "desfazer") { st.edicao = {}; return redesenha(); }
     if (b.dataset.no) { st.foco = b.dataset.no; st.interagiu = true; return redesenha(); }
-    if (b.dataset.cursar) {
-      const c = b.dataset.cursar;
-      st.cursadas = st.cursadas.includes(c) ? st.cursadas.filter((x) => x !== c) : st.cursadas.concat([c]);
-      st.interagiu = true; return redesenha();
-    }
-    if (b.dataset.acao === "simular") {
-      const de = st.de, para = st.para;
-      if (de === para) return ctx.anuncia("Escolha duas disciplinas diferentes.");
-      if (!st.simuladas.some((s) => s.de === de && s.para === para)) st.simuladas.push({ de, para });
-      st.interagiu = true; redesenha();
-      const ciclo = analisaGrafo(arestasGrafo()).ciclo;
-      return ctx.anuncia(ciclo ? "A ligação simulada fechou um ciclo." : `Ligação simulada: ${de} → ${para}.`);
-    }
+    if (b.dataset.cursar) return alternaCursada(st, b.dataset.cursar);
+    if (b.dataset.acao === "simular") return simulaLigacao(st, ctx);
     if (b.dataset.acao === "limpar-sim") { st.simuladas = []; redesenha(); corpo().querySelector('[data-acao="simular"]').focus(); }
+  }
+  /** "Ler" (COS110) e "Rodar a comparação" (EEL873): carrega os documentos fictícios e redesenha. */
+  async function leDocumentos(b, st, ctx) {
+    b.disabled = true; b.textContent = "Lendo os documentos fictícios…";
+    try { await carregaRecursos(ctx); if (b.dataset.acao === "ler") st.lido = true; else st.js = true; }
+    catch (e) { st.erro = "Não consegui abrir os documentos de demonstração: " + e.message; }
+    if (!atual || atual.st !== st) return;   // a experiência foi fechada (ou trocada) durante a leitura
+    redesenha();
+    const alvo = corpo().querySelector(b.dataset.acao === "ler" ? "[data-linha]" : 'input[name="eci-cenario"]');
+    if (alvo) alvo.focus();
+  }
+  function alternaCursada(st, c) {
+    st.cursadas = st.cursadas.includes(c) ? st.cursadas.filter((x) => x !== c) : st.cursadas.concat([c]);
+    st.interagiu = true; return redesenha();
+  }
+  function simulaLigacao(st, ctx) {
+    const de = st.de, para = st.para;
+    if (de === para) return ctx.anuncia("Escolha duas disciplinas diferentes.");
+    if (!st.simuladas.some((s) => s.de === de && s.para === para)) st.simuladas.push({ de, para });
+    st.interagiu = true; redesenha();
+    const ciclo = analisaGrafo(arestasGrafo()).ciclo;
+    return ctx.anuncia(ciclo ? "A ligação simulada fechou um ciclo." : `Ligação simulada: ${de} → ${para}.`);
   }
   function muda(t) {
     if (!atual) return;
     const st = atual.st;
-    if (t.id === "ed-grau" || t.id === "ed-sf") {
-      const e = st.edicao[st.sel] || {};
-      if (t.id === "ed-grau") { const v = Number(t.value); if (Number.isFinite(v) && v >= 0 && v <= 10) e.grau = v.toFixed(1); }
-      else e.sf = t.value;
-      st.edicao[st.sel] = e; st.interagiu = true; return redesenha();
-    }
+    if (t.id === "ed-grau" || t.id === "ed-sf") return mudaEdicao(t, st);
     if (t.id === "sim-de") { st.de = t.value; return; }
     if (t.id === "sim-para") { st.para = t.value; return; }
     if (t.name === "eci-cenario") { st.cenario = t.value; st.interagiu = true; return redesenha(); }
+  }
+  /** Grau (0 a 10) ou situação editados na linha selecionada (COS110). */
+  function mudaEdicao(t, st) {
+    const e = st.edicao[st.sel] || {};
+    if (t.id === "ed-grau") { const v = Number(t.value); if (Number.isFinite(v) && v >= 0 && v <= 10) e.grau = v.toFixed(1); }
+    else e.sf = t.value;
+    st.edicao[st.sel] = e; st.interagiu = true; return redesenha();
   }
 
   window.ECI = { tem, renderSecao, montado, abre, fecha, desenhaSetas, _analisaGrafo: analisaGrafo };

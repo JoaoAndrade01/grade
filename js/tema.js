@@ -88,13 +88,14 @@
     var temSeletor = false;
     try { temSeletor = localStorage.getItem(CHAVE_SELETOR) !== null; } catch (e) { return; }
     if (ap === "icone" || ap === "minimalista") {
-      if (temSeletor) try { localStorage.removeItem(CHAVE_SELETOR); } catch (e) { /* fica para a próxima visita */ }
+      if (temSeletor) removeSeletor();
       return;
     }
     if (!temSeletor && ap == null) return;
-    if (gravaAparencia(seletor === true ? "icone" : "icone-texto") && temSeletor) {
-      try { localStorage.removeItem(CHAVE_SELETOR); } catch (e) { /* fica para a próxima visita */ }
-    }
+    if (gravaAparencia(seletor === true ? "icone" : "icone-texto") && temSeletor) removeSeletor();
+  }
+  function removeSeletor() {
+    try { localStorage.removeItem(CHAVE_SELETOR); } catch (e) { /* fica para a próxima visita */ }
   }
 
   aplica();

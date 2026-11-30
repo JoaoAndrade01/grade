@@ -110,57 +110,73 @@
   function filtrarPaginaPDF(texto) {
     const linhas = normalizarLinhas(texto);
     const boa = linhas.findIndex((l) => tituloBOA.test(l));
-    if (boa >= 0) {
-      const cabecalho = linhas.findIndex((l, i) => i > boa && colunasBOA.test(l));
-      if (cabecalho < 0) return [];
-      const saida = ["BOLETIM DE ORIENTAÇÃO ACADÊMICA"];
-      const emissao = RE.boaEmissao.exec(linhas[cabecalho + 1] || "");
-      if (emissao) saida.push(emissao[0]);
-      for (const l of linhas.slice(cabecalho + 2)) {
-        if (secaoNE.test(l)) saida.push("Cursadas e Não Explicitadas");
-        else if (secaoElenco.test(l)) saida.push("Atividades Acadêmicas Obrigatórias");
-        else if (secaoReprov.test(l)) saida.push("Frequência de reprovações");
-        else if (totalNE.test(l)) saida.push("Total:");
-        else if (RE.boaNaoExplicitada.test(l)) saida.push(l);
-        else {
-          const rp = RE.boaReprovacao.exec(l);
-          if (rp) {
-            const periodos = rp[4].match(/\d{4}\/\d/g);
-            if (periodos) saida.push(l.slice(0, l.length - rp[4].length) + periodos.join(" "));
-            continue;
-          }
-          const el = RE.boaElenco.exec(l);
-          if (!el) continue;
-          const situacao = /^Cursando\b/i.exec(el[6]) || RE.origemCodigo.exec(el[6]);
-          if (situacao) saida.push(l.slice(0, l.length - el[6].length) + situacao[0]);
-        }
-      }
-      return saida;
-    }
+    return boa >= 0 ? filtrarBOAPDF(linhas, boa) : filtrarHistoricoPDF(linhas);
+  }
 
+  /** Títulos de seção do BOA, na ordem em que são conferidos, e o texto conservado de cada um. */
+  const TITULOS_BOA = [
+    [secaoNE, "Cursadas e Não Explicitadas"],
+    [secaoElenco, "Atividades Acadêmicas Obrigatórias"],
+    [secaoReprov, "Frequência de reprovações"],
+    [totalNE, "Total:"],
+  ];
+  function filtrarBOAPDF(linhas, boa) {
+    const cabecalho = linhas.findIndex((l, i) => i > boa && colunasBOA.test(l));
+    if (cabecalho < 0) return [];
+    const saida = ["BOLETIM DE ORIENTAÇÃO ACADÊMICA"];
+    const emissao = RE.boaEmissao.exec(linhas[cabecalho + 1] || "");
+    if (emissao) saida.push(emissao[0]);
+    for (const l of linhas.slice(cabecalho + 2)) {
+      const f = linhaBOAFiltrada(l);
+      if (f != null) saida.push(f);
+    }
+    return saida;
+  }
+  /** Uma linha do corpo do BOA: o texto conservado, ou null para descartar. */
+  function linhaBOAFiltrada(l) {
+    const titulo = TITULOS_BOA.find(([re]) => re.test(l));
+    if (titulo) return titulo[1];
+    if (RE.boaNaoExplicitada.test(l)) return l;
+    const rp = RE.boaReprovacao.exec(l);
+    if (rp) {
+      const periodos = rp[4].match(/\d{4}\/\d/g);
+      return periodos ? l.slice(0, l.length - rp[4].length) + periodos.join(" ") : null;
+    }
+    const el = RE.boaElenco.exec(l);
+    if (!el) return null;
+    const situacao = /^Cursando\b/i.exec(el[6]) || RE.origemCodigo.exec(el[6]);
+    return situacao ? l.slice(0, l.length - el[6].length) + situacao[0] : null;
+  }
+
+  function filtrarHistoricoPDF(linhas) {
     const cabecalho = linhas.findIndex((l) => colunasHist.test(l));
     if (cabecalho < 0) return [];
     const saida = [];
-    let aguardandoOrigem = false;
+    const estado = { aguardandoOrigem: false };
     for (const l of linhas.slice(cabecalho + 1)) {
-      const registro = RE.histLinha.exec(l);
-      if (registro) {
-        saida.push(registro[0]);
-        aguardandoOrigem = false;
-      } else if (/^Disciplina origem da Dispensa:?(?:\s|$)/.test(l)) {
-        const codigo = RE.origemCodigo.exec(RE.origemTitulo.exec(l)[1]);
-        saida.push("Disciplina origem da Dispensa:" + (codigo ? " " + codigo[1] : ""));
-        aguardandoOrigem = !codigo;
-      } else if (aguardandoOrigem && RE.origemCodigo.test(l)) {
-        saida.push(RE.origemCodigo.exec(l)[1]);
-        aguardandoOrigem = false;
-      } else if (/^\d{4}(?:\/\d)?(?:$|\s+Matr[íi]cula\b)/i.test(l)) {
-        saida.push(RE.histPeriodo.exec(l)[1]);
-      } else if (RE.histIlegivel.test(l)) {
-        saida.push(LINHA_ILEGIVEL);
-      }
+      const f = linhaHistoricoFiltrada(l, estado);
+      if (f != null) saida.push(f);
     }
     return saida;
+  }
+  /** Uma linha do Histórico: o texto conservado, ou null para descartar. */
+  function linhaHistoricoFiltrada(l, estado) {
+    const registro = RE.histLinha.exec(l);
+    if (registro) {
+      estado.aguardandoOrigem = false;
+      return registro[0];
+    }
+    if (/^Disciplina origem da Dispensa:?(?:\s|$)/.test(l)) {
+      const codigo = RE.origemCodigo.exec(RE.origemTitulo.exec(l)[1]);
+      estado.aguardandoOrigem = !codigo;
+      return "Disciplina origem da Dispensa:" + (codigo ? " " + codigo[1] : "");
+    }
+    if (estado.aguardandoOrigem && RE.origemCodigo.test(l)) {
+      estado.aguardandoOrigem = false;
+      return RE.origemCodigo.exec(l)[1];
+    }
+    if (/^\d{4}(?:\/\d)?(?:$|\s+Matr[íi]cula\b)/i.test(l)) return RE.histPeriodo.exec(l)[1];
+    return RE.histIlegivel.test(l) ? LINHA_ILEGIVEL : null;
   }
 
   // ---------------------------------------------------------------------------
@@ -174,35 +190,39 @@
    *  - grau "T" = disciplina dispensada; dispensaDe = código da disciplina de origem
    */
   function lerHistorico(texto) {
-    const linhas = normalizarLinhas(texto);
-    const registros = [];
-    let periodo = null;
-    let ignoradas = 0;
-    let aguardandoOrigem = null; // registro "T" esperando a linha de origem
-    for (const l of linhas) {
-      if (l === LINHA_ILEGIVEL) { ignoradas++; continue; }
-      const m = RE.histLinha.exec(l);
-      if (m) {
-        if (m[1]) periodo = m[1];
-        const r = { periodo, code: m[2], name: m[3].trim(), credits: num(m[4]), ch: num(m[5]), grau: m[6], sf: m[9] };
-        registros.push(r);
-        aguardandoOrigem = r.grau === "T" ? r : null;
-        continue;
-      }
-      const o = RE.origemTitulo.exec(l);
-      if (o) {
-        const c = RE.origemCodigo.exec(o[1] || "");
-        if (c && aguardandoOrigem) { aguardandoOrigem.dispensaDe = c[1]; aguardandoOrigem = null; }
-        continue;
-      }
-      if (aguardandoOrigem && !aguardandoOrigem.dispensaDe) {
-        const c = RE.origemCodigo.exec(l);
-        if (c) { aguardandoOrigem.dispensaDe = c[1]; aguardandoOrigem = null; continue; }
-      }
-      const p = RE.histPeriodo.exec(l);
-      if (p) periodo = p[1];
+    // aguardandoOrigem: registro "T" esperando a linha de origem
+    const st = { registros: [], periodo: null, ignoradas: 0, aguardandoOrigem: null };
+    for (const l of normalizarLinhas(texto)) lerLinhaHistorico(l, st);
+    return { registros: st.registros, ignoradas: st.ignoradas };
+  }
+  function lerLinhaHistorico(l, st) {
+    if (l === LINHA_ILEGIVEL) { st.ignoradas++; return; }
+    const m = RE.histLinha.exec(l);
+    if (m) {
+      if (m[1]) st.periodo = m[1];
+      const r = { periodo: st.periodo, code: m[2], name: m[3].trim(), credits: num(m[4]), ch: num(m[5]), grau: m[6], sf: m[9] };
+      st.registros.push(r);
+      st.aguardandoOrigem = r.grau === "T" ? r : null;
+      return;
     }
-    return { registros, ignoradas };
+    if (lerOrigemDispensa(l, st)) return;
+    const p = RE.histPeriodo.exec(l);
+    if (p) st.periodo = p[1];
+  }
+  /** Linha de origem de uma dispensa (título ou código solto). Devolve true se a linha foi consumida. */
+  function lerOrigemDispensa(l, st) {
+    const o = RE.origemTitulo.exec(l);
+    if (o) {
+      const c = RE.origemCodigo.exec(o[1] || "");
+      if (c && st.aguardandoOrigem) { st.aguardandoOrigem.dispensaDe = c[1]; st.aguardandoOrigem = null; }
+      return true;
+    }
+    if (!st.aguardandoOrigem || st.aguardandoOrigem.dispensaDe) return false;
+    const c = RE.origemCodigo.exec(l);
+    if (!c) return false;
+    st.aguardandoOrigem.dispensaDe = c[1];
+    st.aguardandoOrigem = null;
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -218,40 +238,48 @@
   function lerBOA(texto) {
     const linhas = normalizarLinhas(texto);
     const out = { emissao: null, cursando: [], equivalencias: [], naoExplicitadas: [], naoExplicitadasPresente: false, reprovacoes: [] };
-    let secao = null;
-    for (const l of linhas) {
-      if (!out.emissao) { const e = RE.boaEmissao.exec(l); if (e) out.emissao = e[1]; }
-      if (secaoNE.test(l)) { secao = "ne"; out.naoExplicitadasPresente = true; continue; }
-      if (secaoElenco.test(l)) { secao = "elenco"; continue; }
-      if (secaoReprov.test(l)) { secao = "reprov"; continue; }
-      if (totalNE.test(l) && secao === "ne") { secao = null; continue; }
-
-      if (secao === "ne") {
-        const m = RE.boaNaoExplicitada.exec(l);
-        if (m) out.naoExplicitadas.push({ code: m[1], name: m[2].trim(), credits: num(m[3]), ch: num(m[4]), grau: m[5] });
-        continue;
-      }
-      // reprovações podem aparecer em qualquer ponto após o título (layout de colunas)
-      const r = RE.boaReprovacao.exec(l);
-      if (r) {
-        const periodos = (r[4].match(/\d{4}\/\d/g) || []);
-        out.reprovacoes.push({ code: r[1], name: r[2].trim(), periodos });
-        continue;
-      }
-      if (secao === "elenco") {
-        const m = RE.boaElenco.exec(l);
-        if (!m) continue;
-        const resto = m[6].trim();
-        if (/^Cursando\b/i.test(resto)) {
-          const ncc = m[3] === "NCC";
-          out.cursando.push({ code: m[1], name: m[2].trim(), credits: ncc ? 0 : num(m[3]), ch: num(m[4]), ncc });
-        } else {
-          const c = RE.origemCodigo.exec(resto);
-          if (c && c[1] !== m[1]) out.equivalencias.push({ recomendada: m[1], cursada: c[1] });
-        }
-      }
-    }
+    const st = { secao: null };
+    for (const l of linhas) lerLinhaBOA(l, out, st);
     return out;
+  }
+  /** Seções do BOA, na ordem em que os títulos são conferidos. */
+  const SECOES_BOA = [[secaoNE, "ne"], [secaoElenco, "elenco"], [secaoReprov, "reprov"]];
+  function lerLinhaBOA(l, out, st) {
+    if (!out.emissao) { const e = RE.boaEmissao.exec(l); if (e) out.emissao = e[1]; }
+    const titulo = SECOES_BOA.find(([re]) => re.test(l));
+    if (titulo) {
+      st.secao = titulo[1];
+      if (st.secao === "ne") out.naoExplicitadasPresente = true;
+      return;
+    }
+    if (totalNE.test(l) && st.secao === "ne") { st.secao = null; return; }
+    if (st.secao === "ne") { lerNaoExplicitadaBOA(l, out); return; }
+    // reprovações podem aparecer em qualquer ponto após o título (layout de colunas)
+    if (lerReprovacaoBOA(l, out)) return;
+    if (st.secao === "elenco") lerElencoBOA(l, out);
+  }
+  function lerNaoExplicitadaBOA(l, out) {
+    const m = RE.boaNaoExplicitada.exec(l);
+    if (m) out.naoExplicitadas.push({ code: m[1], name: m[2].trim(), credits: num(m[3]), ch: num(m[4]), grau: m[5] });
+  }
+  function lerReprovacaoBOA(l, out) {
+    const r = RE.boaReprovacao.exec(l);
+    if (!r) return false;
+    const periodos = (r[4].match(/\d{4}\/\d/g) || []);
+    out.reprovacoes.push({ code: r[1], name: r[2].trim(), periodos });
+    return true;
+  }
+  function lerElencoBOA(l, out) {
+    const m = RE.boaElenco.exec(l);
+    if (!m) return;
+    const resto = m[6].trim();
+    if (/^Cursando\b/i.test(resto)) {
+      const ncc = m[3] === "NCC";
+      out.cursando.push({ code: m[1], name: m[2].trim(), credits: ncc ? 0 : num(m[3]), ch: num(m[4]), ncc });
+      return;
+    }
+    const c = RE.origemCodigo.exec(resto);
+    if (c && c[1] !== m[1]) out.equivalencias.push({ recomendada: m[1], cursada: c[1] });
   }
 
   // ---------------------------------------------------------------------------
@@ -318,32 +346,11 @@
     return { semestre: reais.length ? reais[reais.length - 1] : null, bloco: blocos.length ? Math.max(...blocos) : null, registros: regs.length };
   }
 
-  /**
-   * Monta o perfil a partir dos documentos lidos.
-   * @param {object} a
-   * @param {Array} a.historicos  saídas de lerHistorico (um ou mais: ex. curso anterior + atual)
-   * @param {object} [a.boa]      saída de lerBOA
-   * @param {object} a.curriculo  { [code]: {category} } — disciplinas da grade (js/database.js)
-   * @param {object} a.catalogo   { [code]: {category} } — optativas (js/optativas.js)
-   * @param {object} [a.anterior] perfil anterior: preserva planejamento, pedidos, extensão, tags e textos
-   * @param {number} [a.atualIdx] índice, em a.historicos, do histórico do curso atual (escolha explícita; vence a regra automática)
-   * @param {string} [a.hoje]     data ISO usada em "fonte.geradoEm" (permite saída determinística em testes)
-   */
-  function montarPerfil(a) {
-    const curriculo = a.curriculo || {}, catalogo = a.catalogo || {};
-    const anterior = a.anterior || null;
-    const conhecido = (c) => curriculo[c] || catalogo[c];
-    const ace = (c) => conhecido(c)?.category === 5;
-
-    // 1) Junta registros de todos os históricos. Um mesmo (código, situação, grau) que aparece num
-    //    bloco de "créditos transferidos" (período só com ano, ou AAAA/0) e também num semestre real
-    //    fica só no semestre real, com uma exceção (D-03): o bloco do histórico do curso atual vale
-    //    para o prazo de 5 anos e o semestre real do outro histórico vira `aprovadaEm`, que não conta para o
-    //    prazo, mas rege pré e co-requisitos e a posição na Linha do tempo no app (D-08).
-    const papel = papelHistoricos(a.historicos || [], a.atualIdx);
+  const chaveReg = (r) => r.code + "|" + r.sf + "|" + r.grau;
+  /** Passo 1 de montarPerfil: registros de todos os históricos, sem as repetições entre bloco e semestre real. */
+  function juntarRegistros(historicos, papel) {
     const todos = [];
-    (a.historicos || []).forEach((h, i) => (h.registros || []).forEach((r) => todos.push(Object.assign({}, r, { _h: i }))));
-    const chaveReg = (r) => r.code + "|" + r.sf + "|" + r.grau;
+    historicos.forEach((h, i) => (h.registros || []).forEach((r) => todos.push(Object.assign({}, r, { _h: i }))));
     const doAtual = (r) => papel.indice != null && r._h === papel.indice;
     const reaisAtual = new Set(todos.filter((r) => semestreReal(r.periodo) && doAtual(r)).map(chaveReg));
     const reaisOutros = new Map(); // chave -> semestre real mais antigo, em históricos que não são o atual
@@ -362,59 +369,58 @@
     // as demais ocorrências reais continuam, pois são aprovações distintas (ex.: ACE em 2020/1 e 2021/1).
     const absorvida = new Map();
     blocoVale.forEach((b, k) => { if (doAtual(b) && !reaisAtual.has(k) && reaisOutros.has(k)) absorvida.set(k, reaisOutros.get(k)); });
-    const vistos = new Set();
-    const regs = todos.filter((r) => {
-      const real = semestreReal(r.periodo), k0 = chaveReg(r);
-      if (!real && (reaisAtual.has(k0) || blocoVale.get(k0) !== r)) return false;
-      if (!real && reaisOutros.has(k0) && !absorvida.has(k0)) return false;
-      if (real && !doAtual(r) && absorvida.get(k0) === r.periodo) return false;
-      if (!real && absorvida.has(k0)) r.aprovadaEm = absorvida.get(k0);
-      const k = (real ? r.periodo : "T") + "|" + k0;
-      if (vistos.has(k)) return false;
-      vistos.add(k);
-      return true;
-    });
+    const c = { doAtual, reaisAtual, reaisOutros, blocoVale, absorvida, vistos: new Set() };
+    return todos.filter((r) => registroFica(r, c));
+  }
+  /** Bloco de transferidos que sai: há o semestre real, outro bloco vale, ou a ocorrência real não foi absorvida. */
+  const blocoSai = (r, k0, c) => c.reaisAtual.has(k0) || c.blocoVale.get(k0) !== r || (c.reaisOutros.has(k0) && !c.absorvida.has(k0));
+  function registroFica(r, c) {
+    const real = semestreReal(r.periodo), k0 = chaveReg(r);
+    if (!real && blocoSai(r, k0, c)) return false;
+    if (real && !c.doAtual(r) && c.absorvida.get(k0) === r.periodo) return false;
+    if (!real && c.absorvida.has(k0)) r.aprovadaEm = c.absorvida.get(k0);
+    const k = (real ? r.periodo : "T") + "|" + k0;
+    if (c.vistos.has(k)) return false;
+    c.vistos.add(k);
+    return true;
+  }
+
+  /**
+   * Monta o perfil a partir dos documentos lidos.
+   * @param {object} a
+   * @param {Array} a.historicos  saídas de lerHistorico (um ou mais: ex. curso anterior + atual)
+   * @param {object} [a.boa]      saída de lerBOA
+   * @param {object} a.curriculo  { [code]: {category} } — disciplinas da grade (js/database.js)
+   * @param {object} a.catalogo   { [code]: {category} } — optativas (js/optativas.js)
+   * @param {object} [a.anterior] perfil anterior: preserva planejamento, pedidos, extensão, tags e textos
+   * @param {number} [a.atualIdx] índice, em a.historicos, do histórico do curso atual (escolha explícita; vence a regra automática)
+   * @param {string} [a.hoje]     data ISO usada em "fonte.geradoEm" (permite saída determinística em testes)
+   */
+  function montarPerfil(a) {
+    const curriculo = a.curriculo || {}, catalogo = a.catalogo || {};
+    const anterior = a.anterior || null;
+    const historicos = a.historicos || [];
+    const conhecido = (c) => curriculo[c] || catalogo[c];
+
+    // 1) Junta registros de todos os históricos. Um mesmo (código, situação, grau) que aparece num
+    //    bloco de "créditos transferidos" (período só com ano, ou AAAA/0) e também num semestre real
+    //    fica só no semestre real, com uma exceção (D-03): o bloco do histórico do curso atual vale
+    //    para o prazo de 5 anos e o semestre real do outro histórico vira `aprovadaEm`, que não conta para o
+    //    prazo, mas rege pré e co-requisitos e a posição na Linha do tempo no app (D-08).
+    const papel = papelHistoricos(historicos, a.atualIdx);
+    const regs = juntarRegistros(historicos, papel);
 
     // 2) A dispensa acompanha a origem aprovada quando ela está nos documentos.
     const origensAprovadas = new Set(regs.filter((r) => r.grau !== "T" && r.sf === "AP").map((r) => r.code));
-    const dispensas = {}; // origem -> [alvos]; alvo fora do currículo e do catálogo leva nome e créditos (D-07)
-    regs.filter((r) => r.grau === "T" && r.sf === "AP" && origensAprovadas.has(r.dispensaDe)).forEach((r) => {
-      const lista = (dispensas[r.dispensaDe] = dispensas[r.dispensaDe] || []);
-      if (!lista.some((x) => (x.code || x) === r.code)) lista.push(conhecido(r.code) ? r.code : { code: r.code, name: r.name, credits: r.credits, category: 3 });
-    });
+    const dispensas = dispensasDosRegistros(regs, origensAprovadas, conhecido);
 
     // 3) Equivalências do BOA (recomendada ← cursada): ex. COS231 ← EEL470
-    const equivale = {};
-    ((a.boa && a.boa.equivalencias) || []).forEach((e) => { if (!equivale[e.cursada] && e.cursada !== e.recomendada) equivale[e.cursada] = e.recomendada; });
+    const equivale = equivalenciasDoBOA(a.boa);
 
     // 4) Monta os períodos cursados
-    const periodos = {};
-    const add = (nome, item) => (periodos[nome] = periodos[nome] || []).push(item);
-    regs.forEach((r) => {
-      if (r.grau === "T" && r.sf === "AP" && origensAprovadas.has(r.dispensaDe)) return;
-      const nome = /\//.test(r.periodo || "") ? r.periodo : `${r.periodo || "?"} (transferidas)`;
-      const item = { code: r.code };
-      if (!conhecido(r.code)) Object.assign(item, { name: r.name, credits: r.credits, category: 3 });
-      if (r.grau === "T") item.nota = "T";
-      else {
-        if (equivale[r.code]) item.equivale = equivale[r.code];
-        if (dispensas[r.code] && r.sf === "AP") item.dispensa = dispensas[r.code].slice();
-      }
-      if (r.sf !== "AP") item.status = "reprovado";
-      if (/^\d+(\.\d+)?$/.test(r.grau)) item.nota = num(r.grau);
-      if (r.aprovadaEm) item.aprovadaEm = r.aprovadaEm;
-      add(nome, item);
-    });
+    const periodos = periodosCursados(regs, { conhecido, origensAprovadas, dispensas, equivale });
     // 5) Reprovações listadas no BOA (o histórico só mostra aprovações)
-    ((a.boa && a.boa.reprovacoes) || []).forEach((rp) => rp.periodos.forEach((p) => {
-      if (/\/0$/.test(p)) return; // "2025/0" = período de transferência, sem semestre real
-      const lista = periodos[p] || [];
-      if (!lista.some((i) => i.code === rp.code && i.status === "reprovado")) {
-        const item = { code: rp.code, status: "reprovado" };
-        if (!conhecido(rp.code)) Object.assign(item, { name: rp.name, category: 3 });
-        add(p, item);
-      }
-    }));
+    reprovacoesDoBOA(a.boa, periodos, conhecido);
 
     const nomes = Object.keys(periodos).sort((x, y) => chavePeriodo(x) - chavePeriodo(y) || x.localeCompare(y));
     const saida = nomes.map((nome) => ({ nome, disciplinas: periodos[nome] }));
@@ -422,60 +428,135 @@
     // 6) Período atual = disciplinas "Cursando" no BOA (ACE vai para a lista de extensão)
     const ultimo = nomes.filter((n) => /^\d{4}\/[12]$/.test(n)).pop();
     const atualNome = proximoPeriodo(ultimo) || "atual";
-    const cursando = (a.boa && a.boa.cursando) || [];
+    const { extensaoBOA, atualItens } = cursandoDoBOA(a.boa, atualNome, conhecido);
+    if (atualItens.length) saida.push({ nome: atualNome, atual: true, disciplinas: atualItens });
+
+    // 7) Mescla com o perfil anterior (o que o SIGA não tem: planos, pedidos, tags, horários)
+    const perfil = cabecalhoDoPerfil(a, anterior || {}, papel, extensaoBOA);
+    if (anterior && Array.isArray(anterior.periodos)) mesclarPeriodosAnteriores(anterior, saida, ultimo, a.boa);
+    perfil.periodos = saida;
+    return perfil;
+  }
+
+  /** Passo 2: origem -> [alvos]; alvo fora do currículo e do catálogo leva nome e créditos (D-07). */
+  function dispensasDosRegistros(regs, origensAprovadas, conhecido) {
+    const dispensas = {};
+    regs.filter((r) => dispensaComOrigem(r, origensAprovadas)).forEach((r) => {
+      const lista = (dispensas[r.dispensaDe] = dispensas[r.dispensaDe] || []);
+      if (!lista.some((x) => (x.code || x) === r.code)) lista.push(conhecido(r.code) ? r.code : { code: r.code, name: r.name, credits: r.credits, category: 3 });
+    });
+    return dispensas;
+  }
+  const dispensaComOrigem = (r, origensAprovadas) => r.grau === "T" && r.sf === "AP" && origensAprovadas.has(r.dispensaDe);
+
+  /** Passo 3: cursada -> recomendada, a primeira que aparece no BOA. */
+  function equivalenciasDoBOA(boa) {
+    const equivale = {};
+    ((boa && boa.equivalencias) || []).forEach((e) => { if (!equivale[e.cursada] && e.cursada !== e.recomendada) equivale[e.cursada] = e.recomendada; });
+    return equivale;
+  }
+
+  const adicionaItem = (periodos, nome, item) => (periodos[nome] = periodos[nome] || []).push(item);
+  /** Passo 4: { [nome do período]: itens }, sem as dispensas que acompanham a origem. */
+  function periodosCursados(regs, c) {
+    const periodos = {};
+    regs.forEach((r) => {
+      if (dispensaComOrigem(r, c.origensAprovadas)) return;
+      const nome = /\//.test(r.periodo || "") ? r.periodo : `${r.periodo || "?"} (transferidas)`;
+      adicionaItem(periodos, nome, itemDoRegistro(r, c));
+    });
+    return periodos;
+  }
+  function itemDoRegistro(r, c) {
+    const item = { code: r.code };
+    if (!c.conhecido(r.code)) Object.assign(item, { name: r.name, credits: r.credits, category: 3 });
+    if (r.grau === "T") item.nota = "T";
+    else {
+      if (c.equivale[r.code]) item.equivale = c.equivale[r.code];
+      if (c.dispensas[r.code] && r.sf === "AP") item.dispensa = c.dispensas[r.code].slice();
+    }
+    if (r.sf !== "AP") item.status = "reprovado";
+    if (/^\d+(\.\d+)?$/.test(r.grau)) item.nota = num(r.grau);
+    if (r.aprovadaEm) item.aprovadaEm = r.aprovadaEm;
+    return item;
+  }
+
+  /** Passo 5: acrescenta aos períodos as reprovações do BOA que o histórico não traz. */
+  function reprovacoesDoBOA(boa, periodos, conhecido) {
+    ((boa && boa.reprovacoes) || []).forEach((rp) => rp.periodos.forEach((p) => {
+      if (/\/0$/.test(p)) return; // "2025/0" = período de transferência, sem semestre real
+      const lista = periodos[p] || [];
+      if (lista.some((i) => i.code === rp.code && i.status === "reprovado")) return;
+      const item = { code: rp.code, status: "reprovado" };
+      if (!conhecido(rp.code)) Object.assign(item, { name: rp.name, category: 3 });
+      adicionaItem(periodos, p, item);
+    }));
+  }
+
+  /** Passo 6: disciplinas "Cursando" no BOA; as de extensão (ACE) vão para a lista de extensão. */
+  function cursandoDoBOA(boa, atualNome, conhecido) {
+    const ace = (c) => conhecido(c)?.category === 5;
     const extensaoBOA = [];
     const atualItens = [];
-    cursando.forEach((c) => {
+    ((boa && boa.cursando) || []).forEach((c) => {
       if (ace(c.code)) { extensaoBOA.push({ nome: c.name, code: c.code, horas: c.ch, periodo: atualNome, status: "em andamento" }); return; }
       const item = { code: c.code };
       if (!conhecido(c.code)) Object.assign(item, { name: c.name, credits: c.credits, category: 3 });
       atualItens.push(item);
     });
-    if (atualItens.length) saida.push({ nome: atualNome, atual: true, disciplinas: atualItens });
+    return { extensaoBOA, atualItens };
+  }
 
-    // 7) Mescla com o perfil anterior (o que o SIGA não tem: planos, pedidos, tags, horários)
+  /** Passo 7: campos do perfil fora dos períodos; `ant` é o perfil anterior ou {}. */
+  function cabecalhoDoPerfil(a, ant, papel, extensaoBOA) {
     const perfil = {
-      titulo: (anterior && anterior.titulo) || "Grade ECI",
-      subtitulo: (anterior && anterior.subtitulo) || "Engenharia de Computação e Informação · UFRJ",
-      curso: (anterior && anterior.curso != null) ? anterior.curso : 1,
-      fonte: { geradoPor: `siga.js ${VERSAO}`, geradoEm: a.hoje || new Date().toISOString().slice(0, 10), boaEmissao: (a.boa && a.boa.emissao) || null },
+      titulo: ant.titulo || "Grade ECI",
+      subtitulo: ant.subtitulo || "Engenharia de Computação e Informação · UFRJ",
+      curso: ant.curso != null ? ant.curso : 1,
+      fonte: fonteDoPerfil(a, papel),
     };
-    // "duvida" nunca é gravada: quem importa escolhe o histórico do curso atual antes (PC-05).
-    if (papel.estado === "automatico" || papel.estado === "escolhido") perfil.fonte.historicoAtual = papel.estado;
-    if (anterior && anterior.nome) perfil.nome = anterior.nome;
+    if (ant.nome) perfil.nome = ant.nome;
     if (a.boa) perfil.boa = { emissao: a.boa.emissao, naoExplicitadas: a.boa.naoExplicitadas, naoExplicitadasPresente: !!a.boa.naoExplicitadasPresente };
-    perfil.equivalencias = (anterior && anterior.equivalencias) || [];
+    perfil.equivalencias = ant.equivalencias || [];
     // extensão: mantém a lista anterior e acrescenta atividades do BOA ainda não registradas
-    const ext = ((anterior && anterior.extensao) || []).slice();
+    const ext = (ant.extensao || []).slice();
     extensaoBOA.forEach((e) => { if (!ext.some((x) => x.code && x.code === e.code)) ext.push(e); });
     perfil.extensao = ext;
     // Campos que o SIGA não tem: tags, marcações do pincel e aprovações registradas por você (mesma lista em gerar_perfil.py).
-    ["tags", "marcacoes", "aprovacoesDeclaradas"].forEach((k) => { if (anterior && anterior[k] != null) perfil[k] = anterior[k]; });
-
-    if (anterior && Array.isArray(anterior.periodos)) {
-      // horários e status já anotados no período atual anterior são preservados
-      const antAtual = anterior.periodos.find((p) => p.atual);
-      let atual = saida.find((p) => p.atual);
-      if (!a.boa && antAtual && /^\d{4}\/[12]$/.test(antAtual.nome)
-        && chavePeriodo(antAtual.nome) > chavePeriodo(ultimo)) {
-        atual = antAtual;
-        saida.push(atual);
-      } else if (antAtual && atual && antAtual.nome === atual.nome) {
-        atual.disciplinas.forEach((it) => {
-          const v = (antAtual.disciplinas || []).map((d) => (typeof d === "string" ? { code: d } : d)).find((d) => d.code === it.code);
-          if (v) {
-            if (v.horarios != null) it.horarios = v.horarios;
-            if (v.status) it.status = v.status;
-          }
-        });
-      }
-      // períodos planejados posteriores ao atual continuam valendo
-      const corte = chavePeriodo(atual ? atual.nome : ultimo);
-      anterior.periodos.filter((p) => p.planejado && (!chavePeriodo(p.nome) || chavePeriodo(p.nome) > corte)
-        && !saida.some((s) => s.nome === p.nome)).forEach((p) => saida.push(p));
-    }
-    perfil.periodos = saida;
+    ["tags", "marcacoes", "aprovacoesDeclaradas"].forEach((k) => { if (ant[k] != null) perfil[k] = ant[k]; });
     return perfil;
+  }
+  function fonteDoPerfil(a, papel) {
+    const fonte = { geradoPor: `siga.js ${VERSAO}`, geradoEm: a.hoje || new Date().toISOString().slice(0, 10), boaEmissao: (a.boa && a.boa.emissao) || null };
+    // "duvida" nunca é gravada: quem importa escolhe o histórico do curso atual antes (PC-05).
+    if (papel.estado === "automatico" || papel.estado === "escolhido") fonte.historicoAtual = papel.estado;
+    return fonte;
+  }
+
+  /** Passo 7: preserva o período atual anotado e os planejados posteriores do perfil anterior. */
+  function mesclarPeriodosAnteriores(anterior, saida, ultimo, boa) {
+    const antAtual = anterior.periodos.find((p) => p.atual);
+    let atual = saida.find((p) => p.atual);
+    if (!boa && antAtual && /^\d{4}\/[12]$/.test(antAtual.nome)
+      && chavePeriodo(antAtual.nome) > chavePeriodo(ultimo)) {
+      atual = antAtual;
+      saida.push(atual);
+    } else if (antAtual && atual && antAtual.nome === atual.nome) {
+      preservaAnotacoes(antAtual, atual);
+    }
+    // períodos planejados posteriores ao atual continuam valendo
+    const corte = chavePeriodo(atual ? atual.nome : ultimo);
+    anterior.periodos.filter((p) => p.planejado && (!chavePeriodo(p.nome) || chavePeriodo(p.nome) > corte)
+      && !saida.some((s) => s.nome === p.nome)).forEach((p) => saida.push(p));
+  }
+  /** Horários e status já anotados no período atual anterior são preservados. */
+  function preservaAnotacoes(antAtual, atual) {
+    atual.disciplinas.forEach((it) => {
+      const v = (antAtual.disciplinas || []).map((d) => (typeof d === "string" ? { code: d } : d)).find((d) => d.code === it.code);
+      if (!v) return;
+      if (v.horarios != null) it.horarios = v.horarios;
+      if (v.status) it.status = v.status;
+    });
   }
 
   return { VERSAO, RE, normalizarLinhas, filtrarPaginaPDF, extrairLinhasPDF, lerHistorico, lerBOA, montarPerfil, proximoPeriodo, papelHistoricos, resumoHistorico };

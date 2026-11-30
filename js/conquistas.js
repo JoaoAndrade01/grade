@@ -134,17 +134,7 @@
         regra: "As disciplinas que faltam estão planejadas no Cronograma", fixo: true, plano: true,
         passa: () => !!c.planejamentoCompleto, progresso: () => 0, falta: () => "planejar no Cronograma as disciplinas que faltam" },
     ];
-    const res = regras.map((r) => {
-      const base = { id: r.id, emoji: r.emoji, titulo: r.titulo, grupo: r.grupo, regra: r.regra };
-      const lim = r.fixo ? 0 : 3;
-      let n = 0; while (n <= lim && !r.passa(n)) n++;
-      if (n > lim) return { ...base, estado: "falta", falta: r.falta(), progresso: r.progresso() };
-      if (n === 0) return { ...base, estado: "obtido", declarado: false, nota: r.nota ? r.nota() : "" };
-      if (n === 1) return { ...base, estado: "obtido", declarado: true, nota: r.nota ? r.nota() : "" };
-      if (n === 2) return { ...base, estado: "quase", origem: "prevista", falta: r.falta(), progresso: r.progresso() };
-      if (n === 3) return { ...base, estado: "quase", origem: "simulação ✎", falta: r.falta(), progresso: r.progresso() };
-      return { ...base, estado: "falta", falta: r.falta(), progresso: r.progresso() };
-    });
+    const res = regras.map(resultadoDoSelo);
     // É tetra!: quatro conquistas (com "· declarado" se só chega a quatro com as declaradas).
     const obtidos = res.filter((s) => s.estado === "obtido");
     const so = obtidos.filter((s) => !s.declarado).length;
@@ -153,6 +143,18 @@
       : obtidos.length >= 4 ? { ...tetra, estado: "obtido", declarado: true, nota: "" }
       : { ...tetra, estado: "falta", falta: faltam(4 - obtidos.length, "conquista", "conquistas"), progresso: obtidos.length / 4 });
     return res;
+  }
+  /**
+   * Resultado de um selo pelo primeiro nível `n` em que a regra passa: 0 obtido, 1 obtido com as declaradas,
+   * 2 quase (prevista), 3 quase (simulação). Selo fixo só tem o nível 0.
+   */
+  function resultadoDoSelo(r) {
+    const base = { id: r.id, emoji: r.emoji, titulo: r.titulo, grupo: r.grupo, regra: r.regra };
+    const lim = r.fixo ? 0 : 3;
+    let n = 0; while (n <= lim && !r.passa(n)) n++;
+    if (n > lim) return { ...base, estado: "falta", falta: r.falta(), progresso: r.progresso() };
+    if (n <= 1) return { ...base, estado: "obtido", declarado: n === 1, nota: r.nota ? r.nota() : "" };
+    return { ...base, estado: "quase", origem: n === 2 ? "prevista" : "simulação ✎", falta: r.falta(), progresso: r.progresso() };
   }
   const totalCr = (c) => Object.values(c.totais).reduce((a, b) => a + b, 0);
 
@@ -241,16 +243,18 @@
     const grupos = Object.values(e.grupos);
     if (grupos.every((g) => g.falta <= 0) && !e.obrigatoriasSemPlano.length) return { estado: "concluido", texto: "Você já cumpriu tudo o que a Grade modela." };
     const pend = grupos.filter((g) => g.falta > g.planejado).map((g) => `${fmtN(g.falta - g.planejado)} ${g.un} de ${g.nome}`);
-    const passado = e.noPassado && e.noPassado.length
-      ? ` O plano em ${e.noPassado.join(", ")} está num período que já passou e não conta: mova para o atual ou um futuro.` : "";
-    if (e.obrigatoriasSemPlano.length || pend.length) {
-      const cr = grupos.filter((g) => g.un === "cr").reduce((a, g) => a + Math.max(0, g.falta - g.planejado), 0);
-      const ob = e.obrigatoriasSemPlano;
-      const nomes = ob.length > 5 ? [...ob.slice(0, 5), `e mais ${ob.length - 5} obrigatórias`] : ob;
-      return { estado: "pendente", cr, texto: `${cr ? `Planeje os ${fmtN(cr)} cr que faltam` : "Planeje o que falta"}: ${[...nomes, ...pend].join(", ")}.${passado}` };
-    }
+    const passado = avisoDoPassado(e.noPassado);
+    if (e.obrigatoriasSemPlano.length || pend.length) return previsaoPendente(e.obrigatoriasSemPlano, grupos, pend, passado);
     if (e.semDataNecessaria || e.ultimoSemestre == null) return { estado: "indisponivel", texto: "Algo necessário no plano está sem semestre (um período ou horas de ACE): não dá para calcular a previsão." };
     return { estado: "previsao", semestre: e.nomeDoSemestre(e.ultimoSemestre), texto: `No seu plano, você forma em ${e.nomeDoSemestre(e.ultimoSemestre)} (estimativa).${passado}` };
+  }
+  const avisoDoPassado = (noPassado) => (noPassado && noPassado.length
+    ? ` O plano em ${noPassado.join(", ")} está num período que já passou e não conta: mova para o atual ou um futuro.` : "");
+  /** Previsão quando falta planejar algo: as obrigatórias sem plano (até cinco nomes) e o que falta de cada grupo. */
+  function previsaoPendente(ob, grupos, pend, passado) {
+    const cr = grupos.filter((g) => g.un === "cr").reduce((a, g) => a + Math.max(0, g.falta - g.planejado), 0);
+    const nomes = ob.length > 5 ? [...ob.slice(0, 5), `e mais ${ob.length - 5} obrigatórias`] : ob;
+    return { estado: "pendente", cr, texto: `${cr ? `Planeje os ${fmtN(cr)} cr que faltam` : "Planeje o que falta"}: ${[...nomes, ...pend].join(", ")}.${passado}` };
   }
   const nomeSem = (i) => i == null ? null : `${Math.floor(i / 2)}/${(i % 2) + 1}`;
   const fmtN = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));   // texto em pt-BR: vírgula decimal

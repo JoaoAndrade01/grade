@@ -29,15 +29,23 @@
    * @param {{statusDe: Function, temRef: boolean, ativa: Function, q: string, alvo: string, encaixe: Function}} ctx
    */
   function passaFiltros(i, f, ctx) {
-    const { statusDe } = ctx;
+    return passaBusca(i, f, ctx) && passaSituacao(i, f, ctx);
+  }
+  /** Prefixo, "só as ativas" e o texto da busca. */
+  function passaBusca(i, f, ctx) {
     if (f.prefixo && !i.code.startsWith(f.prefixo)) return false;
-    if (f.ativas && ctx.temRef && !ctx.ativa(i.code) && !concluido(statusDe(i.code)) && !emCurso(statusDe(i.code))) return false;
-    if (ctx.q && !(i.name.toLowerCase().includes(ctx.q) || i.code.toLowerCase().includes(ctx.q))) return false;
+    if (f.ativas && foraDeOferta(i, ctx)) return false;
+    return !ctx.q || i.name.toLowerCase().includes(ctx.q) || i.code.toLowerCase().includes(ctx.q);
+  }
+  /** Sem oferta na referência, e nem concluída nem em curso. */
+  const foraDeOferta = (i, ctx) => ctx.temRef && !ctx.ativa(i.code) && !concluido(ctx.statusDe(i.code)) && !emCurso(ctx.statusDe(i.code));
+  /** "Ocultar feitas", "só liberadas" e "só as que cabem". */
+  function passaSituacao(i, f, ctx) {
+    const { statusDe } = ctx;
     const s = statusDe(i.code);
     if (f.ocultarFeitas && concluido(s)) return false;
     if (f.liberadas && !concluido(s) && !emCurso(s) && faltamHoje(i, statusDe).length) return false;
-    if (f.cabe && ctx.alvo && !cabe(ctx.encaixe(i.code))) return false;
-    return true;
+    return !(f.cabe && ctx.alvo && !cabe(ctx.encaixe(i.code)));
   }
 
   /**

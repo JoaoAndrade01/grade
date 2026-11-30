@@ -105,20 +105,22 @@
    */
   function prazoDoRegistro(r, periodos) {
     if (!r) return null;
-    if (r.origens) {
-      const ps = r.origens.map((o) => prazoDoRegistro(o, periodos));
-      if (!ps.length || ps.some((x) => !x)) return null;
-      const de = Math.max(...ps.map((x) => x.de)), ate = Math.max(...ps.map((x) => x.ate));
-      // De onde vem a data: a origem mais tardia; no empate, o registro do SIGA antes do bloco e da declarada.
-      const ordem = { registro: 0, bloco: 1, declarado: 2 };
-      const det = ps.slice().sort((a, b) => b.ate - a.ate || b.de - a.de || ordem[a.fonte] - ordem[b.fonte])[0];
-      return { de, ate, ano: ate > de ? Math.floor(ate / 2) : null, fonte: det.fonte, declarado: det.fonte === "declarado" };
-    }
+    if (r.origens) return prazoDaPedida(r, periodos);
     const p = periodos[r.pi];
     if (r.origem === "declarado") { const s = semIdx(r.semestreDeclarado); return s == null ? null : { de: s, ate: s, ano: null, fonte: "declarado", declarado: true }; }
     if (p && p.semestre != null) return { de: p.semestre, ate: p.semestre, ano: null, fonte: "registro", declarado: false };
     const ano = p ? anoDoBloco(p.nome) : null;
     return ano == null ? null : { de: ano * 2, ate: ano * 2 + 1, ano, fonte: "bloco", declarado: false };
+  }
+  /** Prazo de uma pedida de equivalência: a origem mais tardia; sem data em alguma, null. */
+  function prazoDaPedida(r, periodos) {
+    const ps = r.origens.map((o) => prazoDoRegistro(o, periodos));
+    if (!ps.length || ps.some((x) => !x)) return null;
+    const de = Math.max(...ps.map((x) => x.de)), ate = Math.max(...ps.map((x) => x.ate));
+    // De onde vem a data: a origem mais tardia; no empate, o registro do SIGA antes do bloco e da declarada.
+    const ordem = { registro: 0, bloco: 1, declarado: 2 };
+    const det = ps.slice().sort((a, b) => b.ate - a.ate || b.de - a.de || ordem[a.fonte] - ordem[b.fonte])[0];
+    return { de, ate, ano: ate > de ? Math.floor(ate / 2) : null, fonte: det.fonte, declarado: det.fonte === "declarado" };
   }
 
   /**
@@ -129,12 +131,13 @@
   function ordemDosRegistros(a, b, periodos) {
     const sa = semestreDoRegistro(a, periodos) ?? -1, sb = semestreDoRegistro(b, periodos) ?? -1;
     if (sa !== sb) return sa - sb;
-    const pa = prazoDoRegistro(a, periodos), pb = prazoDoRegistro(b, periodos);
-    const ta = pa ? pa.ate * 2 + pa.de : -1, tb = pb ? pb.ate * 2 + pb.de : -1;
+    const ta = pesoDoPrazo(prazoDoRegistro(a, periodos)), tb = pesoDoPrazo(prazoDoRegistro(b, periodos));
     if (ta !== tb) return ta - tb;
-    const na = (periodos[a.pi] || {}).nome || "", nb = (periodos[b.pi] || {}).nome || "";
+    const na = nomeDoPeriodo(periodos, a.pi), nb = nomeDoPeriodo(periodos, b.pi);
     return na < nb ? -1 : na > nb ? 1 : 0;
   }
+  const pesoDoPrazo = (p) => (p ? p.ate * 2 + p.de : -1);
+  const nomeDoPeriodo = (periodos, pi) => (periodos[pi] || {}).nome || "";
   /** A aprovação que dá a base do prazo de um código: a mais recente pela ordem fixa (ordemDosRegistros). */
   function aprovacaoDoPrazo(rs, periodos) {
     return (rs || []).filter((r) => r.status === "aprovado").sort((a, b) => ordemDosRegistros(a, b, periodos)).pop() || null;
@@ -158,10 +161,23 @@
    * @returns registro da pedida: { pi, status, origens, semestreEfetivo, exata, noPlano, origem?, semestreDeclarado?, registradoEm? }
    */
   function pedidaDaEquivalencia(origens, periodos, codigos = []) {
-    const ok = (r) => !!r && r.status === "aprovado";
-    const andamento = (r) => !!r && (r.status === "previsto" || emCurso(r.status));
-    const status = origens.every(ok) ? "aprovado" : origens.every((r) => ok(r) || andamento(r)) ? "previsto" : "pendente";
+    const status = statusDaPedida(origens);
     const declarada = origens.some((r) => r && r.origem === "declarado");
+    const det = origemQueDaData(origens, periodos, codigos);
+    const elegivel = (r) => origemOk(r) || (r.origens ? !!r.noPlano : ["atual", "planejado"].includes((periodos[r.pi] || {}).tipo));
+    return {
+      pi: det ? det.r.pi : null, status, origens: origens.slice(),
+      semestreEfetivo: det ? det.v : null, exata: !!det && det.exata,
+      noPlano: status === "previsto" && origens.every(elegivel),
+      ...(declarada ? camposDaDeclarada(det) : {}),
+    };
+  }
+  const origemOk = (r) => !!r && r.status === "aprovado";
+  const origemEmAndamento = (r) => !!r && (r.status === "previsto" || emCurso(r.status));
+  const statusDaPedida = (origens) => (origens.every(origemOk) ? "aprovado"
+    : origens.every((r) => origemOk(r) || origemEmAndamento(r)) ? "previsto" : "pendente");
+  /** A origem que dá a data da pedida (a mais tardia, com os desempates da regra única), ou null. */
+  function origemQueDaData(origens, periodos, codigos) {
     const tipo = (t) => {
       const p = periodos[t.r.pi];
       const base = t.r.origens ? 2 : p && p.semestre != null && !p.declarado ? 0 : p && anoDoBloco(p.nome) != null ? 1 : 3;
@@ -169,17 +185,12 @@
     };
     const tempos = origens.map((r, i) => { const t = tempoDaOrigem(r, periodos); return t && { ...t, codigo: codigos[i] || "" }; });
     const antes = (a, b) => a.v !== b.v ? a.v > b.v : tipo(a) !== tipo(b) ? tipo(a) < tipo(b) : a.codigo < b.codigo;
-    const det = tempos.every(Boolean) && tempos.length ? tempos.reduce((a, b) => (antes(b, a) ? b : a)) : null;
-    const elegivel = (r) => ok(r) || (r.origens ? !!r.noPlano : ["atual", "planejado"].includes((periodos[r.pi] || {}).tipo));
-    return {
-      pi: det ? det.r.pi : null, status, origens: origens.slice(),
-      semestreEfetivo: det ? det.v : null, exata: !!det && det.exata,
-      noPlano: status === "previsto" && origens.every(elegivel),
-      ...(declarada ? { origem: "declarado",
-        semestreDeclarado: det && det.exata && det.r.origem === "declarado" ? det.r.semestreDeclarado || null : null,
-        registradoEm: det && !det.exata && det.r.origem === "declarado" ? det.r.registradoEm || null : null } : {}),
-    };
+    return tempos.every(Boolean) && tempos.length ? tempos.reduce((a, b) => (antes(b, a) ? b : a)) : null;
   }
+  /** Campos da pedida com alguma origem declarada: a data informada vem da origem que dá a data. */
+  const camposDaDeclarada = (det) => ({ origem: "declarado",
+    semestreDeclarado: det && det.exata && det.r.origem === "declarado" ? det.r.semestreDeclarado || null : null,
+    registradoEm: det && !det.exata && det.r.origem === "declarado" ? det.r.registradoEm || null : null });
 
   /**
    * Itens do plano para a cobertura (previsão e selo do Notion): os do período atual e dos planejados, e a pedida
@@ -252,11 +263,7 @@
       const aprovadas = rs.filter((r) => r.status === "aprovado");
       if (aprovadas.length) {
         // Vale o SIGA. O bloco de transferidas é confirmação: compara-se só com `aprovadaEm`, quando houver (A8).
-        const r = aprovadas[aprovadas.length - 1];
-        const p = periodos[r.pi];
-        const doSiga = sem(r) ?? (p && anoDoBloco(p.nome) != null ? semIdx(r.aprovadaEm) : null);
-        confirmadas[d.code] = { semestre: doSiga, nome: doSiga != null ? nomeDoSemestre(doSiga) : p ? p.nome : null, via: r.via || null,
-          diverge: informado != null && doSiga != null && doSiga !== informado };
+        confirmadas[d.code] = confirmacaoDoSiga(aprovadas[aprovadas.length - 1], informado, periodos);
         return;
       }
       const reprov = rs.filter((r) => r.status === "reprovado" && sem(r) != null);
@@ -266,15 +273,27 @@
         conflitos[d.code] = { semestre: s, nome: nomeDoSemestre(s) };
         return;
       }
-      if (reprov.length) {
-        const s = Math.max(...reprov.map(sem));
-        notas[d.code] = { tipo: "reprovacao-antes", semestre: s, nome: nomeDoSemestre(s) };
-      }
-      const cur = rs.find((r) => r.status === "cursando");
-      if (cur && !notas[d.code]) notas[d.code] = { tipo: "cursando", semestre: sem(cur), nome: periodos[cur.pi] ? periodos[cur.pi].nome : null };
+      anotaDeclarada(d.code, rs, reprov, notas, periodos);
       ativas.push(d);
     });
     return { ativas, confirmadas, conflitos, notas };
+  }
+  /** Confirmação de uma declarada pela aprovação importada `r` (vale o SIGA). */
+  function confirmacaoDoSiga(r, informado, periodos) {
+    const p = periodos[r.pi];
+    const doSiga = semestreDoRegistro(r, periodos) ?? (p && anoDoBloco(p.nome) != null ? semIdx(r.aprovadaEm) : null);
+    return { semestre: doSiga, nome: doSiga != null ? nomeDoSemestre(doSiga) : p ? p.nome : null, via: r.via || null,
+      diverge: informado != null && doSiga != null && doSiga !== informado };
+  }
+  /** Nota de uma declarada que conta: a reprovação anterior ou, sem ela, o curso em andamento. */
+  function anotaDeclarada(code, rs, reprov, notas, periodos) {
+    const sem = (r) => semestreDoRegistro(r, periodos);
+    if (reprov.length) {
+      const s = Math.max(...reprov.map(sem));
+      notas[code] = { tipo: "reprovacao-antes", semestre: s, nome: nomeDoSemestre(s) };
+    }
+    const cur = rs.find((r) => r.status === "cursando");
+    if (cur && !notas[code]) notas[code] = { tipo: "cursando", semestre: sem(cur), nome: periodos[cur.pi] ? periodos[cur.pi].nome : null };
   }
 
   /**
@@ -323,39 +342,9 @@
           category: anterior.category ?? o.category, horas: anterior.horas ?? o.horas };
       }
     };
+    const ctx = { info, conhece, registra, regs };
 
-    const periodos = base.map((p, pi) => {
-      const tipo = p.planejado ? "planejado" : p.atual ? "atual" : "cursado";
-      const padrao = { planejado: "planejado", atual: "cursando", cursado: "aprovado" }[tipo];
-      const editado = !!editados[p.nome];
-      const brutos = editado ? editados[p.nome] : (p.disciplinas || []);
-      const itens = brutos.map((raw) => {
-        const it = typeof raw === "string" ? { code: raw } : raw;
-        conhece(it);
-        const status = it.status || padrao;
-        const alvo = it.equivale || it.code;
-        const inf = info(it.code) || {};
-        const item = {
-          code: it.code, alvo, status, pi, nota: it.nota, equivale: it.equivale,
-          name: it.name || inf.name || it.code || "?",
-          credits: it.credits != null ? it.credits : inf.credits || 0,
-          category: it.category != null ? it.category : inf.category || 3,
-          horas: it.horas != null ? it.horas : inf.horas,
-          workload: inf.workload, cel: parseHorarios(it.horarios), dispensas: [], aprovadaEm: it.aprovadaEm || null,
-          ri: (regs[alvo] || []).length,   // posição do registro deste item em regs[alvo]: identifica a ocorrência
-        };
-        registra(alvo, { pi, status, nota: it.nota, horas: alvo === it.code ? it.horas : undefined,
-          via: it.equivale ? `equivalência: ${it.code} ${item.name}` : null, aprovadaEm: it.aprovadaEm || null });
-        (it.dispensa || []).forEach((d) => {
-          const dn = typeof d === "string" ? { code: d } : { category: 2, ...d };
-          conhece(dn);
-          if (status !== "reprovado") registra(dn.code, { pi, status, nota: "T", via: `dispensa por ${it.code}` });
-          item.dispensas.push(dn.code);
-        });
-        return item;
-      });
-      return { nome: p.nome, semestre: semIdx(p.nome), nota: p.nota, tipo, itens, pi, editado, deduzido: !!p.deduzido };
-    });
+    const periodos = base.map((p, pi) => montaPeriodo(p, pi, editados, ctx));
 
     // Aprovações registradas por você: o período virtual só existe no modelo (não vai para o perfil, para a exportação
     // nem para o Cronograma). A classificação usa os registros do perfil; a equivalência deferida é conferida depois.
@@ -365,48 +354,111 @@
     const piDecl = declaradas.length ? periodos.length : null;
     const virtual = { nome: NOME_DECL, semestre: null, nota: null, tipo: "cursado", itens: [], pi: piDecl, editado: false, deduzido: false, declarado: true };
     if (declaradas.length) periodos.push(virtual);
-    const registraDeclarada = (d) => {
-      const inf = info(d.code) || {};
-      const item = { code: d.code, alvo: d.code, status: "aprovado", pi: piDecl, nota: undefined, equivale: undefined,
-        name: d.name || inf.name || d.code, credits: d.credits != null ? d.credits : inf.credits || 0,
-        category: d.category != null ? d.category : inf.category || 3, horas: d.horas != null ? d.horas : inf.horas,
-        workload: inf.workload, cel: new Set(), dispensas: [], aprovadaEm: null, declarada: true,
-        semestreDeclarado: semestreValido(d.semestre) ? d.semestre : null, registradoEm: d.registradoEm || null,
-        ri: (regs[d.code] || []).length };
-      virtual.itens.push(item);
-      registra(d.code, { pi: piDecl, status: "aprovado", origem: "declarado", semestreDeclarado: item.semestreDeclarado,
-        registradoEm: item.registradoEm, horas: d.horas, via: "aprovação registrada por você", aprovadaEm: null });
-    };
-    classe.ativas.forEach(registraDeclarada);
+    classe.ativas.forEach((d) => virtual.itens.push(itemDeclarado(d, piDecl, ctx)));
 
     // Equivalências: deferida passa a valer como a disciplina pedida (e a cursada deixa de contar no grupo original);
     // "a pedir" / "em análise" ficam numa faixa separada até a resposta.
-    const consumidas = new Set();
-    const pendEq = {};
-    const pendConsumo = new Set();
+    const eq = { regs, registra, periodos, consumidas: new Set(), pendEq: {}, pendConsumo: new Set(), dispensou: dispensasAprovadas(periodos),
+      usosDeferidos: contaUsos(pedidos.filter((e) => e.status === "deferido")), usosPendentes: contaUsos(pedidos.filter(pendente)),
+      pedidosComConflito: new Set() };
+    ordemDosPedidos(pedidos, eq.pedidosComConflito).forEach((e) => aplicaPedido(e, eq));
+
+    // Uma equivalência deferida (importada) para o código de uma declarada também a confirma: a declarada sai da conta.
+    // Vale também para a declarada que estava em conflito com uma reprovação: a aprovação importada a confirma.
+    classe = retiraConfirmadas(declaradas, classe, regs, virtual, periodos);
+
+    // D-07: os alvos contam como no histórico e a origem de uma dispensa não soma créditos em grupo nenhum.
+    // Duas ou mais dispensas pela mesma origem recebem aviso (CEG 01/2017, art. 46, II).
+    const { consumidas, pendEq, pendConsumo, dispensou, pedidosComConflito } = eq;
+    const origensDispensa = new Set(Object.keys(dispensou));
+    const reutilizadas = Object.entries(dispensou).map(([origem, alvos]) => ({ origem, alvos: [...new Set(alvos)] }))
+      .filter((x) => x.alvos.length > 1);
+
+    return { curr, opt, info, deps, regs, periodos, consumidas, pendEq, pendConsumo, dispensou, pedidosComConflito,
+      origensDispensa, reutilizadas, piDecl, declaradas: classe };
+  }
+
+  /** Um período do perfil no modelo; os itens registram as ocorrências em `c.regs`. */
+  function montaPeriodo(p, pi, editados, c) {
+    const tipo = p.planejado ? "planejado" : p.atual ? "atual" : "cursado";
+    const padrao = { planejado: "planejado", atual: "cursando", cursado: "aprovado" }[tipo];
+    const editado = !!editados[p.nome];
+    const brutos = editado ? editados[p.nome] : (p.disciplinas || []);
+    const itens = brutos.map((raw) => itemDoPeriodo(raw, pi, padrao, c));
+    return { nome: p.nome, semestre: semIdx(p.nome), nota: p.nota, tipo, itens, pi, editado, deduzido: !!p.deduzido };
+  }
+  /** Nome, créditos, categoria e horas de um item: o do perfil vence o do currículo ou do catálogo (`inf`). */
+  const dadosDoItem = (x, inf, semNome) => ({ name: x.name || inf.name || semNome,
+    credits: x.credits != null ? x.credits : inf.credits || 0,
+    category: x.category != null ? x.category : inf.category || 3,
+    horas: x.horas != null ? x.horas : inf.horas });
+  function itemDoPeriodo(raw, pi, padrao, c) {
+    const it = typeof raw === "string" ? { code: raw } : raw;
+    c.conhece(it);
+    const status = it.status || padrao;
+    const alvo = it.equivale || it.code;
+    const inf = c.info(it.code) || {};
+    const item = {
+      code: it.code, alvo, status, pi, nota: it.nota, equivale: it.equivale,
+      ...dadosDoItem(it, inf, it.code || "?"),
+      workload: inf.workload, cel: parseHorarios(it.horarios), dispensas: [], aprovadaEm: it.aprovadaEm || null,
+      ri: (c.regs[alvo] || []).length,   // posição do registro deste item em regs[alvo]: identifica a ocorrência
+    };
+    c.registra(alvo, registroDoItem(it, item));
+    (it.dispensa || []).forEach((d) => registraDispensa(d, it, item, c));
+    return item;
+  }
+  const registroDoItem = (it, item) => ({ pi: item.pi, status: item.status, nota: it.nota, horas: item.alvo === it.code ? it.horas : undefined,
+    via: it.equivale ? `equivalência: ${it.code} ${item.name}` : null, aprovadaEm: it.aprovadaEm || null });
+  function registraDispensa(d, it, item, c) {
+    const dn = typeof d === "string" ? { code: d } : { category: 2, ...d };
+    c.conhece(dn);
+    if (item.status !== "reprovado") c.registra(dn.code, { pi: item.pi, status: item.status, nota: "T", via: `dispensa por ${it.code}` });
+    item.dispensas.push(dn.code);
+  }
+  /** Item da aprovação registrada por você `d` no período virtual `piDecl`; registra a ocorrência. */
+  function itemDeclarado(d, piDecl, c) {
+    const inf = c.info(d.code) || {};
+    const item = { code: d.code, alvo: d.code, status: "aprovado", pi: piDecl, nota: undefined, equivale: undefined,
+      ...dadosDoItem(d, inf, d.code),
+      workload: inf.workload, cel: new Set(), dispensas: [], aprovadaEm: null, declarada: true,
+      semestreDeclarado: semestreValido(d.semestre) ? d.semestre : null, registradoEm: d.registradoEm || null,
+      ri: (c.regs[d.code] || []).length };
+    c.registra(d.code, { pi: piDecl, status: "aprovado", origem: "declarado", semestreDeclarado: item.semestreDeclarado,
+      registradoEm: item.registradoEm, horas: d.horas, via: "aprovação registrada por você", aprovadaEm: null });
+    return item;
+  }
+
+  /** Origem -> alvos das dispensas aprovadas. */
+  function dispensasAprovadas(periodos) {
     const dispensou = {};
     periodos.forEach((p) => p.itens.forEach((it) => {
       if (it.dispensas.length && it.status === "aprovado") dispensou[it.code] = (dispensou[it.code] || []).concat(it.dispensas);
     }));
-    const usosDeferidos = new Map();
-    pedidos.filter((e) => e.status === "deferido").forEach((e) => {
-      new Set(cursadasDe(e).map((c) => c.code)).forEach((code) => usosDeferidos.set(code, (usosDeferidos.get(code) || 0) + 1));
+    return dispensou;
+  }
+  /** Quantos pedidos da lista usam cada cursada (cada pedido conta uma vez por código). */
+  function contaUsos(lista) {
+    const usos = new Map();
+    lista.forEach((e) => {
+      new Set(cursadasDe(e).map((c) => c.code)).forEach((code) => usos.set(code, (usos.get(code) || 0) + 1));
     });
-    const usosPendentes = new Map();
-    pedidos.filter(pendente).forEach((e) => {
-      new Set(cursadasDe(e).map((c) => c.code)).forEach((code) => usosPendentes.set(code, (usosPendentes.get(code) || 0) + 1));
-    });
-    const pedidosComConflito = new Set();
-    const semestreDe = (r) => semestreDoRegistro(r, periodos);
-    // Os deferidos são resolvidos em ordem topológica: um pedido que usa a pedida de outro vem depois dele, seja qual
-    // for a ordem da lista. Empates seguem uma chave canônica (pedida e cursadas em ordem), para o resultado não depender
-    // da ordem. Pedido em ciclo (A usa a pedida de B e B a de A) fica em conflito, sinalizado, e não registra nada.
+    return usos;
+  }
+  const chaveDoPedido = (e) => `${e.pedida}<${cursadasDe(e).map((c) => c.code).sort().join("+")}`;
+  const comparaChave = (a, b) => (chaveDoPedido(a) < chaveDoPedido(b) ? -1 : chaveDoPedido(a) > chaveDoPedido(b) ? 1 : 0);
+  /**
+   * Ordem em que os pedidos são aplicados. Os deferidos são resolvidos em ordem topológica: um pedido que usa a pedida
+   * de outro vem depois dele, seja qual for a ordem da lista. Empates seguem uma chave canônica (pedida e cursadas em
+   * ordem), para o resultado não depender da ordem. Pedido em ciclo (A usa a pedida de B e B a de A) fica em conflito,
+   * sinalizado, e não registra nada.
+   */
+  function ordemDosPedidos(pedidos, pedidosComConflito) {
     const deferidos = pedidos.filter((e) => e && e.pedida && cursadasDe(e).length && (e.status || "a pedir") === "deferido");
-    const chave = (e) => `${e.pedida}<${cursadasDe(e).map((c) => c.code).sort().join("+")}`;
     const dependeDe = new Map(deferidos.map((e) => [e, deferidos.filter((f) => f !== e && cursadasDe(e).some((c) => c.code === f.pedida))]));
     const ordemTopologica = [];
     const feitos = new Set();
-    let resto = deferidos.slice().sort((a, b) => (chave(a) < chave(b) ? -1 : chave(a) > chave(b) ? 1 : 0));
+    let resto = deferidos.slice().sort(comparaChave);
     while (resto.length) {
       const pronto = resto.find((e) => dependeDe.get(e).every((f) => feitos.has(f)));
       if (!pronto) { resto.forEach((e) => pedidosComConflito.add(e)); break; }    // só sobrou ciclo
@@ -417,59 +469,55 @@
     const pesoPendente = (e) => ((e && e.status) === "em análise" ? 0 : 1);
     const outros = pedidos.filter((e) => !deferidos.includes(e)).sort((a, b) => {
       if (!a || !b || !a.pedida || !b.pedida) return 0;
-      return pesoPendente(a) - pesoPendente(b) || (chave(a) < chave(b) ? -1 : chave(a) > chave(b) ? 1 : 0);
+      return pesoPendente(a) - pesoPendente(b) || comparaChave(a, b);
     });
-    const emOrdem = [...ordemTopologica, ...outros];
-    emOrdem.forEach((e) => {
-      if (pedidosComConflito.has(e)) return;
-      const cs = e ? cursadasDe(e) : [];
-      if (!cs.length || !e.pedida) return;
-      const st = e.status || "a pedir";
-      if (st === "deferido") {
-        if (cs.some((c) => usosDeferidos.get(c.code) > 1 || dispensou[c.code])) {
-          pedidosComConflito.add(e);
-          return;
-        }
-        const registros = cs.map((c) => {
-          const origens = (regs[c.code] || []).filter((r) => r.pi != null).sort((a, b) => ordemDosRegistros(b, a, periodos));
-          return origens.find((r) => r.status === "aprovado")
-            || origens.find((r) => r.status === "previsto" || emCurso(r.status));
-        });
-        registra(e.pedida, { ...pedidaDaEquivalencia(registros, periodos, cs.map((c) => c.code)), nota: "E", via: `equivalência deferida: ${cs.map((c) => c.code).join(" + ")}` });
-        cs.forEach((c) => consumidas.add(c.code));
-      } else if (pendente(e)) {
-        if (cs.some((c) => dispensou[c.code] || usosDeferidos.has(c.code) || usosPendentes.get(c.code) > 1)) {
-          pedidosComConflito.add(e);
-          return;
-        }
-        if (!pendEq[e.pedida]) pendEq[e.pedida] = e;
-        cs.forEach((c) => pendConsumo.add(c.code));
-      }
-    });
-
-    // Uma equivalência deferida (importada) para o código de uma declarada também a confirma: a declarada sai da conta.
-    // Vale também para a declarada que estava em conflito com uma reprovação: a aprovação importada a confirma.
+    return [...ordemTopologica, ...outros];
+  }
+  /** Aplica um pedido de equivalência ao estado `c` (registros, consumidas, pendentes e conflitos). */
+  function aplicaPedido(e, c) {
+    if (c.pedidosComConflito.has(e)) return;
+    const cs = e ? cursadasDe(e) : [];
+    if (!cs.length || !e.pedida) return;
+    const st = e.status || "a pedir";
+    if (st === "deferido") aplicaDeferido(e, cs, c);
+    else if (pendente(e)) aplicaPendente(e, cs, c);
+  }
+  function aplicaDeferido(e, cs, c) {
+    if (cs.some((x) => c.usosDeferidos.get(x.code) > 1 || c.dispensou[x.code])) {
+      c.pedidosComConflito.add(e);
+      return;
+    }
+    const registros = cs.map((x) => origemDaCursada(c.regs[x.code], c.periodos));
+    c.registra(e.pedida, { ...pedidaDaEquivalencia(registros, c.periodos, cs.map((x) => x.code)), nota: "E", via: `equivalência deferida: ${cs.map((x) => x.code).join(" + ")}` });
+    cs.forEach((x) => c.consumidas.add(x.code));
+  }
+  /** Registro da cursada que vale como origem: a aprovação mais recente; sem ela, a prevista ou em curso. */
+  function origemDaCursada(rs, periodos) {
+    const origens = (rs || []).filter((r) => r.pi != null).sort((a, b) => ordemDosRegistros(b, a, periodos));
+    return origens.find((r) => r.status === "aprovado")
+      || origens.find((r) => r.status === "previsto" || emCurso(r.status));
+  }
+  function aplicaPendente(e, cs, c) {
+    if (cs.some((x) => c.dispensou[x.code] || c.usosDeferidos.has(x.code) || c.usosPendentes.get(x.code) > 1)) {
+      c.pedidosComConflito.add(e);
+      return;
+    }
+    if (!c.pendEq[e.pedida]) c.pendEq[e.pedida] = e;
+    cs.forEach((x) => c.pendConsumo.add(x.code));
+  }
+  /** Tira da conta as declaradas confirmadas depois por uma aprovação importada; devolve a classificação nova. */
+  function retiraConfirmadas(declaradas, classe, regs, virtual, periodos) {
     const confirmada = (d) => (regs[d.code] || []).some((r) => r.status === "aprovado" && r.origem !== "declarado");
     const confirmadaDepois = declaradas.filter((d) => (classe.conflitos[d.code] || classe.ativas.includes(d)) && confirmada(d));
-    if (confirmadaDepois.length) {
-      const sai = new Set(confirmadaDepois.map((d) => d.code));
-      sai.forEach((code) => { regs[code] = regs[code].filter((r) => r.origem !== "declarado" || r.via !== "aprovação registrada por você"); });
-      virtual.itens = virtual.itens.filter((it) => !sai.has(it.code));
-      const outras = classificaDeclaradas(confirmadaDepois, regs, periodos);
-      const conflitos = Object.fromEntries(Object.entries(classe.conflitos).filter(([code]) => !sai.has(code)));
-      const notas = Object.fromEntries(Object.entries(classe.notas).filter(([code]) => !sai.has(code)));
-      classe = { ativas: classe.ativas.filter((d) => !sai.has(d.code)), confirmadas: { ...classe.confirmadas, ...outras.confirmadas },
-        conflitos, notas };
-    }
-
-    // D-07: os alvos contam como no histórico e a origem de uma dispensa não soma créditos em grupo nenhum.
-    // Duas ou mais dispensas pela mesma origem recebem aviso (CEG 01/2017, art. 46, II).
-    const origensDispensa = new Set(Object.keys(dispensou));
-    const reutilizadas = Object.entries(dispensou).map(([origem, alvos]) => ({ origem, alvos: [...new Set(alvos)] }))
-      .filter((x) => x.alvos.length > 1);
-
-    return { curr, opt, info, deps, regs, periodos, consumidas, pendEq, pendConsumo, dispensou, pedidosComConflito,
-      origensDispensa, reutilizadas, piDecl, declaradas: classe };
+    if (!confirmadaDepois.length) return classe;
+    const sai = new Set(confirmadaDepois.map((d) => d.code));
+    sai.forEach((code) => { regs[code] = regs[code].filter((r) => r.origem !== "declarado" || r.via !== "aprovação registrada por você"); });
+    virtual.itens = virtual.itens.filter((it) => !sai.has(it.code));
+    const outras = classificaDeclaradas(confirmadaDepois, regs, periodos);
+    const conflitos = Object.fromEntries(Object.entries(classe.conflitos).filter(([code]) => !sai.has(code)));
+    const notas = Object.fromEntries(Object.entries(classe.notas).filter(([code]) => !sai.has(code)));
+    return { ativas: classe.ativas.filter((d) => !sai.has(d.code)), confirmadas: { ...classe.confirmadas, ...outras.confirmadas },
+      conflitos, notas };
   }
 
   /** Status vindo só dos registros do perfil (histórico, atual, planos e pedidos): o de maior força. */
@@ -510,18 +558,20 @@
     if (r.origens) return r.origens.length > 0 && r.origens.every((o) => cumpreUm(o, periodos, semestre, aceitaMesmoSemestre));
     const p = periodos[r.pi];
     if (!p) return false;
-    let origem = semestreDoRegistro(r, periodos);
-    if (origem == null && r.origem === "declarado" && r.status === "aprovado") {
-      const limite = semestreDaData(r.registradoEm);
-      return limite != null && (limite < semestre || (aceitaMesmoSemestre && limite === semestre));
-    }
-    if (origem == null && r.status === "aprovado") {
-      origem = semIdx(r.aprovadaEm);
-      const ano = anoDoBloco(p.nome);
-      if (origem == null) return ano != null && Math.floor(semestre / 2) > ano;
-    }
-    return origem != null && (origem < semestre || (aceitaMesmoSemestre && origem === semestre));
+    const origem = semestreDoRegistro(r, periodos);
+    if (origem != null || r.status !== "aprovado") return cumpreEm(origem, semestre, aceitaMesmoSemestre);
+    if (r.origem === "declarado") return cumpreEm(semestreDaData(r.registradoEm), semestre, aceitaMesmoSemestre);
+    return cumpreTransferida(r, p, semestre, aceitaMesmoSemestre);
   }
+  /** Transferida (bloco): vale `aprovadaEm`; sem ela, só anos posteriores ao do bloco. */
+  function cumpreTransferida(r, p, semestre, aceitaMesmoSemestre) {
+    const aprovadaEm = semIdx(r.aprovadaEm);
+    if (aprovadaEm != null) return cumpreEm(aprovadaEm, semestre, aceitaMesmoSemestre);
+    const ano = anoDoBloco(p.nome);
+    return ano != null && Math.floor(semestre / 2) > ano;
+  }
+  /** O semestre `s` (ou limite) vem antes do período; no co-requisito, também o mesmo semestre. */
+  const cumpreEm = (s, semestre, aceitaMesmoSemestre) => s != null && (s < semestre || (aceitaMesmoSemestre && s === semestre));
   /** Declarada sem semestre cujo limite (`registradoEm`) cai neste semestre: não dá para saber se foi antes (aviso).
    *  Numa pedida, vale quando a incerteza vem dessa origem e as outras já cumprem. */
   const limiteEm = (o, periodos, semestre) => !!o && !o.origens && o.origem === "declarado" && o.status === "aprovado"
