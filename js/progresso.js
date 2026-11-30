@@ -558,18 +558,20 @@
     if (r.origens) return r.origens.length > 0 && r.origens.every((o) => cumpreUm(o, periodos, semestre, aceitaMesmoSemestre));
     const p = periodos[r.pi];
     if (!p) return false;
-    let origem = semestreDoRegistro(r, periodos);
-    if (origem == null && r.origem === "declarado" && r.status === "aprovado") {
-      const limite = semestreDaData(r.registradoEm);
-      return limite != null && (limite < semestre || (aceitaMesmoSemestre && limite === semestre));
-    }
-    if (origem == null && r.status === "aprovado") {
-      origem = semIdx(r.aprovadaEm);
-      const ano = anoDoBloco(p.nome);
-      if (origem == null) return ano != null && Math.floor(semestre / 2) > ano;
-    }
-    return origem != null && (origem < semestre || (aceitaMesmoSemestre && origem === semestre));
+    const origem = semestreDoRegistro(r, periodos);
+    if (origem != null || r.status !== "aprovado") return cumpreEm(origem, semestre, aceitaMesmoSemestre);
+    if (r.origem === "declarado") return cumpreEm(semestreDaData(r.registradoEm), semestre, aceitaMesmoSemestre);
+    return cumpreTransferida(r, p, semestre, aceitaMesmoSemestre);
   }
+  /** Transferida (bloco): vale `aprovadaEm`; sem ela, só anos posteriores ao do bloco. */
+  function cumpreTransferida(r, p, semestre, aceitaMesmoSemestre) {
+    const aprovadaEm = semIdx(r.aprovadaEm);
+    if (aprovadaEm != null) return cumpreEm(aprovadaEm, semestre, aceitaMesmoSemestre);
+    const ano = anoDoBloco(p.nome);
+    return ano != null && Math.floor(semestre / 2) > ano;
+  }
+  /** O semestre `s` (ou limite) vem antes do período; no co-requisito, também o mesmo semestre. */
+  const cumpreEm = (s, semestre, aceitaMesmoSemestre) => s != null && (s < semestre || (aceitaMesmoSemestre && s === semestre));
   /** Declarada sem semestre cujo limite (`registradoEm`) cai neste semestre: não dá para saber se foi antes (aviso).
    *  Numa pedida, vale quando a incerteza vem dessa origem e as outras já cumprem. */
   const limiteEm = (o, periodos, semestre) => !!o && !o.origens && o.origem === "declarado" && o.status === "aprovado"
