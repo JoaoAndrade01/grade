@@ -6,7 +6,7 @@ A verificação de uma versão reúne seis suítes. O plano, a matriz de rastrea
 | Suíte | O que verifica | Arquivos | Como rodar | Resultado esperado |
 | --- | --- | --- | --- | --- |
 | Interface (matriz) | Os casos dos requisitos no navegador, com dados fictícios | `runner.py`, `fluxos.py`, `reimportacao.py`, `auditoria.py` | "Rodar a matriz", nos seis pares | 172 cenários por `file://` e 173 por HTTP, sem evento inesperado |
-| Regras do cálculo (Node) | Montagem dos registros, fontes, aprovações registradas por você, requisitos, fase, selos e previsão de formatura, sem navegador | `progresso.js` (sobre `../js/progresso.js` e `../js/conquistas.js`) | `node testes/progresso.js` | Todos os casos OK |
+| Regras do cálculo (Node) | Montagem dos registros, fontes, aprovações registradas por você, requisitos, fase, selos e previsão de formatura; e as regras puras de `../js/regras` (equivalências e Extensão, planejamento por período, optativas, horários e choques), sem navegador | `progresso.js` (sobre `../js/progresso.js` e `../js/conquistas.js`) e `regras-*.js` (um por módulo de `../js/regras`) | "Rodar as regras do cálculo (Node)" | Todos os casos OK em cada arquivo |
 | Paridade do importador | Que o importador em JavaScript e o em Python geram o mesmo perfil | `../ferramentas/testar_paridade.sh` | "Rodar a paridade do importador" | As quatro combinações iguais, também com o perfil com aprovações registradas por você |
 | Oráculos do importador | Que as duas saídas batem com perfis esperados escritos à mão | `importador.py`, `fixtures/oraculos.json` | `python -B testes/importador.py` | Todos os cenários verdes |
 | Validador dos dados de referência (RF-17) | Formato, códigos e duplicatas de `js/horarios.js` e `js/guia.js` | `referencia_casos.py`, `referencia.py`, `fixtures/excecoes-referencia.json` | "Validar os dados de referência" | Todos os casos verdes |
@@ -114,6 +114,17 @@ Carrega `js/progresso.js`, `js/conquistas.js` e os dados públicos do curso, e r
 registros, fontes de cada aprovação, aprovações registradas por você (formato, confirmação pelo SIGA, divergência,
 conflito, semestre ausente, equivalência e bloco de transferidas), requisitos, fase do curso nas fronteiras, um caso
 por selo e a previsão de formatura. Termina com "N/N casos OK" e código diferente de zero se algum falhar.
+
+As regras puras de `js/regras` (sem DOM, no mesmo padrão UMD de `js/progresso.js`) têm um teste cada:
+
+```powershell
+node testes/regras-equivalencias.js
+node testes/regras-planejamento.js
+node testes/regras-optativas.js
+node testes/regras-horarios-choques.js
+```
+
+Cada um imprime "N/N casos OK" e sai com código diferente de zero se algum caso falhar. A CI roda os cinco arquivos.
 
 ## Rodar a paridade do importador
 
