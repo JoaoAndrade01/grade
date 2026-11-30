@@ -34,7 +34,7 @@
  *    montaModelo()  junta currículo + catálogo + perfil (+ edições) num modelo M:
  *                   M.regs[código] = registros por período (status, nota, via)
  *    statusDe()     status efetivo de uma disciplina (pincel > perfil)
- *    totais()       créditos por grupo: ok / prev / plan / cur / anal
+ *    totais()       créditos por grupo: ok / prev / plan / cur / analise
  *    render()       desenha a barra geral e a tela ativa (render<Tela>())
  *    liga()         eventos (delegação no #painel, #detalhes e documento)
  *
@@ -604,8 +604,8 @@
 
   function totais(extensao = resumoExtensao()) {
     const t = {};
-    // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · anal = pedido em análise
-    for (const k in CATS) t[k] = { total: 0, ok: 0, prev: 0, plan: 0, cur: 0, anal: 0 };
+    // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · analise = pedido em análise
+    for (const k in CATS) t[k] = { total: 0, ok: 0, prev: 0, plan: 0, cur: 0, analise: 0 };
     M.grade.forEach((c) => { if (t[c.category]) t[c.category].total += c.credits; });
     new Set([...Object.keys(M.regs), ...Object.keys(marcacoes), ...Object.keys(M.pendEq)]).forEach((code) => {
       if (M.consumidas.has(code) || M.origensDispensa.has(code)) return;
@@ -613,7 +613,7 @@
       const T = t[i.category], v = valorCat(i), s = statusDe(code);
       if (i.category == 5 && s === "aprovado") return; // tratado por ocorrência
       if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
-      else if (s === "analise") T.anal += v;
+      else if (s === "analise") T.analise += v;
       if (s === "cursando") T.cur += v;
     });
     t[5].ok = extensao.confirmadas.reduce((soma, a) => soma + a.horas, 0);
@@ -633,6 +633,12 @@
       if (i.category == 5 && s === "aprovado") return;
       (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s, f: FORCA[s] });
     });
+    // Pedida de pedido pendente: preenche o bloco depois das aprovadas, previstas e planejadas (PC-20).
+    Object.keys(M.pendEq).forEach((code) => {
+      if (M.curr[code] || M.consumidas.has(code) || statusDe(code) !== "analise") return;
+      const i = M.info(code); if (!i || i.category == 5) return;
+      (filas[i.category] = filas[i.category] || []).push({ code, name: i.name, v: valorCat(i), s: "analise", f: FORCA.analise });
+    });
     resumoExtensao().confirmadas.forEach((a) => {
       (filas[5] = filas[5] || []).push({ code: a.historico ? a.code : null, name: a.nome, v: a.horas, s: "aprovado", f: FORCA.aprovado });
     });
@@ -649,12 +655,12 @@
     M.grade.slice().sort((a, b) => a.semester - b.semester || a.idx - b.idx).forEach((c) => {
       if (c.code) return;
       const fila = filas[c.category] || [];
-      const f = { ok: 0, prev: 0, plan: 0, nomes: [] };
+      const f = { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
       let livre = c.credits;
       while (livre > 0 && fila.length) {
         const x = fila[0];
         const usa = Math.min(livre, x.v);
-        if (x.s === "aprovado") f.ok += usa; else if (x.s === "previsto") f.prev += usa; else f.plan += usa;
+        if (x.s === "aprovado") f.ok += usa; else if (x.s === "previsto") f.prev += usa; else if (x.s === "analise") f.analise += usa; else f.plan += usa;
         if (!x.usado) { f.nomes.push(x); x.usado = true; }
         x.v -= usa; livre -= usa;
         if (x.v <= 0) fila.shift();
@@ -797,7 +803,7 @@
       o.ri != null ? `data-reg="${o.ri}" data-status="${esc(o.status)}"${o.transferida ? " data-transferida" : ""}${o.declarada ? " data-declarada" : ""}` : "",
       o.idx != null ? `data-idx="${o.idx}"` : "",
       o.inerte ? "inert" : "",
-      o.fill ? `style="--ok:${o.fill.ok}%;--prev:${o.fill.prev}%;--plan:${o.fill.plan}%"` : "",
+      o.fill ? `style="--ok:${o.fill.ok}%;--prev:${o.fill.prev}%;--plan:${o.fill.plan}%;--fill-analise:${o.fill.analise ?? o.fill.plan}%;${o.fill.cores || ""}"` : "",
       `title="${esc(ROTULO[o.status] || "")}${o.titulo ? " · " + esc(o.titulo) : ""}${temAviso ? " — " + esc(o.aviso.join("; ")) : ""}"`,
     ].join(" ");
     const nota = o.nota != null && o.nota !== "" ? (typeof o.nota === "number" ? decimal(o.nota) : o.nota) : null;
@@ -857,33 +863,44 @@
 
   /**
    * Barra única de progresso (créditos dos grupos 1–4), nesta ordem: concluída · prevista · cursando · planejada ·
-   * não planejada. Cada trecho usa a cor da tag escolhida para o tipo ("Usar a cor desta tag na barra") ou a padrão.
+   * em análise (equivalência pedida) · não planejada. Prevista e Em análise só entram na legenda quando passam de zero. Cada trecho usa a cor da tag escolhida para o tipo ("Usar a cor desta tag na barra") ou a padrão.
    */
+  /** Cor da tag marcada com "Usar a cor desta tag na barra" para o tipo, ou null (usa a padrão). */
+  const corNaBarra = (status) => { const tg = tags.find((x) => x.barra && x.status === status); return tg ? tg.cor : null; };
+  /** Atributo style que troca a cor do estado (--st) pela da barra, para bolinhas e rótulos; vazio sem tag. */
+  const estiloCorNaBarra = (status) => { const c = corNaBarra(status); return c ? ` style="--st:${esc(c)}"` : ""; };
+  /** Fundo dos blocos genéricos com as mesmas cores da barra: tom da cor da tag sobre a superfície (PC-20). */
+  const coresDoPreenchimento = () => ["aprovado", "previsto", "planejado"].map((s) => {
+    const c = corNaBarra(s); return c ? `--fill-${s}:color-mix(in srgb, ${esc(c)} 35%, var(--surface));` : "";
+  }).join("");
+
   function renderBarraGeral() {
     const t = totais();
-    let total = 0, ok = 0, prev = 0, cur = 0, pl = 0;
+    let total = 0, ok = 0, prev = 0, cur = 0, pl = 0, analise = 0;
     ["1", "2", "3", "4"].forEach((k) => {
       const T = t[k]; if (!T.total) return;
       const a = Math.min(T.ok, T.total);
       const b = Math.min(T.prev, T.total - a);
       const c = Math.min(T.cur, T.total - a - b);
       const d = Math.min(Math.max(0, T.plan - T.cur), T.total - a - b - c);
-      total += T.total; ok += a; prev += b; cur += c; pl += d;
+      const e = Math.max(0, Math.min(T.analise, T.total - a - b - c - d));
+      total += T.total; ok += a; prev += b; cur += c; pl += d; analise += e;
     });
-    const resto = Math.max(0, total - ok - prev - cur - pl);
+    const resto = Math.max(0, total - ok - prev - cur - pl - analise);
     const pc = (v) => (total ? (v / total) * 100 : 0);
-    const cor = (status) => { const tg = tags.find((x) => x.barra && x.status === status); return tg ? `background:${esc(tg.cor)};` : ""; };
+    const cor = (status) => { const c = corNaBarra(status); return c ? `background:${esc(c)};` : ""; };
     const trechos = [["ok", ok, "Concluída", "aprovado"], ["prev", prev, "Prevista", "previsto"], ["cur", cur, "Cursando", "cursando"],
-      ["plan", pl, "Planejada", "planejado"], ["resto", resto, "Não planejada", null]];
+      ["plan", pl, "Planejada", "planejado"], ["analise", analise, "Em análise", null], ["resto", resto, "Não planejada", null]];
+    const naLegenda = trechos.filter(([cls, v]) => !(cls === "prev" || cls === "analise") || v > 0);
     const T5 = t[5];
     const mini = minimalista();
-    const numeros = `${trechos.map(([, v, nome]) => `${nome} ${pc(v).toFixed(0)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
+    const numeros = `${naLegenda.map(([, v, nome]) => `${nome} ${pc(v).toFixed(0)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
     // No Minimalista a linha de números some da tela, mas continua lida: a barra recebe foco (e toque) e diz os números.
     $("#barra-geral").innerHTML = `
       <div class="bg-barra"${mini ? ` tabindex="0" role="img" aria-label="Progresso geral: ${esc(numeros)}" title="Toque ou foque para ver os números"` : ""}>${trechos.map(([cls, v, nome, st]) =>
         `<span class="seg-${cls}" style="width:${pc(v)}%;${st ? cor(st) : ""}" title="${nome}: ${fmt(v)} cr (${pc(v).toFixed(0)}%)"></span>`).join("")}</div>
       <div class="bg-legenda"${mini ? ' aria-hidden="true"' : ""}>
-        ${trechos.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
+        ${naLegenda.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
         <span class="bg-total">${fmt(ok)} de ${fmt(total)} cr${T5.total ? ` · Extensão/ACE ${fmt(T5.ok)}/${fmt(T5.total)} h${T5.aConfirmar ? ` ${textoAConfirmar(T5)}` : ""}` : ""}</span>
         ${mini ? "" : `<button type="button" class="link" id="bg-detalhes">${progressoAberto ? `ocultar detalhes ${icone("seta-cima", 14)}` : `detalhes ${icone("seta-baixo", 14)}`}</button>`}
       </div>`;
@@ -998,6 +1015,7 @@
   function renderGrade() {
     const n = window.semesters || Math.max(...M.grade.map((c) => c.semester));
     const fill = preenchimentoBlocos();
+    const coresFill = coresDoPreenchimento();
     const aConfirmarACE = resumoExtensao().aConfirmar;
     let html = "";
     for (let s = 1; s <= n; s++) {
@@ -1006,19 +1024,19 @@
       const foco = focoAtivo();
       const cards = cs.map((c) => {
         if (!c.code) {
-          const f = fill[c.idx] || { ok: 0, prev: 0, plan: 0, nomes: [] };
+          const f = fill[c.idx] || { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
           const feito = f.ok + f.prev, tudo = feito + f.plan;
           if (feito >= c.credits) feitos++;
-          const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : tudo > 0 ? "planejado" : "pendente";
-          const nomes = f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}">${esc(x.name)}</span>`).join("")
+          const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : f.analise ? "analise" : tudo > 0 ? "planejado" : "pendente";
+          const nomes = f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}"${estiloCorNaBarra(x.s)}>${esc(x.name)}</span>`).join("")
             + (f.nomes.length > 4 ? `<span class="mini">+${f.nomes.length - 4}</span>` : "");
           const pc = (v) => (v / c.credits) * 100;
           if (foco && st === "aprovado") return "";      // Foco: o concluído some (previstas ficam)
           visiveis++;
           return card({
             idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: seletorECI, semIcone: modoClassico || !exibir.situacao, semMeta: modoClassico,
-            meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
-            sub: modoClassico ? "" : nomes, fill: modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo) },
+            meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""}${f.analise ? ` (+${fmt(f.analise)} em análise)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
+            sub: modoClassico ? "" : nomes, fill: modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo), analise: pc(tudo + f.analise), cores: coresFill },
           });
         }
         if (concluido(statusDe(c.code))) feitos++;
@@ -1129,11 +1147,29 @@
       meta: metaDe(c.code, c.credits, c.category), sub: `recomendada no ${c.semester}º período`,
     })).join("");
     for (const k of ["2", "4", "3", "5"]) {
-      const T = tot[k]; const resta = T.total - T.ok - T.prev - T.plan;
+      // A pedida de um pedido pendente sai do "sem período": fica na coluna "Pedidos de equivalência" (PC-20).
+      const T = tot[k]; const resta = T.total - T.ok - T.prev - T.plan - T.analise;
       if (resta > 0) cards += card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
     }
+    html += colunaPedidos();
     html += coluna("A alocar", `<span class="chip chip-alerta">${falta.length} disciplinas</span>`, cards, "col-alocar");
     return html;
+  }
+
+  /** Coluna "Pedidos de equivalência": um cartão por pedida "a pedir"/"em análise"; some quando não há nenhuma (PC-20). */
+  function colunaPedidos() {
+    const pedidas = Object.keys(M.pendEq).filter((code) => statusDe(code) === "analise" && M.info(code)).sort();
+    if (!pedidas.length) return "";
+    let cr = 0;
+    const cards = pedidas.map((code) => {
+      const e = M.pendEq[code], i = M.info(code), v = valorCat(i);
+      if (i.category != 5) cr += v;
+      return card({ code, name: i.name, cat: i.category, status: "analise",
+        meta: metaDe(code, v, i.category) + (CATS[i.category] ? ` · ${CATS[i.category].nome}` : ""),
+        sub: `${esc(e.status || "a pedir")} · com ${cursadasDe(e).map((c) => esc(c.code)).join(" + ")}` });
+    }).join("");
+    const n = pedidas.length;
+    return coluna("Pedidos de equivalência", `<span class="chip chip-analise">${n} ${n === 1 ? "pedido" : "pedidos"}</span>${cr ? `<span class="chip chip-analise">${fmt(cr)} cr em análise</span>` : ""}`, cards, "col-pedidos");
   }
 
   // ---------- Vista: Optativas ----------
@@ -1230,7 +1266,7 @@
         <button type="button" class="chip chip-btn${!filtros.prefixo ? " on" : ""}" data-fprefixo="">todas</button>
         ${prefixos.map((p) => `<button type="button" class="chip chip-btn${filtros.prefixo === p ? " on" : ""}" data-fprefixo="${p}">${p}</button>`).join("")}
       </div>
-      <p class="resumo-opt"><b>${CATS[filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan))} sem período ${resumoPlan}
+      <p class="resumo-opt"><b>${CATS[filtros.grupo].nome}:</b> ${fmt(T.ok)}${T.prev ? ` +${fmt(T.prev)} previstos` : ""} de ${fmt(T.total)} ${CATS[filtros.grupo].un} · faltam ${fmt(Math.max(0, T.total - T.ok - T.prev - T.plan - T.analise))} sem período${T.analise ? ` · ${fmt(T.analise)} ${CATS[filtros.grupo].un} em análise` : ""} ${resumoPlan}
         <span class="dica">${itens.length} de ${lista.length} disciplinas</span></p>
       ${futuros.length ? "" : `<p class="dica">Crie um período planejado (na aba Cronograma) para poder planejar optativas.</p>`}
       <div class="opt-grid">${cards || `<p class="vazio">Nenhuma disciplina com esses filtros.</p>`}</div>
@@ -1381,7 +1417,7 @@
     const livreDepois = livreHoje - reservado;
     const cenario = (k) => {
       const T = tot[k];
-      const depois = T.ok + T.prev + T.anal;
+      const depois = T.ok + T.prev + T.analise;
       const falta = Math.max(0, T.total - depois);
       const sobra = depois + T.plan - T.total;
       return { T, depois, falta, faltaSemPlano: Math.max(0, falta - T.plan), sobra };
@@ -1398,9 +1434,9 @@
     const contas = `<section class="sec">
       <h2>Contas automáticas</h2>
       <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Contas automáticas (tabela)"><table class="tabela contas"><thead><tr><th>Grupo</th><th>Hoje</th><th>Pedidos pendentes</th><th>Se tudo for deferido</th><th>Situação</th></tr></thead><tbody>
-        ${linhaConta("Optativas", op.T.ok + op.T.prev, op.T.anal, op.depois, op.T.total, "cr",
+        ${linhaConta("Optativas", op.T.ok + op.T.prev, op.T.analise, op.depois, op.T.total, "cr",
           op.falta ? `faltam ${fmt(op.falta)} cr · planejados ${fmt(op.T.plan)} cr → ${op.faltaSemPlano ? `<span class="alerta">ainda faltam ${fmt(op.faltaSemPlano)} cr sem período</span>` : `<span class="ok">fecha ✓</span>`}` : `<span class="ok">completo ✓</span>`)}
-        ${linhaConta("Humanas", hu.T.ok + hu.T.prev, hu.T.anal, hu.depois, hu.T.total, "cr",
+        ${linhaConta("Humanas", hu.T.ok + hu.T.prev, hu.T.analise, hu.depois, hu.T.total, "cr",
           hu.falta ? `faltam ${fmt(hu.falta)} cr${hu.faltaSemPlano ? ` · <span class="alerta">${fmt(hu.faltaSemPlano)} cr sem período</span>` : ` · <span class="ok">fecha com o planejado ✓</span>`}` : `<span class="ok">completo ✓</span>`)}
         ${linhaConta("Livre escolha", livreHoje, reservado ? -reservado : 0, livreDepois, livreExig, "cr",
           livreDepois >= livreExig ? `<span class="ok">sobram ${fmt(livreDepois - livreExig)} cr acima do exigido ✓</span>` : `<span class="alerta">ficaria ${fmt(livreExig - livreDepois)} cr abaixo do exigido</span>`)}
@@ -1520,7 +1556,7 @@
 
   function necessidades() {
     const t = totais(), need = {};
-    for (const k in t) need[k] = Math.max(0, t[k].total - t[k].ok - t[k].prev - t[k].plan);
+    for (const k in t) need[k] = Math.max(0, t[k].total - t[k].ok - t[k].prev - t[k].plan - t[k].analise);
     return need;
   }
 
@@ -1589,7 +1625,7 @@
       const pars = paridadesOferta(c.code);
       return `<li><b>${esc(c.code)}</b> ${esc(c.name)} <small>${pars.length ? `turma em ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" e ")}` : "sem horário fixo"}</small></li>`;
     }).join("") + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
-      `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].anal ? ` (${fmt(tot[k].anal)} em análise por equivalência)` : ""}</li>`).join("");
+      `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].analise ? ` · fora ${fmt(tot[k].analise)} em análise por equivalência` : ""}</li>`).join("");
 
     // sugestões (com busca por horário)
     let cands = candidatos(p);
@@ -1778,12 +1814,12 @@
       if (!T.total) return "";
       const p = (v) => Math.max(0, Math.min(100, (v / T.total) * 100));
       const pOk = p(T.ok), pPrev = Math.min(100 - pOk, p(T.prev)), pPlan = Math.min(100 - pOk - pPrev, p(T.plan));
-      const pAnal = Math.min(100 - pOk - pPrev - pPlan, p(T.anal));
+      const pAnalise = Math.min(100 - pOk - pPrev - pPlan, p(T.analise));
       const falta = Math.max(0, T.total - T.ok - T.prev);
       return `<div class="prog cat-${k}">
         <div class="prog-topo"><span>${c.nome}${k === "3" ? botaoInfoLivre() : ""}</span><b>${fmt(T.ok)}${T.prev ? `<i> +${fmt(T.prev)}</i>` : ""} / ${fmt(T.total)} ${c.un}</b></div>
-        <div class="barra"><span class="b-ok" style="width:${pOk}%"></span><span class="b-prev" style="width:${pPrev}%"></span><span class="b-plan" style="width:${pPlan}%"></span><span class="b-anal" style="width:${pAnal}%"></span></div>
-        <small>${falta ? `faltam ${fmt(falta)} ${c.un}${T.plan ? ` · ${fmt(Math.min(T.plan, falta))} planejados` : ""}${T.anal ? ` · ${fmt(T.anal)} em análise` : ""}` : "completo ✓"}${T.aConfirmar ? ` · ${textoAConfirmar(T)} (possível duplicidade)` : ""}</small>
+        <div class="barra"><span class="b-ok" style="width:${pOk}%"></span><span class="b-prev" style="width:${pPrev}%"></span><span class="b-plan" style="width:${pPlan}%"></span><span class="b-analise" style="width:${pAnalise}%"></span></div>
+        <small>${falta ? `faltam ${fmt(falta)} ${c.un}${T.plan ? ` · ${fmt(Math.min(T.plan, falta))} planejados` : ""}${T.analise ? ` · ${fmt(T.analise)} em análise` : ""}` : "completo ✓"}${T.aConfirmar ? ` · ${textoAConfirmar(T)} (possível duplicidade)` : ""}</small>
         ${k === "3" ? htmlInfoLivre(t) : ""}
       </div>`;
     }).join("")
@@ -2375,7 +2411,7 @@
   function linhaCurso(code, requisito = false) {
     const i = M.info(code), s = statusDe(code);
     const origem = requisito && aprovacaoManual(code) ? " por marcação manual (pincel)" : "";
-    return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
+    return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"${estiloCorNaBarra(s)}></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
   }
 
   function abreDetalhes(alvo) {
@@ -2406,7 +2442,7 @@
         <h3>${esc(i.name)}</h3>
         ${oc ? `<p class="det-ocorrencia s-${oc.status}"><b>${esc(alvo.declarada && !oc.semestreDeclarado ? "Sem semestre" : alvo.periodo)}</b>: ${ROTULO[oc.status]} · ${oc.origem === "declarado" ? ORIGEM_DECL : "perfil"}${oc.nota != null ? ` · nota ${esc(oc.nota)}` : ""}${blocoOc ? ` (transferida, ${esc(blocoOc)})` : ""}</p>` : ""}
         <p class="det-meta">${esc(metaDe(code, valorCat(i), i.category))}${i.workload ? ` · ${i.workload} h` : ""} · ${esc(fonte)}</p>
-        <p class="det-status s-${s}"><i class="dot s-${s}"></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
+        <p class="det-status s-${s}"${estiloCorNaBarra(s)}><i class="dot s-${s}"${estiloCorNaBarra(s)}></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
           : Object.prototype.hasOwnProperty.call(marcacoes, code) ? " (marcada com o pincel)" : s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : ""}</p>
         ${htmlDeclarada(code)}
         ${(() => {

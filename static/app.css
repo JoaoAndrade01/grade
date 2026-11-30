@@ -133,11 +133,14 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .col-atual { border-color: var(--cursando); background: color-mix(in srgb, var(--cursando) 8%, var(--surface-2)); }
 .col-planejado { background: color-mix(in srgb, var(--planejado) 6%, var(--surface-2)); border: 1px dashed color-mix(in srgb, var(--planejado) 45%, transparent); }
 .col-alocar { border: 1px dashed var(--border); background: transparent; }
+/* PC-20: pedidos "a pedir"/"em análise", antes de "A alocar". */
+.col-pedidos { border: 1px dashed var(--analise); background: color-mix(in srgb, var(--analise-bg) 55%, transparent); }
 .col-topo { padding: 2px 4px 8px; }
 .col-topo h2 { font-size: 14px; margin: 0 0 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
 .chip-ok { color: var(--aprovado-txt); border-color: currentColor; }
+.chip-analise { border-color: var(--analise); color: var(--analise); }
 .chip-atual { color: var(--cursando); border-color: currentColor; font-weight: 600; }
 .chip-plan { color: var(--planejado); border-color: currentColor; }
 .chip-alerta { color: var(--dep); border-color: currentColor; }
@@ -193,8 +196,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 /* blocos genéricos parcialmente cumpridos */
 .card[style*="--ok"] {
   background:
-    linear-gradient(90deg, var(--aprovado-bg) 0 var(--ok), transparent var(--ok)),
-    linear-gradient(90deg, transparent 0 var(--ok), var(--previsto-bg) var(--ok) var(--prev), transparent var(--prev)),
+    linear-gradient(90deg, var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok), transparent var(--ok)),
+    linear-gradient(90deg, transparent 0 var(--ok), var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev), transparent var(--prev)),
     var(--surface);
 }
 
@@ -238,6 +241,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .detalhes h4 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .det-meta { color: var(--muted); margin: 0; font-size: 13px; }
 .det-status { margin: 10px 0 0; font-weight: 600; color: var(--st); }
+/* Cor da tag na barra (PC-20): o texto mistura a cor escolhida com a do texto, para manter o contraste nos dois temas. */
+.det-status[style*="--st"] { color: color-mix(in srgb, var(--st) 50%, var(--text)); }
 .det-ocorrencia { margin: 4px 0 6px; font-weight: 600; color: var(--text); }
 .fechar { font: inherit; font-size: 22px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .cat-pill { font-size: 11px; font-weight: 600; color: var(--accent); border: 1px solid currentColor; padding: 1px 8px; border-radius: 99px; }
@@ -264,10 +269,21 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .card[style*="--plan"] {
   background:
     linear-gradient(90deg,
-      var(--aprovado-bg) 0 var(--ok),
-      var(--previsto-bg) var(--ok) var(--prev),
-      var(--planejado-bg) var(--prev) var(--plan),
+      var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok),
+      var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev),
+      var(--fill-planejado, var(--planejado-bg)) var(--prev) var(--plan),
       var(--surface) var(--plan));
+}
+/* PC-20: o trecho em análise (de --plan a --fill-analise) fica transparente na camada lisa e mostra as listras de baixo. */
+.card.bloco.s-analise[style*="--plan"] {
+  background:
+    linear-gradient(90deg,
+      var(--fill-aprovado, var(--aprovado-bg)) 0 var(--ok),
+      var(--fill-previsto, var(--previsto-bg)) var(--ok) var(--prev),
+      var(--fill-planejado, var(--planejado-bg)) var(--prev) var(--plan),
+      transparent var(--plan) var(--fill-analise),
+      var(--surface) var(--fill-analise)),
+    repeating-linear-gradient(135deg, var(--analise-bg) 0 7px, color-mix(in srgb, var(--analise) 14%, var(--analise-bg)) 7px 14px);
 }
 .card.bloco .sub { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
 .mini {
@@ -386,7 +402,7 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 /* ---------- v2.3: equivalências, extensão, planejamento, ativas ---------- */
 .s-analise { --st: var(--analise); --st-bg: var(--analise-bg); }
 .card.s-analise, .opt.s-analise { border-style: dashed; }
-.barra .b-anal { background: repeating-linear-gradient(45deg, var(--analise) 0 3px, transparent 3px 6px); opacity: .8; }
+.barra .b-analise { background: repeating-linear-gradient(45deg, var(--analise) 0 3px, transparent 3px 6px); opacity: .8; }
 
 .selo { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 99px; vertical-align: 1px; border: 1px solid currentColor; }
 .selo.ativa { color: var(--aprovado-txt); }
@@ -472,6 +488,7 @@ small.alerta, .alerta { color: var(--dep); }
 .seg-prev { background: repeating-linear-gradient(135deg, var(--aprovado) 0 4px, color-mix(in srgb, var(--aprovado) 50%, var(--surface)) 4px 7px); }
 .seg-cur { background: var(--cursando); }
 .seg-plan { background: var(--planejado); }
+.seg-analise { background: repeating-linear-gradient(45deg, var(--analise) 0 3px, color-mix(in srgb, var(--analise) 35%, var(--surface)) 3px 6px); }
 .seg-resto { background: transparent; }
 .bg-legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
 .bg-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
@@ -558,8 +575,13 @@ small.alerta, .alerta { color: var(--dep); }
   .vista-grade .card { min-height: clamp(40px, calc((100vh - 250px) / 8.6), 66px); padding: 4px 6px; }
   .vista-grade .card .nome { font-size: clamp(10px, .78vw, 13px); line-height: 1.2; }
   .vista-grade .card .meta, .vista-grade .card .sub { font-size: clamp(9px, .62vw, 11px); }
-  .vista-grade .card.bloco { background: var(--surface); border: 1.5px dashed var(--border); text-align: center; align-items: center; justify-content: center; }
+  /* Bloco genérico: preenchido pela porcentagem (aprovada, prevista, planejada e em análise; ver .card[style*="--plan"]).
+     Sem nada, fica neutro (PC-20). */
+  .vista-grade .card.bloco { border: 1.5px dashed var(--border); text-align: center; align-items: center; justify-content: center; }
+  .vista-grade .card.bloco.s-pendente { background: var(--surface); }
+  .vista-grade .card.bloco:not(.s-pendente) { border-color: color-mix(in srgb, var(--st) 55%, transparent); }
   .vista-grade .card.bloco::before { display: none; }
+  .vista-grade .card.bloco.s-analise { border-color: var(--analise); }
 }
 
 /* paleta flutuante */

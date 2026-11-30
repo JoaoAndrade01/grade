@@ -71,8 +71,13 @@ novas são PC-15 a PC-19 ([DECISOES.md](DECISOES.md)).
 
 ### Depois da publicação
 
-Só documentação; o app continua o da tag `v2.1.0`.
+Ainda sem versão nova; a publicada continua a da tag `v2.1.0`.
 
+- **Pedidos de equivalência no plano.** Uma pedida "a pedir" ou "em análise" agora aparece no estado Equivalência
+  pedida: numa coluna nova da Linha do tempo, "Pedidos de equivalência" (some quando não há pedido), no bloco genérico
+  da Grade e num trecho "Em análise" da barra do topo. Ela sai do "faltam N cr sem período" e de "Não planejada", sem
+  virar Planejada. Na legenda da barra, "Prevista" e "Em análise" só aparecem quando passam de zero (PC-20). O kit de
+  interface passa a 158 cenários por `file://` e 159 por HTTP.
 - **Página de funcionalidades.** [`funcionalidades.html`](../funcionalidades.html) mostra as principais funções em
   clipes curtos, com dados fictícios. É uma página à parte: não lê nem grava o armazenamento do navegador.
 - **Registro da verificação.** O resultado do candidato da v2.1.0 (`f3c78f5`) está no

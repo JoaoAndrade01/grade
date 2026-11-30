@@ -695,7 +695,7 @@ def t_timeline_bloco_vazio(b):
     ctx, pg = abre(b, perfil=todas, nome="timeline-bloco-vazio", relogio=RELOGIO)
     completo(pg, "timeline")
     cols = titulos(pg)
-    observado["colunas"] = [c[0] for c in cols if c[0] != "A alocar"]
+    observado["colunas"] = [c[0] for c in cols if c[0] not in ("Pedidos de equivalência", "A alocar")]
     observado["requisito"] = any("Requisito MAC128" in x for x in pg.evaluate("GradeInterativa.avisos('MAC238', '2026/2')"))
     observado["aviso-card"] = "Requisito MAC128" in (pg.locator('.card[data-code="MAC238"]').first.get_attribute("title") or "")
     foto(pg, "timeline-bloco-vazio")
@@ -1487,6 +1487,76 @@ def t_rf08_notas_credito(b):
         assert ("mais de 5 anos" in pg.locator('.pedidos tr[class^="eq-"]').first.inner_text()) == esperado
         ctx.close()
 
+@caso("RF-10 (10i): pedido pendente vai à coluna 'Pedidos de equivalência', preenche o bloco da Grade e o trecho 'Em análise' da barra; sem pedido, nada disso aparece")
+def t_timeline_pedido_pendente(b):
+    XYZ102 = {"code": "XYZ102", "name": "Origem fictícia 2", "credits": 2, "category": 3}
+    perfil = {"periodos": [{"nome": "2026/1", "disciplinas": [dict(XYZ101), dict(XYZ102), {"code": "EEI206", "nota": 8}]}],
+              "equivalencias": [{"cursadas": ["XYZ101"], "pedida": "COC602", "status": "a pedir"},
+                                {"cursadas": ["XYZ102"], "pedida": "EEI202", "status": "em análise"}]}
+    def legenda(pg): return pg.locator("#barra-geral .bg-legenda").inner_text()
+    ctx, pg = abre(b, perfil=perfil, nome="rf10-pedido-pendente", relogio=RELOGIO)
+    completo(pg, "timeline")
+    t = pg.evaluate("GradeInterativa.totais()")
+    titulos = pg.evaluate("() => [...document.querySelectorAll('#painel .coluna h2')].map((h) => h.textContent)")
+    coluna = pg.locator("#painel .col-pedidos")
+    cartoes = coluna.locator(".card.s-analise")
+    observado = {"analise": (t["2"]["analise"], t["4"]["analise"]), "ordem": titulos[-2:],
+                 "cartoes": sorted(cartoes.nth(i).get_attribute("data-code") for i in range(cartoes.count())),
+                 "rotulo": all("Equivalência pedida" in (cartoes.nth(i).get_attribute("title") or "") for i in range(cartoes.count())),
+                 "sub": "a pedir · com XYZ101" in coluna.locator('.card[data-code="COC602"]').inner_text(),
+                 "chips": coluna.locator(".col-topo .chips .chip").all_inner_texts(),
+                 "alocar-sem-analise": pg.locator("#painel .col-alocar .card.s-analise").count() == 0}
+    faltam = pg.locator("#painel .col-alocar .card.resumo.s-pendente").all_inner_texts()
+    for k, nome, analise in (("2", "Optativas", 5), ("4", "Humanas", 2)):
+        T = t[k]; resta = T["total"] - T["ok"] - T["prev"] - T["plan"] - analise
+        observado[nome] = any(nome in c and f"faltam {resta} cr sem período" in c for c in faltam) if resta > 0 else not any(nome in c for c in faltam)
+    observado["pedida-fora-dos-periodos"] = pg.locator('#painel .coluna:not(.col-pedidos) .card[data-code="COC602"]').count() == 0
+    segs = dict(pg.evaluate("() => [...document.querySelectorAll('#barra-geral .bg-barra > span')].map((s) => [s.className, parseFloat(s.style.width)])"))
+    total = sum(t[k]["total"] for k in "1234")
+    observado["barra"] = abs(segs.get("seg-analise", 0) - 7 / total * 100) < 0.01
+    observado["legenda"] = ("Em análise" in legenda(pg), "Prevista" in legenda(pg))
+    foto(pg, "rf10-pedido-pendente")
+    completo(pg, "grade")
+    blocos = pg.locator("#painel .card.bloco.s-analise").all_inner_texts()
+    observado["grade"] = (any("Mineração de Dados" in x and "(+5 em análise)" in x for x in blocos),
+                          any("Humanidades e Ciencias Sociais" in x and "(+2 em análise)" in x for x in blocos))
+    # Bloco pintado pela porcentagem: 5 de 8 cr em análise vão até 62,5%; o trecho em análise tem as listras.
+    estilos = pg.evaluate("() => [...document.querySelectorAll('#painel .card.bloco.s-analise')].map((c) => c.getAttribute('style') || '')")
+    observado["grade-proporcional"] = any("--plan:0%;--fill-analise:62.5%" in s for s in estilos)
+    fundo = lambda sel: pg.evaluate("s => { const c = document.querySelector(s); return c ? getComputedStyle(c).backgroundImage : ''; }", sel)
+    observado["cores-bloco"] = ("repeating-linear-gradient" in fundo("#painel .card.bloco.s-analise"),
+                                "linear-gradient" in fundo("#painel .card.bloco.s-aprovado"))
+    completo(pg, "optativas")
+    resumo = pg.locator(".resumo-opt").inner_text()
+    T = t["2"]
+    observado["resumo-opt"] = f"faltam {T['total'] - T['ok'] - T['prev'] - T['plan'] - 5} sem período" in resumo and "5 cr em análise" in resumo
+    ctx.close()
+    # Tag "Cursada" com a cor na barra: o trecho aprovado do bloco usa a mesma cor da barra; sem tag, a padrão.
+    roxo = {"id": "cursada", "nome": "Cursada", "cor": "#9333ea", "status": "aprovado", "barra": True}
+    ctx, pg = abre(b, perfil=perfil, extra={"tags": [roxo]}, nome="rf10-cor-da-barra", relogio=RELOGIO)
+    completo(pg, "grade")
+    estilo = pg.locator("#painel .card.bloco.s-aprovado").first.get_attribute("style") or ""
+    bloco = pg.locator("#painel .card.bloco.s-aprovado").first
+    mini = bloco.locator(".mini.s-aprovado").first.get_attribute("style") or ""
+    bloco.click(); expect(pg.locator("#detalhes")).to_be_visible()
+    bolinha = pg.locator("#detalhes .lista .dot.s-aprovado").first.get_attribute("style") or ""
+    pg.locator("#detalhes .lista [data-ir]").first.click()                                       # detalhe da disciplina aprovada
+    expect(pg.locator("#detalhes .det-status")).to_be_visible()
+    status = pg.locator("#detalhes .det-status").get_attribute("style") or ""
+    observado["cor-da-barra"] = ("--fill-aprovado:color-mix(in srgb, #9333ea 35%" in estilo, "--fill-planejado" in estilo,
+                                 "--st:#9333ea" in mini, "--st:#9333ea" in bolinha, "--st:#9333ea" in status)
+    ctx.close()
+    # Controle: o mesmo perfil sem pedidos não mostra a coluna, o trecho "Em análise" nem "Prevista" na legenda.
+    ctx, pg = abre(b, perfil={**perfil, "equivalencias": []}, nome="rf10-sem-pedido", relogio=RELOGIO)
+    completo(pg, "timeline")
+    observado["sem-pedido"] = (pg.locator("#painel .col-pedidos").count(), "Em análise" in legenda(pg), "Prevista" in legenda(pg))
+    ctx.close()
+    assert observado == {"analise": (5, 2), "ordem": ["Pedidos de equivalência", "A alocar"], "cartoes": ["COC602", "EEI202"],
+                         "rotulo": True, "sub": True, "chips": ["2 pedidos", "7 cr em análise"], "alocar-sem-analise": True,
+                         "Optativas": True, "Humanas": True, "pedida-fora-dos-periodos": True, "barra": True,
+                         "legenda": (True, False), "grade": (True, True), "grade-proporcional": True, "cores-bloco": (True, True), "resumo-opt": True,
+                         "sem-pedido": (0, False, False), "cor-da-barra": (True, False, True, True, True)}, observado
+
 @caso("RF-08 (08e, 08f): nota de RA-19 só no período atual deduzido, na prévia e na linha do tempo")
 def t_rf08_periodo_atual(b):
     ctx, pg = abre(b, nome="rf08-ra19-deduzido")
@@ -2063,14 +2133,14 @@ def t_barra_quatro_trechos(b):
         {"nome": "2027/1", "planejado": True, "disciplinas": ["MAC238", "EEL280"]}]}
     ctx, pg = abre(b, perfil=perfil, nome="barra-quatro")
     segs = pg.evaluate("""() => [...document.querySelectorAll('#barra-geral .bg-barra > span')].map((s) => [s.className, parseFloat(s.style.width)])""")
-    assert [s[0] for s in segs] == ["seg-ok", "seg-prev", "seg-cur", "seg-plan", "seg-resto"], segs
+    assert [s[0] for s in segs] == ["seg-ok", "seg-prev", "seg-cur", "seg-plan", "seg-analise", "seg-resto"], segs
     t = pg.evaluate("GradeInterativa.totais()")
     total = sum(t[k]["total"] for k in "1234")
     pc = lambda v: v / total * 100
     ok = sum(t[k]["ok"] for k in "1234"); prev = sum(t[k]["prev"] for k in "1234"); cur = sum(t[k]["cur"] for k in "1234")
     plan = sum(t[k]["plan"] - t[k]["cur"] for k in "1234")
     assert (ok, prev, cur, plan) == (11, 4, 4, 9), (ok, prev, cur, plan)    # MAC118 6 + COS110 5; MAC128 4; FIT112 4; MAC238 4 + EEL280 5
-    for (cls, w), v in zip(segs, (ok, prev, cur, plan)):
+    for (cls, w), v in zip(segs, (ok, prev, cur, plan, 0)):
         assert abs(w - pc(v)) < 0.01, (cls, w, pc(v))
     assert abs(sum(w for _, w in segs) - 100) < 0.01, segs
     padrao = pg.evaluate("getComputedStyle(document.querySelector('#barra-geral .seg-ok')).backgroundColor")
@@ -2489,7 +2559,7 @@ CASOS = [
     t_cr04_reingresso, t_cr04_ordem_dos_arquivos, t_cr04_escolha_sem_datas, t_pc05_datas_ausentes, t_cr04_troca_recalcula_planos, t_cr04_ace_duas_ocorrencias, t_cr04_controles, t_pc05_perfil_antigo_duvida, t_cr04_papel, t_cr04_fronteira,
     t_cr02_pedidos, t_cr02_duas_dispensas, t_cr02_dispensa_unica, t_cr02_alvo_fora_do_catalogo,
     t_d02_dois_numeros, t_pedidos_sem_total_e_sem_check, t_d02_ausente_e_vazia, t_d02_outros_grupos, t_d02_importacao,
-    t_rf08_faixa, t_sobre, t_detalhamento_info, t_rf08_notas_credito, t_rf08_periodo_atual, t_rf08_deduzido_regras, t_rf08_oferta, t_rf08_rodape, t_versao_antiga, t_rf08_ace,
+    t_rf08_faixa, t_sobre, t_detalhamento_info, t_rf08_notas_credito, t_timeline_pedido_pendente, t_rf08_periodo_atual, t_rf08_deduzido_regras, t_rf08_oferta, t_rf08_rodape, t_versao_antiga, t_rf08_ace,
     t_abas_legendas, t_pc02_manual_credito, t_pc03_manual_requisito,
     t_d01_carga, t_d01_conteudo,
     t_regressao, t_a11y,
