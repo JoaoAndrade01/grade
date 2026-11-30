@@ -81,8 +81,7 @@ dos períodos, declaradas, ACE e edições do plano, com pedidos encadeados, cic
 mesma origem, dois blocos de transferidos e itens que convergem para o mesmo código; ficam de fora, por limitação
 conhecida de PC-14, a cadeia com a equivalência do meio confirmada pelo SIGA e o pedido que usa a própria pedida).
 
-**Lacunas conhecidas** (também marcadas na matriz): os casos 11a–11d (resultado dos filtros e do guia nas
-optativas) e o 06n (atividade em curso desconhecida) **não têm teste automatizado**; os casos 12c a 12e e 14e a 14g
+**Lacunas conhecidas** (também marcadas na matriz): os casos 12c a 12e e 14e a 14g
 têm teste só em parte; a navegação por leitor de tela, o Safari no Mac e o iPhone real não são cobertos. O teste de
 sentinelas de privacidade (RNF-01) cobre o armazenamento e a página (`t_siga`) e a restrição das requisições à origem
 (`testes/auditoria.py`); a conferência do arquivo exportado e a medida de desempenho (RNF-10) foram feitas por sonda
@@ -159,7 +158,7 @@ parte dele) ou *sem teste* (conferir na integração).
 | H7 | RF-06 | 06k | `t_cr04_troca_recalcula_planos`, `t_previa_confirmacao` | `avaliaImportacao` | direta (arquivo baixado: conferir) |
 | H7 | RF-06 | 06l | `t_cr04_ordem_dos_arquivos`; oráculos `prazo-ordem-*` | `montarPerfil` | direta |
 | H7, H8 | RF-06 | 06m | `t_cr04_ace_duas_ocorrencias`; oráculos `ace-*` | `montarPerfil`, `totais` | direta |
-| H2 | RF-06 | 06n | sem teste dirigido | `gerar_perfil.py`, `lerBOA` | sem teste |
+| H2 | RF-06 | 06n | `t_06n_ncc_desconhecida` | `gerar_perfil.py`, `lerBOA` | direta |
 | H7 | RF-06 | perfil antigo em dúvida | `t_pc05_perfil_antigo_duvida` | `analisaPedido` | direta |
 | H4 | [RF-07](REQUISITOS.md#rf-07--aviso-de-oferta-e-horários-de-referência-ra-20) | 07a–07e | `t_oferta`, `t_rf08_oferta` | `avisoOferta`, `CICLO_BASICO` | direta |
 | H10 | [RF-08](REQUISITOS.md#rf-08--aviso-de-que-a-grade-não-é-oficial-versão-e-relato-d-06) | 08a, 08b | `t_rf08_faixa` (aviso no rodapé, D-09) | `index.html`, `static/app.css` | direta |
@@ -178,7 +177,7 @@ parte dele) ou *sem teste* (conferir na integração).
 | H4 | RF-10 | 10f | `t_periodo_janela` | `abreDialogoPeriodo`, `criaPeriodo` | direta |
 | H4 | RF-10 | 10g | `t_timeline_detalhes_e_clique` | `desenha`, clique dos cartões | direta |
 | H4, H7 | RF-10 | 10h | `t_timeline_transferidas`, `t_timeline_bloco_vazio`, `t_timeline_transferida_origem` | `colunasTimeline`, `renderTimeline` | direta |
-| H9 | [RF-11](REQUISITOS.md#rf-11--optativas-guia-e-oferta-h9) | 11a–11d | sem teste do resultado dos filtros e do guia (`t_regressao` cobre busca e foco; `t_b2_foco_filtros` cobre o foco ao filtrar) | `candidatos`, `js/horarios.js`, `js/guia.js` | sem teste |
+| H9 | [RF-11](REQUISITOS.md#rf-11--optativas-guia-e-oferta-h9) | 11a–11d | `t_rf11_so_liberadas`, `t_rf11_so_as_que_cabem`, `t_rf11_guia`, `t_rf11_sem_horario`; `testes/regras-optativas.js`, `testes/regras-horarios-choques.js` | `js/regras/optativas.js`, `js/regras/horarios-choques.js`, `js/horarios.js`, `js/guia.js` | direta |
 | H9 | RF-11, RF-17 | turmas sem código | `t_m6_somente_informativo` (lista informativa "cabe"/"choca", sem ação; fora das sugestões e dos cálculos) | `js/horarios.js`, `js/optativas.js` | direta |
 | H11 | [RF-12](REQUISITOS.md#rf-12--perfil-e-dados-locais-h11) | 12a | `t_criar_perfil` | `salvaPerfilCriado` | direta |
 | H11 | RF-12 | 12b | `t_regressao` (exportação e recarga), `testes/reimportacao.py` | exportação de `js/app.js` | direta |
