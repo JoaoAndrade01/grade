@@ -377,7 +377,7 @@ para cada linha do PDF:
           <dd>Precisa de: ${lista(diretos)}${foraReq.length ? ` (e ${foraReq.map(esc).join(", ")}, fora desta mini-grade)` : ""}.
             Libera: ${lista(libera)}${foraLibera.length ? ` (e ${foraLibera.map(esc).join(", ")}, fora da mini-grade)` : ""}.</dd>
           <dt>Cadeia de pré-requisitos</dt>
-          <dd>${cad ? `${cad.map(esc).join(" → ")} (${cad.length - 1} ${cad.length - 1 === 1 ? "ligação" : "ligações"}: o mínimo de períodos antes de chegar aqui)` : "indefinida enquanto houver ciclo"}</dd>
+          <dd>${textoDaCadeia(cad, esc)}</dd>
           <dt><span class="l-tipo l-entra l-tracejada"></span>Co-requisito</dt>
           <dd>${coreqs.length ? `${lista(coreqs)}: pode ser cursada antes ou no mesmo período.` : "nenhum. Veja EEL418, que tem COS231 como co-requisito."}</dd>
         </dl>
@@ -409,6 +409,11 @@ cadeia(v) = maior cadeia(p) dos pré-requisitos + [v]   (com memória)</pre>
           Co-requisito não entra na cadeia: pode ser cursado junto.</p>`)}
     </div>`;
   }
+
+  /** Cadeia de pré-requisitos até a disciplina em foco, com o número de ligações; sem cadeia quando há ciclo. */
+  const textoDaCadeia = (cad, esc) => (cad
+    ? `${cad.map(esc).join(" → ")} (${cad.length - 1} ${cad.length - 1 === 1 ? "ligação" : "ligações"}: o mínimo de períodos antes de chegar aqui)`
+    : "indefinida enquanto houver ciclo");
 
   // ---------------------------------------------------------------------------
   // EEL873 — Paridade JS × Python
