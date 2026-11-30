@@ -51,31 +51,37 @@
     arestas.forEach((a) => {
       const ea = acha(a.de), eb = acha(a.para);
       if (!ea || !eb) return;
-      const A = caixa(ea), B = caixa(eb);
-      let d;
-      // Destinos a mais de um vão de distância passam pelo espaço entre os cartões (acima do mais alto dos dois),
-      // para não riscar o nome das disciplinas do meio.
-      const vao = (sx, sy, ex, ey, s) => {
-        const gy = Math.min(A.y, B.y) - 4, k = 12 * s;
-        return `M${sx},${sy} C${sx + k},${sy} ${sx + k},${gy} ${sx + 2 * k},${gy} L${ex - 2 * k},${gy} C${ex - k},${gy} ${ex - k},${ey} ${ex},${ey}`;
-      };
-      if (B.x >= A.x + A.w - 2) {            // destino à direita (períodos seguintes)
-        const sx = A.x + A.w, sy = A.y + A.h / 2, ex = B.x - 2, ey = B.y + B.h / 2, dx = Math.max(18, (ex - sx) / 2);
-        d = op.vao !== false && ex - sx > 70 ? vao(sx, sy, ex, ey, 1) : `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
-      } else if (B.x + B.w <= A.x + 2) {     // destino à esquerda (ex.: ligação simulada "para trás")
-        const sx = A.x, sy = A.y + A.h / 2, ex = B.x + B.w + 2, ey = B.y + B.h / 2, dx = Math.max(18, (sx - ex) / 2);
-        d = op.vao !== false && sx - ex > 70 ? vao(sx, sy, ex, ey, -1) : `M${sx},${sy} C${sx - dx},${sy} ${ex + dx},${ey} ${ex},${ey}`;
-      } else {                               // mesma coluna (celular): sai por baixo/cima
-        const desce = B.y > A.y;
-        const sx = A.x + A.w / 2, sy = desce ? A.y + A.h : A.y, ex = B.x + B.w / 2, ey = desce ? B.y - 2 : B.y + B.h + 2;
-        const dy = Math.max(14, Math.abs(ey - sy) / 2) * (desce ? 1 : -1);
-        d = `M${sx},${sy} C${sx},${sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
-      }
-      const papel = a.tipo === "sim" ? "sim" : op.destaque ? (a.de === op.destaque ? "sai" : a.para === op.destaque ? "entra" : "neutra") : "neutra";
+      const d = caminhoDaSeta(caixa(ea), caixa(eb), op);
+      const papel = papelDaSeta(a, op);
       caminhos.push(`<path class="halo" d="${d}"/><path class="seta ${a.tipo} ${papel}" d="${d}" marker-end="url(#${id}-ponta-${papel})"/>`);
     });
     svg.innerHTML = `<defs>${pontas}</defs>${caminhos.join("")}`;
   }
+  /** Caminho SVG (atributo d) de uma seta da caixa A para a caixa B. */
+  function caminhoDaSeta(A, B, op) {
+    // Destinos a mais de um vão de distância passam pelo espaço entre os cartões (acima do mais alto dos dois),
+    // para não riscar o nome das disciplinas do meio.
+    const vao = (sx, sy, ex, ey, s) => {
+      const gy = Math.min(A.y, B.y) - 4, k = 12 * s;
+      return `M${sx},${sy} C${sx + k},${sy} ${sx + k},${gy} ${sx + 2 * k},${gy} L${ex - 2 * k},${gy} C${ex - k},${gy} ${ex - k},${ey} ${ex},${ey}`;
+    };
+    if (B.x >= A.x + A.w - 2) {            // destino à direita (períodos seguintes)
+      const sx = A.x + A.w, sy = A.y + A.h / 2, ex = B.x - 2, ey = B.y + B.h / 2, dx = Math.max(18, (ex - sx) / 2);
+      return op.vao !== false && ex - sx > 70 ? vao(sx, sy, ex, ey, 1) : `M${sx},${sy} C${sx + dx},${sy} ${ex - dx},${ey} ${ex},${ey}`;
+    }
+    if (B.x + B.w <= A.x + 2) {            // destino à esquerda (ex.: ligação simulada "para trás")
+      const sx = A.x, sy = A.y + A.h / 2, ex = B.x + B.w + 2, ey = B.y + B.h / 2, dx = Math.max(18, (sx - ex) / 2);
+      return op.vao !== false && sx - ex > 70 ? vao(sx, sy, ex, ey, -1) : `M${sx},${sy} C${sx - dx},${sy} ${ex + dx},${ey} ${ex},${ey}`;
+    }
+    // mesma coluna (celular): sai por baixo/cima
+    const desce = B.y > A.y;
+    const sx = A.x + A.w / 2, sy = desce ? A.y + A.h : A.y, ex = B.x + B.w / 2, ey = desce ? B.y - 2 : B.y + B.h + 2;
+    const dy = Math.max(14, Math.abs(ey - sy) / 2) * (desce ? 1 : -1);
+    return `M${sx},${sy} C${sx},${sy + dy} ${ex},${ey - dy} ${ex},${ey}`;
+  }
+  /** Classe da seta: simulada, saindo ou entrando no código em destaque, ou neutra. */
+  const papelDaSeta = (a, op) => (a.tipo === "sim" ? "sim"
+    : op.destaque ? (a.de === op.destaque ? "sai" : a.para === op.destaque ? "entra" : "neutra") : "neutra");
 
   // ---------------------------------------------------------------------------
   // Catálogo das experiências
