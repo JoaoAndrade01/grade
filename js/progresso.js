@@ -131,12 +131,13 @@
   function ordemDosRegistros(a, b, periodos) {
     const sa = semestreDoRegistro(a, periodos) ?? -1, sb = semestreDoRegistro(b, periodos) ?? -1;
     if (sa !== sb) return sa - sb;
-    const pa = prazoDoRegistro(a, periodos), pb = prazoDoRegistro(b, periodos);
-    const ta = pa ? pa.ate * 2 + pa.de : -1, tb = pb ? pb.ate * 2 + pb.de : -1;
+    const ta = pesoDoPrazo(prazoDoRegistro(a, periodos)), tb = pesoDoPrazo(prazoDoRegistro(b, periodos));
     if (ta !== tb) return ta - tb;
-    const na = (periodos[a.pi] || {}).nome || "", nb = (periodos[b.pi] || {}).nome || "";
+    const na = nomeDoPeriodo(periodos, a.pi), nb = nomeDoPeriodo(periodos, b.pi);
     return na < nb ? -1 : na > nb ? 1 : 0;
   }
+  const pesoDoPrazo = (p) => (p ? p.ate * 2 + p.de : -1);
+  const nomeDoPeriodo = (periodos, pi) => (periodos[pi] || {}).nome || "";
   /** A aprovação que dá a base do prazo de um código: a mais recente pela ordem fixa (ordemDosRegistros). */
   function aprovacaoDoPrazo(rs, periodos) {
     return (rs || []).filter((r) => r.status === "aprovado").sort((a, b) => ordemDosRegistros(a, b, periodos)).pop() || null;
