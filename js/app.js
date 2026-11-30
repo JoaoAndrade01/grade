@@ -1,16 +1,14 @@
 /*
  * =============================================================================
- *  Grade Interativa — app.js (refatoração v3, L1)
+ *  Grade Interativa — app.js (cola de "A ECI por trás da Grade")
  * =============================================================================
  *  Aplicação 100% estática (HTML + JS, sem build e sem servidor). Visão geral em
  *  docs/ARQUITETURA.md; formato do perfil em docs/PERFIL.md.
  *
- *  Este arquivo guarda os blocos que o L3 move para js/recursos/ e js/vistas/, e a cola de "A ECI por trás
- *  da Grade". Cada bloco é um IIFE que só fala com o resto por window.Grade: Grade.estado (S), as funções
- *  exportadas por Object.assign(G, …), Grade.vistas, Grade.recursos e Grade.acoes (js/nucleo/registro.js).
- *  Mover um bloco = recortar do banner "// ====" até o "})();" (deixe a linha em branco entre os blocos: assim
- *  os recortes paralelos do L3 não conflitam) e colar, sem editar, no fim do arquivo de destino. Não edite este
- *  MAPA no L3: quem integra o lote atualiza.
+ *  Este arquivo guarda só a cola de "A ECI por trás da Grade" (js/eci.js): o contexto e a aba. É um IIFE que
+ *  só fala com o resto por window.Grade: Grade.estado (S), as funções exportadas por Object.assign(G, …),
+ *  Grade.vistas, Grade.recursos e Grade.acoes (js/nucleo/registro.js). O resto do app está em js/nucleo/,
+ *  js/regras/ (regras puras, sem DOM, também no Node), js/vistas/, js/recursos/ e js/iniciar.js.
  *
  *  DADOS DE ENTRADA (variáveis globais carregadas pelo index.html)
  *    window.courses / window.semesters  js/database.js   currículo (grade fixa, requisitos)
@@ -45,15 +43,12 @@
  *    render()        casca.js: barra geral e a vista ativa (Grade.vistas.obtem(id).render())
  *    Grade.acoes.liga()  registro.js: instala os ouvintes e as cadeias, na ordem do antigo liga()
  *
- *  MAPA (bloco → arquivo de destino no L3 · linhas neste arquivo)
- *    55–74       fica em js/app.js                  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
- *
  *  PRIVACIDADE: o index.html tem Content-Security-Policy com connect-src 'self' — o navegador
  *  bloqueia qualquer envio para outro endereço. Não adicione scripts, fontes ou APIs externas.
  * =============================================================================
  */
 // ====================================================================================================================
-//  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba · fica em js/app.js
+//  Cola de "A ECI por trás da Grade" (js/eci.js): contexto e aba
 // ====================================================================================================================
 (() => {
   "use strict";
