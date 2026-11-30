@@ -273,46 +273,50 @@
     </div>`;
   }
   G.vistas.registra("pedidos", { rotulo: "Equivalências e Extensão / ACE", noFoco: false, render: renderPedidos });
-  G.acoes.naCadeia("painel:click", 40, (ev, t) => {
-    // equivalências / extensão
+  // equivalências / extensão
+  function validaCursada(c) {
     const ne = (S.M.boa && S.M.boa.naoExplicitadas) || null;
-    const validaCursada = (c) => {
-      if (ne && !ne.some((d) => d.code === c)) { alert(`${c} não está entre as disciplinas cursadas e não explicitadas do seu BOA.`); return false; }
-      if (!S.M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
-      return true;
-    };
-    if (t.closest("#eq-add")) {
-      const cods = ($("#eq-c").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/g) || [];
-      const q = (($("#eq-p").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
-      if (!cods.length || !q) return alert("Informe a(s) cursada(s) e a eletiva pedida.");
-      if (!cods.every(validaCursada)) return;
-      if (!S.M.info(q)) return alert(`Código ${q} não encontrado.`);
-      const cursadas = [...new Set(cods)].map((c, j) => ({ code: c, papel: j === 0 ? "conteudo" : "horas" }));
-      return setLista("equivalencias", clone(getEq()).concat([{ cursadas, pedida: q, status: "a pedir" }]));
-    }
+    if (ne && !ne.some((d) => d.code === c)) { alert(`${c} não está entre as disciplinas cursadas e não explicitadas do seu BOA.`); return false; }
+    if (!S.M.info(c)) { alert(`Código ${c} não encontrado.`); return false; }
+    return true;
+  }
+  function adicionaPedido() {
+    const cods = ($("#eq-c").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/g) || [];
+    const q = (($("#eq-p").value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
+    if (!cods.length || !q) return alert("Informe a(s) cursada(s) e a eletiva pedida.");
+    if (!cods.every(validaCursada)) return;
+    if (!S.M.info(q)) return alert(`Código ${q} não encontrado.`);
+    const cursadas = [...new Set(cods)].map((c, j) => ({ code: c, papel: j === 0 ? "conteudo" : "horas" }));
+    return setLista("equivalencias", clone(getEq()).concat([{ cursadas, pedida: q, status: "a pedir" }]));
+  }
+  function juntaCursada(ac) {
+    const k = +ac.dataset.eqaddc, inp = document.querySelector(`[data-eqnovo="${k}"]`);
+    const c = ((inp.value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
+    if (!c || !validaCursada(c)) return;
+    const arr = clone(getEq()); const cs = cursadasDe(arr[k]);
+    if (!cs.some((x) => x.code === c)) cs.push({ code: c, papel: "horas" });
+    arr[k].cursadas = cs; delete arr[k].cursada;
+    return setLista("equivalencias", arr);
+  }
+  function tiraCursada(rc) {
+    const [k, j] = rc.dataset.eqrmc.split(":").map(Number);
+    const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs.splice(j, 1);
+    arr[k].cursadas = cs; delete arr[k].cursada;
+    return setLista("equivalencias", arr);
+  }
+  function sugereCursada(ec) {
+    const inp = $("#eq-c"); const atual = (inp.value || "").trim();
+    inp.value = atual && !atual.includes(ec.dataset.eqcand) ? `${atual} + ${ec.dataset.eqcand}` : ec.dataset.eqcand;
+    inp.scrollIntoView({ block: "center" });
+  }
+  G.acoes.naCadeia("painel:click", 40, (ev, t) => {
+    if (t.closest("#eq-add")) return adicionaPedido();
     const ac = t.closest("[data-eqaddc]");
-    if (ac) {
-      const k = +ac.dataset.eqaddc, inp = document.querySelector(`[data-eqnovo="${k}"]`);
-      const c = ((inp.value || "").toUpperCase().match(/[A-Z]{3}[A-Z0-9]{3}/) || [""])[0];
-      if (!c || !validaCursada(c)) return;
-      const arr = clone(getEq()); const cs = cursadasDe(arr[k]);
-      if (!cs.some((x) => x.code === c)) cs.push({ code: c, papel: "horas" });
-      arr[k].cursadas = cs; delete arr[k].cursada;
-      return setLista("equivalencias", arr);
-    }
+    if (ac) return juntaCursada(ac);
     const rc = t.closest("[data-eqrmc]");
-    if (rc) {
-      const [k, j] = rc.dataset.eqrmc.split(":").map(Number);
-      const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs.splice(j, 1);
-      arr[k].cursadas = cs; delete arr[k].cursada;
-      return setLista("equivalencias", arr);
-    }
+    if (rc) return tiraCursada(rc);
     const ec = t.closest("[data-eqcand]");
-    if (ec) {
-      const inp = $("#eq-c"); const atual = (inp.value || "").trim();
-      inp.value = atual && !atual.includes(ec.dataset.eqcand) ? `${atual} + ${ec.dataset.eqcand}` : ec.dataset.eqcand;
-      inp.scrollIntoView({ block: "center" }); return;
-    }
+    if (ec) return sugereCursada(ec);
     const ed = t.closest("[data-eqdel]");
     if (ed) { const arr = clone(getEq()); arr.splice(+ed.dataset.eqdel, 1); return setLista("equivalencias", arr); }
     if (t.closest("#ext-add")) return setLista("extensao", clone(getExt()).concat([{ nome: "", horas: 0, status: "a pedir" }]));
@@ -320,24 +324,27 @@
     if (xd) { const arr = clone(getExt()); arr.splice(+xd.dataset.extdel, 1); return setLista("extensao", arr); }
     return SEGUE;
   });
+  function mudaPapel(t) {
+    const [k, j] = t.dataset.eqpapel.split(":").map(Number);
+    const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs[j].papel = t.value;
+    arr[k].cursadas = cs; delete arr[k].cursada;
+    return setLista("equivalencias", arr);
+  }
+  function mudaPedido(t) {
+    const arr = clone(getEq()), k = +(t.dataset.eqstatus ?? t.dataset.eqobs);
+    if (t.dataset.eqstatus != null) arr[k].status = t.value; else arr[k].obs = t.value;
+    setLista("equivalencias", arr);
+  }
+  function mudaExtensao(t) {
+    const arr = clone(getExt()), k = +t.dataset.ext;
+    arr[k][t.dataset.campo] = t.dataset.campo === "horas" ? Math.max(0, Number(t.value) || 0) : t.value;
+    if (t.dataset.campo === "code" && !arr[k].nome) { const i = S.M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
+    setLista("extensao", arr);
+  }
   G.acoes.naCadeia("painel:change", 20, (ev, t) => {
-    if (t.dataset.eqpapel) {
-      const [k, j] = t.dataset.eqpapel.split(":").map(Number);
-      const arr = clone(getEq()); const cs = cursadasDe(arr[k]); cs[j].papel = t.value;
-      arr[k].cursadas = cs; delete arr[k].cursada;
-      return setLista("equivalencias", arr);
-    }
-    if (t.dataset.eqstatus != null || t.dataset.eqobs != null) {
-      const arr = clone(getEq()), k = +(t.dataset.eqstatus ?? t.dataset.eqobs);
-      if (t.dataset.eqstatus != null) arr[k].status = t.value; else arr[k].obs = t.value;
-      setLista("equivalencias", arr);
-    }
-    if (t.dataset.ext != null) {
-      const arr = clone(getExt()), k = +t.dataset.ext;
-      arr[k][t.dataset.campo] = t.dataset.campo === "horas" ? Math.max(0, Number(t.value) || 0) : t.value;
-      if (t.dataset.campo === "code" && !arr[k].nome) { const i = S.M.info(t.value); if (i) { arr[k].nome = i.name; if (!arr[k].horas) arr[k].horas = i.horas || 0; } }
-      setLista("extensao", arr);
-    }
+    if (t.dataset.eqpapel) return mudaPapel(t);
+    if (t.dataset.eqstatus != null || t.dataset.eqobs != null) mudaPedido(t);
+    if (t.dataset.ext != null) mudaExtensao(t);
   });
   Object.assign(G, { avisoReuso });
 })();
