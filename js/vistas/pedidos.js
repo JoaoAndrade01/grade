@@ -86,30 +86,34 @@
     return { cs, ch, chPed, semCarga, velhas, imprecisas, semData, cr, semConteudo, repetidas, pedidaFeita };
   }
 
-  function renderPedidos() {
-    const resumo = resumoExtensao();
-    const tot = totais(resumo);
-    const eqs = getEq(), ext = getExt();
+  // Cursadas não explicitadas: as do BOA ou, sem BOA, as livres concluídas do perfil
+  function codigosNaoExplicitados() {
     const boaNE = (S.M.boa && S.M.boa.naoExplicitadas) || null;
-    const neCodes = boaNE ? boaNE.map((d) => d.code)
+    return boaNE ? boaNE.map((d) => d.code)
       : Object.keys(S.M.regs).filter((c) => { const i = S.M.info(c); return i && i.fonte === "perfil" && i.category == 3 && concluido(statusDe(c)); });
+  }
 
-    // ----- contas -----
+  const planejadasDoGrupo = (k) => G.regras.planejamento.planejadasDoGrupo(S.M.periodos, k);
+  function sobraTxt(k, c) {
+    if (c.sobra <= 0) return "";
+    const lista = planejadasDoGrupo(k).filter((x) => valorCat(x.it) <= c.sobra);
+    return lista.length ? `<p class="dica">Se tudo for deferido, sobram ${fmt(c.sobra)} cr planejados: dá para tirar ${lista.map((x) => `<b>${esc(x.it.code)}</b> (${esc(x.p)}, ${fmt(valorCat(x.it))} cr${x.it.cel.size ? `, libera ${esc(formataHorarios(x.it.cel).join(", "))}` : ""})`).join(" ou ")}.</p>` : "";
+  }
+  const linhaConta = (nome, hoje, maisAnal, depois, total, un, extra) =>
+    `<tr><td><b>${nome}</b></td><td>${fmt(hoje)}</td><td>${maisAnal ? (maisAnal > 0 ? "+" : "−") + fmt(Math.abs(maisAnal)) : "—"}</td><td><b>${fmt(depois)}</b> / ${fmt(total)} ${un}</td><td>${extra}</td></tr>`;
+
+  // ----- contas -----
+  function contasLivre(tot) {
     const livreExig = tot[3].total;
     const livreHoje = tot[3].ok + tot[3].prev;
     const reservado = G.regras.equivalencias.reservadoLivre(S.M, crDe);
-    const livreDepois = livreHoje - reservado;
+    return { livreExig, livreHoje, reservado, livreDepois: livreHoje - reservado };
+  }
+
+  function htmlContas(tot, { livreExig, livreHoje, reservado, livreDepois }) {
     const cenario = (k) => G.regras.equivalencias.cenarioGrupo(tot[k]);
     const op = cenario(2), hu = cenario(4);
-    const planejadas = (k) => G.regras.planejamento.planejadasDoGrupo(S.M.periodos, k);
-    const sobraTxt = (k, c) => {
-      if (c.sobra <= 0) return "";
-      const lista = planejadas(k).filter((x) => valorCat(x.it) <= c.sobra);
-      return lista.length ? `<p class="dica">Se tudo for deferido, sobram ${fmt(c.sobra)} cr planejados: dá para tirar ${lista.map((x) => `<b>${esc(x.it.code)}</b> (${esc(x.p)}, ${fmt(valorCat(x.it))} cr${x.it.cel.size ? `, libera ${esc(formataHorarios(x.it.cel).join(", "))}` : ""})`).join(" ou ")}.</p>` : "";
-    };
-    const linhaConta = (nome, hoje, maisAnal, depois, total, un, extra) =>
-      `<tr><td><b>${nome}</b></td><td>${fmt(hoje)}</td><td>${maisAnal ? (maisAnal > 0 ? "+" : "−") + fmt(Math.abs(maisAnal)) : "—"}</td><td><b>${fmt(depois)}</b> / ${fmt(total)} ${un}</td><td>${extra}</td></tr>`;
-    const contas = `<section class="sec">
+    return `<section class="sec">
       <h2>Contas automáticas</h2>
       <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Contas automáticas (tabela)"><table class="tabela contas"><thead><tr><th>Grupo</th><th>Hoje</th><th>Pedidos pendentes</th><th>Se tudo for deferido</th><th>Situação</th></tr></thead><tbody>
         ${linhaConta("Optativas", op.T.ok + op.T.prev, op.T.analise, op.depois, op.T.total, "cr",
@@ -122,77 +126,63 @@
       ${sobraTxt(2, op)}${sobraTxt(4, hu)}
       <p class="dica">Pedidos "a pedir"/"em análise" entram na coluna do meio. Os créditos das cursadas usadas saem de livre escolha; a pedida entra no grupo dela. Indeferidos não contam.</p>
     </section>`;
+  }
 
-    // ----- pedidos -----
-    const linhasEq = eqs.map((e, k) => {
-      const a = analisaPedido(e);
-      const cursCell = a.cs.map((c, j) => {
-        const base = baseDoPrazo(c.code);
-        const id = base ? base.max : null;
-        const infoBase = textoBase(base);
-        return `<div class="cur">${descr(c.code)}${infoBase ? `<br><small class="base-prazo">${esc(infoBase)}${papelEmDuvida() ? " Estimativa: o histórico do curso atual não foi confirmado." : ""}</small>` : ""}
+  // ----- pedidos -----
+  function htmlCursadaDoPedido(a, c, j, k) {
+    const base = baseDoPrazo(c.code);
+    const id = base ? base.max : null;
+    const infoBase = textoBase(base);
+    return `<div class="cur">${descr(c.code)}${infoBase ? `<br><small class="base-prazo">${esc(infoBase)}${papelEmDuvida() ? " Estimativa: o histórico do curso atual não foi confirmado." : ""}</small>` : ""}
           <div class="cur-acoes"><select class="campo campo-sm" data-eqpapel="${k}:${j}" aria-label="Papel de ${esc(c.code)} no pedido ${k + 1}"><option value="conteudo" ${c.papel !== "horas" ? "selected" : ""}>conteúdo</option><option value="horas" ${c.papel === "horas" ? "selected" : ""}>só horas</option></select>
           ${base && base.min > 5 ? `<small class="alerta" title="Res. CEG 01/2017">⚠ ${base.ano != null ? "mais de 5 anos" : fmt(Math.floor(id * 2) / 2) + " anos"}: pode exigir exame de suficiência</small>` : ""}
           ${a.cs.length > 1 ? `<button type="button" class="x" data-eqrmc="${k}:${j}" title="Tirar do pedido" aria-label="Tirar ${esc(c.code)} do pedido ${k + 1}">${icone("fechar", 16)}</button>` : ""}</div></div>`;
-      }).join("") + `<div class="add add-cur"><input class="campo campo-sm" list="eq-cursadas" data-eqnovo="${k}" aria-label="Juntar outra cursada ao pedido ${k + 1}" placeholder="+ cursada"><button type="button" class="mini-btn" data-eqaddc="${k}">juntar</button></div>`;
-      const checks = [
-        // D-01: a comparação de carga horária é orientação (a CEG 01/2017 pede conteúdo e orientação, não percentual): sem ✓/✗.
-        a.chPed ? `<li class="orientacao-carga">Carga horária: ${a.ch} h de ${a.chPed} h: ${a.ch < a.chPed ? "abaixo da carga da pedida" : a.ch === a.chPed ? "igual" : "acima"}</li>`
-          : `<li class="orientacao-carga">Carga horária da pedida indisponível</li>`,
-        a.semCarga.length ? `<li class="orientacao-carga">Carga horária indisponível para ${a.semCarga.map(esc).join(", ")}; a soma não a inclui.</li>` : "",
-        a.semConteudo ? `<li class="alerta">✗ nenhuma cursada marcada como conteúdo</li>` : "",
-        a.velhas.length ? `<li class="alerta">⚠ mais de 5 anos: ${a.velhas.map((v) => esc(v.code)).join(", ")}</li>` : "",
-        a.imprecisas.length ? `<li class="alerta">Precisão insuficiente: só o ano é conhecido; pode passar de 5 anos (${a.imprecisas.map((v) => esc(v.code)).join(", ")}).</li>` : "",
-        a.semData.length ? `<li class="alerta">Data de aprovação não confirmada: ${a.semData.map((v) => esc(v.code) + (fonteDe(v.code) === "declarado" ? " (aprovação registrada por você, sem semestre)" : "")).join(", ")}</li>` : "",
-        a.cs.some((c) => baseDoPrazo(c.code)) ? `<li class="nota-estimativa">${esc(NOTA_RA09)}</li>` : "",
-        a.repetidas.length ? `<li class="alerta">⚠ já usada em outro pedido/dispensa: ${a.repetidas.map(esc).join(", ")}</li>` : "",
-        S.M.pedidosComConflito.has(e) ? `<li class="alerta">Créditos fora da soma até resolver o uso em duplicidade.</li>` : "",
-        a.pedidaFeita ? `<li class="alerta">⚠ a pedida já está aprovada/prevista</li>` : "",
-        `<li>usa ${fmt(a.cr)} cr de livre escolha</li>`,
-      ].join("");
-      return `<tr class="eq-${(e.status || "a pedir").replace(/\W+/g, "-")}">
+  }
+
+  // D-01: a comparação de carga horária é orientação (a CEG 01/2017 pede conteúdo e orientação, não percentual): sem ✓/✗.
+  function checksDeCarga(a) {
+    return [
+      a.chPed ? `<li class="orientacao-carga">Carga horária: ${a.ch} h de ${a.chPed} h: ${a.ch < a.chPed ? "abaixo da carga da pedida" : a.ch === a.chPed ? "igual" : "acima"}</li>`
+        : `<li class="orientacao-carga">Carga horária da pedida indisponível</li>`,
+      a.semCarga.length ? `<li class="orientacao-carga">Carga horária indisponível para ${a.semCarga.map(esc).join(", ")}; a soma não a inclui.</li>` : "",
+    ];
+  }
+
+  function checksDeAlerta(e, a) {
+    return [
+      a.semConteudo ? `<li class="alerta">✗ nenhuma cursada marcada como conteúdo</li>` : "",
+      a.velhas.length ? `<li class="alerta">⚠ mais de 5 anos: ${a.velhas.map((v) => esc(v.code)).join(", ")}</li>` : "",
+      a.imprecisas.length ? `<li class="alerta">Precisão insuficiente: só o ano é conhecido; pode passar de 5 anos (${a.imprecisas.map((v) => esc(v.code)).join(", ")}).</li>` : "",
+      a.semData.length ? `<li class="alerta">Data de aprovação não confirmada: ${a.semData.map((v) => esc(v.code) + (fonteDe(v.code) === "declarado" ? " (aprovação registrada por você, sem semestre)" : "")).join(", ")}</li>` : "",
+      a.cs.some((c) => baseDoPrazo(c.code)) ? `<li class="nota-estimativa">${esc(NOTA_RA09)}</li>` : "",
+      a.repetidas.length ? `<li class="alerta">⚠ já usada em outro pedido/dispensa: ${a.repetidas.map(esc).join(", ")}</li>` : "",
+      S.M.pedidosComConflito.has(e) ? `<li class="alerta">Créditos fora da soma até resolver o uso em duplicidade.</li>` : "",
+      a.pedidaFeita ? `<li class="alerta">⚠ a pedida já está aprovada/prevista</li>` : "",
+    ];
+  }
+
+  function htmlLinhaPedido(e, k) {
+    const a = analisaPedido(e);
+    const cursCell = a.cs.map((c, j) => htmlCursadaDoPedido(a, c, j, k)).join("") + `<div class="add add-cur"><input class="campo campo-sm" list="eq-cursadas" data-eqnovo="${k}" aria-label="Juntar outra cursada ao pedido ${k + 1}" placeholder="+ cursada"><button type="button" class="mini-btn" data-eqaddc="${k}">juntar</button></div>`;
+    const checks = [
+      ...checksDeCarga(a),
+      ...checksDeAlerta(e, a),
+      `<li>usa ${fmt(a.cr)} cr de livre escolha</li>`,
+    ].join("");
+    return `<tr class="eq-${(e.status || "a pedir").replace(/\W+/g, "-")}">
         <td>${cursCell}</td><td class="seta">→</td><td>${descr(e.pedida)}</td>
         <td><ul class="checks">${checks}</ul></td>
         <td><select class="campo campo-sm" data-eqstatus="${k}" aria-label="Situação do pedido ${k + 1}">${EQ_STATUS.map((x) => `<option ${x === (e.status || "a pedir") ? "selected" : ""}>${x}</option>`).join("")}</select>
           <input class="campo campo-sm" data-eqobs="${k}" aria-label="Observação do pedido ${k + 1}" value="${esc(e.obs || "")}" placeholder="processo, data, motivo…"></td>
         <td><button type="button" class="x" data-eqdel="${k}" title="Remover pedido" aria-label="Remover o pedido ${k + 1}">${icone("fechar", 16)}</button></td></tr>`;
-    }).join("");
+  }
 
+  function htmlSecaoPedidos(neCodes) {
+    const linhasEq = getEq().map(htmlLinhaPedido).join("");
     const cursadasOpc = neCodes.map((c) => { const u = usosDe(c); return `<option value="${esc(c)}">${esc(c)} — ${esc((boaDe(c) || S.M.info(c) || {}).name || "")}${u.length ? ` (${esc(u.map((x) => x.txt).join("; "))})` : ""}</option>`; }).join("");
     const pedidasOpc = S.M.catalogo.filter((o) => !concluido(statusDe(o.code)) && o.category != 5)
       .map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${GRUPOS_OPT[o.category] || ""}, ${o.workload || "?"} h${ativa(o.code) ? ", ativa" : ""})</option>`).join("");
-    const aceOpc = S.M.catalogo.filter((o) => o.category == 5).map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${o.horas} h)</option>`).join("");
-
-    // ----- livre escolha: de onde vem e para onde vai -----
-    let somaUsada = 0;
-    const linhasLivre = neCodes.map((c) => {
-      const cr = crDe(c);
-      const u = usosDe(c);
-      const usada = S.M.consumidas.has(c);
-      if (usada) somaUsada += cr;
-      const base = baseDoPrazo(c);
-      const idade = !base ? "—" : base.ano != null
-        ? `${fmt(Math.floor(base.min * 2) / 2)} a ${fmt(Math.floor(base.max * 2) / 2)} anos${base.min > 5 ? " ⚠" : base.max > 5 ? " (pode passar de 5)" : ""}`
-        : `${fmt(Math.floor(base.max * 2) / 2)} anos${base.max > 5 ? " ⚠" : ""}`;
-      return `<tr class="${u.length ? "" : "livre"}"><td>${descr(c)}</td><td>${idade}</td>
-        <td>${u.length ? u.map((x) => `<span class="chip ${x.tipo === "dispensa" ? "" : "chip-plan"}">${esc(x.txt)}</span>`).join(" ") : `<button type="button" class="chip chip-btn" data-eqcand="${esc(c)}">livre — usar num pedido</button>`}</td></tr>`;
-    }).join("");
-
-    const linhasExt = ext.map((a, k) => `<tr>
-        <td><input class="campo campo-sm" data-ext="${k}" data-campo="nome" aria-label="Nome da atividade ${k + 1}" value="${esc(a.nome || "")}" placeholder="Atividade"></td>
-        <td><input class="campo campo-sm" list="ace-list" data-ext="${k}" data-campo="code" aria-label="Código ACE da atividade ${k + 1}" value="${esc(a.code || "")}" placeholder="Código ACE"></td>
-        <td><input class="campo campo-sm num" type="number" min="0" data-ext="${k}" data-campo="horas" aria-label="Horas da atividade ${k + 1}" value="${esc(a.horas || 0)}"></td>
-        <td><input class="campo campo-sm" data-ext="${k}" data-campo="periodo" aria-label="Período da atividade ${k + 1}" value="${esc(a.periodo || "")}" placeholder="2027/1"></td>
-        <td><span class="situ situ-${(a.status || "planejada").replace(/\W+/g, "-")}">${esc(a.status || "planejada")}</span>
-          <select class="campo campo-sm" data-ext="${k}" data-campo="status" aria-label="Situação da atividade ${k + 1}">${EXT_STATUS.map((x) => `<option ${x === (a.status || "planejada") ? "selected" : ""}>${x}</option>`).join("")}</select></td>
-        <td><button type="button" class="x" data-extdel="${k}" title="Remover" aria-label="Remover a atividade ${k + 1}">${icone("fechar", 16)}</button></td></tr>`).join("");
-    const T5 = tot[5];
-
-    return `<div class="pedidos">
-      ${G.temEdicoes() ? `<p class="aviso-edicao">Há edições só neste navegador. <button type="button" class="btn btn-sm" id="exportar">${icone("baixar", 14)} Exportar perfil.js</button></p>` : ""}
-      ${avisoReuso()}
-      ${contas}
-      <section class="sec">
+    return `<section class="sec">
         <h2>Pedidos de dispensa / equivalência</h2>
         <p class="dica">Um pedido pode juntar várias cursadas para uma eletiva. Marque qual cursada traz o <b>conteúdo</b> e quais entram <b>só pelas horas</b>. O app soma a C.H. só como orientação e avisa sobre o prazo de 5 anos (Res. CEG 01/2017).</p>
         <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Pedidos de dispensa ou equivalência (tabela)"><table class="tabela"><thead><tr><th>Cursada(s)</th><th></th><th>Eletiva pedida</th><th>Checagens</th><th>Situação</th><th></th></tr></thead>
@@ -205,15 +195,53 @@
           <datalist id="eq-cursadas">${cursadasOpc}</datalist><datalist id="eq-pedidas">${pedidasOpc}</datalist>
         </div>
         <p class="dica">A primeira cursada entra como "conteúdo" e as demais como "só horas"; dá para trocar depois.</p>
-      </section>
-      <section class="sec">
+      </section>`;
+  }
+
+  // ----- livre escolha: de onde vem e para onde vai -----
+  function textoIdade(base) {
+    if (!base) return "—";
+    return base.ano != null
+      ? `${fmt(Math.floor(base.min * 2) / 2)} a ${fmt(Math.floor(base.max * 2) / 2)} anos${base.min > 5 ? " ⚠" : base.max > 5 ? " (pode passar de 5)" : ""}`
+      : `${fmt(Math.floor(base.max * 2) / 2)} anos${base.max > 5 ? " ⚠" : ""}`;
+  }
+
+  function htmlSecaoLivre(tot, neCodes, { livreExig, reservado }) {
+    let somaUsada = 0;
+    const linhasLivre = neCodes.map((c) => {
+      const cr = crDe(c);
+      const u = usosDe(c);
+      const usada = S.M.consumidas.has(c);
+      if (usada) somaUsada += cr;
+      const idade = textoIdade(baseDoPrazo(c));
+      return `<tr class="${u.length ? "" : "livre"}"><td>${descr(c)}</td><td>${idade}</td>
+        <td>${u.length ? u.map((x) => `<span class="chip ${x.tipo === "dispensa" ? "" : "chip-plan"}">${esc(x.txt)}</span>`).join(" ") : `<button type="button" class="chip chip-btn" data-eqcand="${esc(c)}">livre — usar num pedido</button>`}</td></tr>`;
+    }).join("");
+    return `<section class="sec">
         <h2>Livre escolha ${S.M.boa ? `<small>cursadas não explicitadas no BOA${S.M.boa.emissao ? ` de ${esc(S.M.boa.emissao)}` : ""}</small>` : ""}</h2>
         ${htmlNumerosLivre(tot)}
         <p class="dica">Exigido ${fmt(livreExig)} cr · já consumidos por deferimento ${fmt(somaUsada)} cr · reservados por pedidos pendentes ${fmt(reservado)} cr.</p>
         <div class="tabela-rolagem" role="region" tabindex="0" aria-label="Livre escolha: cursadas e uso (tabela)"><table class="tabela"><thead><tr><th>Disciplina</th><th>Cursada há</th><th>Uso</th></tr></thead><tbody>${linhasLivre}</tbody></table></div>
         ${neCodes.some((c) => baseDoPrazo(c)) ? notaHtml(NOTA_RA09) : ""}
-      </section>
-      <section class="sec">
+      </section>`;
+  }
+
+  // ----- extensão / ACE -----
+  function htmlLinhaExtensao(a, k) {
+    return `<tr>
+        <td><input class="campo campo-sm" data-ext="${k}" data-campo="nome" aria-label="Nome da atividade ${k + 1}" value="${esc(a.nome || "")}" placeholder="Atividade"></td>
+        <td><input class="campo campo-sm" list="ace-list" data-ext="${k}" data-campo="code" aria-label="Código ACE da atividade ${k + 1}" value="${esc(a.code || "")}" placeholder="Código ACE"></td>
+        <td><input class="campo campo-sm num" type="number" min="0" data-ext="${k}" data-campo="horas" aria-label="Horas da atividade ${k + 1}" value="${esc(a.horas || 0)}"></td>
+        <td><input class="campo campo-sm" data-ext="${k}" data-campo="periodo" aria-label="Período da atividade ${k + 1}" value="${esc(a.periodo || "")}" placeholder="2027/1"></td>
+        <td><span class="situ situ-${(a.status || "planejada").replace(/\W+/g, "-")}">${esc(a.status || "planejada")}</span>
+          <select class="campo campo-sm" data-ext="${k}" data-campo="status" aria-label="Situação da atividade ${k + 1}">${EXT_STATUS.map((x) => `<option ${x === (a.status || "planejada") ? "selected" : ""}>${x}</option>`).join("")}</select></td>
+        <td><button type="button" class="x" data-extdel="${k}" title="Remover" aria-label="Remover a atividade ${k + 1}">${icone("fechar", 16)}</button></td></tr>`;
+  }
+
+  function htmlSecaoExtensao(T5, resumo) {
+    const linhasExt = getExt().map(htmlLinhaExtensao).join("");
+    const aceOpc = S.M.catalogo.filter((o) => o.category == 5).map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${o.horas} h)</option>`).join("");
+    return `<section class="sec">
         <h2>Extensão / ACE <small>${fmt(T5.ok)} h confirmadas${T5.aConfirmar ? ` · ${textoAConfirmar(T5)}` : ""}${T5.plan ? ` · ${fmt(T5.plan)} h em andamento/planejadas` : ""} · exigido ${fmt(T5.total)} h</small></h2>
         <div class="barra"><span class="b-ok" style="width:${Math.min(100, (T5.ok / T5.total) * 100)}%;background:var(--cat5)"></span><span class="b-plan" style="width:${Math.min(100 - Math.min(100, (T5.ok / T5.total) * 100), (T5.plan / T5.total) * 100)}%;background:color-mix(in srgb, var(--cat5) 30%, transparent)"></span></div>
         ${T5.aConfirmar ? `<p class="ace-duplicidade alerta">Possível duplicidade em ${esc([...resumo.codigosDuvidosos].join(", "))}.
@@ -222,7 +250,26 @@
         <tbody>${linhasExt || `<tr><td colspan="6" class="vazio">Nenhuma atividade.</td></tr>`}</tbody></table></div>
         <datalist id="ace-list">${aceOpc}</datalist>
         <button type="button" class="btn btn-sm" id="ext-add">${icone("mais", 16)} Atividade</button>
-      </section>
+      </section>`;
+  }
+
+  function renderPedidos() {
+    const resumo = resumoExtensao();
+    const tot = totais(resumo);
+    const neCodes = codigosNaoExplicitados();
+    const livre = contasLivre(tot);
+    const contas = htmlContas(tot, livre);
+    const pedidos = htmlSecaoPedidos(neCodes);
+    const secaoLivre = htmlSecaoLivre(tot, neCodes, livre);
+    const secaoExt = htmlSecaoExtensao(tot[5], resumo);
+
+    return `<div class="pedidos">
+      ${G.temEdicoes() ? `<p class="aviso-edicao">Há edições só neste navegador. <button type="button" class="btn btn-sm" id="exportar">${icone("baixar", 14)} Exportar perfil.js</button></p>` : ""}
+      ${avisoReuso()}
+      ${contas}
+      ${pedidos}
+      ${secaoLivre}
+      ${secaoExt}
     </div>`;
   }
   G.vistas.registra("pedidos", { rotulo: "Equivalências e Extensão / ACE", noFoco: false, render: renderPedidos });
