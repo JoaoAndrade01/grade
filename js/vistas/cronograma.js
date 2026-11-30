@@ -70,12 +70,8 @@
   const reqsOk = (info, semestre) => !info || (info.req.every((r) => requisitoCumprido(r, semestre))
     && info.coreq.every((r) => requisitoCumprido(r, semestre, true)));
 
-  function renderPlanejamento(p) {
-    const ult = ultimoPlanejado();
-    const need = necessidades();
-    const tot = totais();
-    // pendências para formar
-    const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+  // Avisos de requisito e de oferta dos itens planejados
+  function avisosDoPlano() {
     const avisosPlan = [];
     G.periodosPlanejaveis().forEach((q) => q.itens.forEach((it) => {
       if (it.status === "reprovado") return;
@@ -89,28 +85,49 @@
       const of = avisoOferta(it.alvo, q.nome);
       if (of) avisosPlan.push(`<li><b>${esc(it.code)}</b> em ${esc(q.nome)}: <span class="aviso-oferta">${esc(of.texto)}</span></li>`);
     }));
-    const pend = semPeriodo.map((c) => {
+    return avisosPlan;
+  }
+
+  // pendências para formar
+  function htmlPendencias(need, tot) {
+    const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+    return semPeriodo.map((c) => {
       const pars = paridadesOferta(c.code);
       return `<li><b>${esc(c.code)}</b> ${esc(c.name)} <small>${pars.length ? `turma em ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" e ")}` : "sem horário fixo"}</small></li>`;
     }).join("") + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
       `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].analise ? ` · fora ${fmt(tot[k].analise)} em análise por equivalência` : ""}</li>`).join("");
+  }
 
-    // sugestões (com busca por horário)
+  // sugestões (com busca por horário)
+  function htmlSugestoes(p) {
     let cands = candidatos(p);
     if (S.cronoSlot != null) cands = cands.filter((c) => c.cel.has(S.cronoSlot));
-    const sug = cands.map((c) => `<li class="${c.choques.length ? "choca" : "cabe"}">
+    return cands.map((c) => `<li class="${c.choques.length ? "choca" : "cabe"}">
         <span>${seloGuia(c.code, true)} <b>${esc(c.code)}</b> ${esc(c.i.name)} <small>${esc(metaDe(null, valorCat(c.i), c.i.category))} · ${c.obrig ? "obrigatória" : esc(GRUPOS_OPT[c.i.category] || "")}</small><br>
         <small>${textoPresenca(c.code) ? esc(textoPresenca(c.code)) + " · " : ""}${icone("relogio", 13)} ${esc(c.horarios.join(", "))}${c.choques.length ? ` · choca com ${esc(c.choques.join(", "))}` : " · cabe"}</small></span>
         <button type="button" class="mini-btn" data-sugadd="${esc(c.code)}">${icone("mais", 14)} ${esc(p.nome)}</button></li>`).join("");
-    const slotTxt = S.cronoSlot != null ? `${DIAS_NOME[Math.floor(S.cronoSlot / 100)]} ${pad(S.cronoSlot % 100)}h` : "";
+  }
 
+  function htmlProposta(p) {
     const prop = S.proposta && S.proposta.periodo === p.nome ? S.proposta : null;
-    const propHtml = prop ? `<div class="proposta">
+    if (!prop) return "";
+    return `<div class="proposta">
         <h4>Proposta para ${esc(p.nome)} (${fmt(prop.itens.reduce((a, x) => a + (x.cat == 5 ? 0 : x.cr), 0))} cr)</h4>
         <ul>${prop.itens.map((x) => `<li>${seloGuia(x.code, true)} <b>${esc(x.code)}</b> ${esc(x.name)} <small>${x.semHorario ? "sem horário fixo" : esc(x.horarios.join(", "))}</small></li>`).join("") || "<li>Nada novo cabe sem choque.</li>"}</ul>
         ${["2", "4"].filter((k) => prop.falta[k] > 0).map((k) => `<p class="alerta">Ainda faltariam ${fmt(prop.falta[k])} cr de ${CATS[k].nome}${k === "4" ? " (Humanas não tem horário na referência — escolha no SIGA)" : " — tente outro semestre ou equivalência"}.</p>`).join("")}
         <div class="add"><button type="button" class="btn btn-sm btn-primario-sm" id="prop-aplicar" ${prop.itens.length ? "" : "disabled"}>Aplicar proposta</button><button type="button" class="btn btn-sm btn-ghost" id="prop-fechar">Descartar</button></div>
-      </div>` : "";
+      </div>`;
+  }
+
+  function renderPlanejamento(p) {
+    const ult = ultimoPlanejado();
+    const need = necessidades();
+    const tot = totais();
+    const avisosPlan = avisosDoPlano();
+    const pend = htmlPendencias(need, tot);
+    const sug = htmlSugestoes(p);
+    const slotTxt = S.cronoSlot != null ? `${DIAS_NOME[Math.floor(S.cronoSlot / 100)]} ${pad(S.cronoSlot % 100)}h` : "";
+    const propHtml = htmlProposta(p);
 
     return `<section class="plano">
       <div class="plano-col">
