@@ -171,21 +171,35 @@
     if (t.id === "btn-limpar") return limpaDados();
     return SEGUE;
   });
+  /** Seleção de declaradas, modo e opções da janela: tratam a mudança sozinhas (devolvem true). */
+  function mudaSelecaoOuModo(t) {
+    if (t.dataset.declSel) { if (t.checked) S.selDecl.add(t.dataset.declSel); else S.selDecl.delete(t.dataset.declSel); atualizaConfig(); return true; }
+    if (t.name === "modo-topo") { defineModo(t.value === "classico"); return true; }
+    if (t.name === "modo") { defineModo(t.value === "classico"); atualizaConfig(); return true; }
+    if (t.id === "cfg-seletor") { S.ocultarSeletor = !t.checked; save("ocultarSeletor", S.ocultarSeletor); G.renderAtalhos(); atualizaConfig(); return true; }
+    if (t.id === "cfg-cadeado") { S.cadeado = t.checked; save("cadeado", S.cadeado); render(); atualizaConfig(); return true; }
+    return false;
+  }
+  function mudaExibicao(t) {
+    if (t.dataset.exibir) { S.exibir[t.dataset.exibir] = t.checked; save("exibir", S.exibir); render(); atualizaConfig(); }
+    // Trilha: a chave segmentada da Grade (rádios, como o seletor de modo) e os rádios de Configurações
+    if ((t.name === "destaque" || t.name === "trilha") && TRILHAS.includes(t.value)) { S.exibir.destaque = t.value; save("exibir", S.exibir); G.limpaDestaque(); render(); atualizaConfig(); }
+  }
+  function mudaAparencia(t) {
+    if (t.name === "aparencia" && window.TEMA) { window.TEMA.defineAparencia(t.value); S.ferrAberto = false; render(); atualizaConfig(); }
+    if (t.name === "tema" && window.TEMA) window.TEMA.define(t.value === "sistema" ? null : t.value);
+  }
+  function mudaTomEConquistas(t) {
+    if (t.name === "tom") { S.tom = t.value; save("tom", S.tom); render(); atualizaConfig(); }
+    if (t.name === "conquistas") { S.conquistasFora = t.value === "sempre"; save("conquistasFora", S.conquistasFora || null); render(); atualizaConfig(); }
+  }
   G.acoes.aoLigar(320, () => {
     document.addEventListener("change", (ev) => {
       const t = ev.target;
-      if (t.dataset.declSel) { if (t.checked) S.selDecl.add(t.dataset.declSel); else S.selDecl.delete(t.dataset.declSel); return atualizaConfig(); }
-      if (t.name === "modo-topo") return defineModo(t.value === "classico");
-      if (t.name === "modo") { defineModo(t.value === "classico"); return atualizaConfig(); }
-      if (t.id === "cfg-seletor") { S.ocultarSeletor = !t.checked; save("ocultarSeletor", S.ocultarSeletor); G.renderAtalhos(); return atualizaConfig(); }
-      if (t.id === "cfg-cadeado") { S.cadeado = t.checked; save("cadeado", S.cadeado); render(); return atualizaConfig(); }
-      if (t.dataset.exibir) { S.exibir[t.dataset.exibir] = t.checked; save("exibir", S.exibir); render(); atualizaConfig(); }
-      // Trilha: a chave segmentada da Grade (rádios, como o seletor de modo) e os rádios de Configurações
-      if ((t.name === "destaque" || t.name === "trilha") && TRILHAS.includes(t.value)) { S.exibir.destaque = t.value; save("exibir", S.exibir); G.limpaDestaque(); render(); atualizaConfig(); }
-      if (t.name === "aparencia" && window.TEMA) { window.TEMA.defineAparencia(t.value); S.ferrAberto = false; render(); atualizaConfig(); }
-      if (t.name === "tema" && window.TEMA) window.TEMA.define(t.value === "sistema" ? null : t.value);
-      if (t.name === "tom") { S.tom = t.value; save("tom", S.tom); render(); atualizaConfig(); }
-      if (t.name === "conquistas") { S.conquistasFora = t.value === "sempre"; save("conquistasFora", S.conquistasFora || null); render(); atualizaConfig(); }
+      if (mudaSelecaoOuModo(t)) return;
+      mudaExibicao(t);
+      mudaAparencia(t);
+      mudaTomEConquistas(t);
     });
   });
 
