@@ -22,36 +22,93 @@
     return `<li><button type="button" class="link" data-ir="${esc(code)}"><i class="dot s-${s}"${G.estiloCorNaBarra(s)}></i>${esc(code)} ${esc(i ? i.name : "")}</button><small>${ROTULO[s]}${origem}</small></li>`;
   }
 
-  function abreDetalhes(alvo) {
-    const box = $("#detalhes");
-    let html = "";
-    if (alvo.code) {
-      const code = alvo.code, i = S.M.info(code);
-      if (!i) return;
-      const s = statusDe(code);
-      const hist = (S.M.regs[code] || []).map((r) =>
-        `<li><b>${esc(S.M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || "Semestre não informado") : S.M.periodos[r.pi]?.nome ?? "Período não confirmado")}</b> — ${ROTULO[r.status]}${r.nota != null ? ` · nota ${esc(r.nota)}` : ""}${r.via ? `<br><small>${esc(r.via)}</small>` : ""}</li>`).join("");
-      const ds = S.M.deps[code] || [];
-      const fonte = i.fonte === "grade" ? `${i.semester}º período recomendado` : i.fonte === "catalogo" ? (GRUPOS_OPT[i.category] || "optativa") : "fora do currículo";
-      const futuros = G.periodosFuturos();
-      // Cartão da Linha do tempo: primeiro o semestre, a situação e a origem dessa ocorrência; depois, o resumo.
-      const regs = S.M.regs[code] || [];
-      // O índice do registro é só uma pista: o modelo pode ter sido remontado (remover, mover, planejar) com o painel
-      // aberto. Vale o registro que corresponde ao cartão (semestre, situação e, se transferida, bloco com aprovadaEm);
-      // se a ocorrência deixou de existir, a linha some.
-      const nomeDe = (r) => S.M.periodos[r.pi]?.nome;
-      const casa = (r) => !!r && (alvo.status == null || r.status === alvo.status) && (alvo.declarada ? r.origem === "declarado" && S.M.periodos[r.pi]?.declarado
-        : alvo.transferida ? r.aprovadaEm === alvo.periodo && anoDoBloco(nomeDe(r)) != null : nomeDe(r) === alvo.periodo);
-      const oc = !alvo.periodo ? null : casa(regs[alvo.reg]) ? regs[alvo.reg] : regs.find(casa) || null;
-      const blocoOc = oc && alvo.transferida ? nomeDe(oc) : null;
-      html = `
-        <header><span class="cat-pill cat-${i.category}">${CATS[i.category] ? CATS[i.category].nome : ""}</span>
+  const nomeCat = (cat) => CATS[cat] ? CATS[cat].nome : "";
+  const nomeDoPeriodo = (r) => S.M.periodos[r.pi]?.nome;
+  const marcadaNoPincel = (code) => Object.prototype.hasOwnProperty.call(S.marcacoes, code);
+  /** Linhas do Histórico do detalhe. */
+  function htmlHistorico(code) {
+    return (S.M.regs[code] || []).map((r) =>
+      `<li><b>${esc(S.M.periodos[r.pi]?.declarado ? (r.semestreDeclarado || "Semestre não informado") : S.M.periodos[r.pi]?.nome ?? "Período não confirmado")}</b> — ${ROTULO[r.status]}${r.nota != null ? ` · nota ${esc(r.nota)}` : ""}${r.via ? `<br><small>${esc(r.via)}</small>` : ""}</li>`).join("");
+  }
+  const fonteDoCurso = (i) => i.fonte === "grade" ? `${i.semester}º período recomendado` : i.fonte === "catalogo" ? (GRUPOS_OPT[i.category] || "optativa") : "fora do currículo";
+  /**
+   * Cartão da Linha do tempo: primeiro o semestre, a situação e a origem dessa ocorrência; depois, o resumo.
+   * O índice do registro é só uma pista: o modelo pode ter sido remontado (remover, mover, planejar) com o painel
+   * aberto. Vale o registro que corresponde ao cartão (semestre, situação e, se transferida, bloco com aprovadaEm);
+   * se a ocorrência deixou de existir, a linha some.
+   */
+  function ocorrenciaDo(alvo, regs) {
+    const casa = (r) => !!r && (alvo.status == null || r.status === alvo.status) && (alvo.declarada ? r.origem === "declarado" && S.M.periodos[r.pi]?.declarado
+      : alvo.transferida ? r.aprovadaEm === alvo.periodo && anoDoBloco(nomeDoPeriodo(r)) != null : nomeDoPeriodo(r) === alvo.periodo);
+    return !alvo.periodo ? null : casa(regs[alvo.reg]) ? regs[alvo.reg] : regs.find(casa) || null;
+  }
+  function htmlOcorrencia(alvo, oc) {
+    if (!oc) return "";
+    const blocoOc = alvo.transferida ? nomeDoPeriodo(oc) : null;
+    return `<p class="det-ocorrencia s-${oc.status}"><b>${esc(alvo.declarada && !oc.semestreDeclarado ? "Sem semestre" : alvo.periodo)}</b>: ${ROTULO[oc.status]} · ${oc.origem === "declarado" ? ORIGEM_DECL : "perfil"}${oc.nota != null ? ` · nota ${esc(oc.nota)}` : ""}${blocoOc ? ` (transferida, ${esc(blocoOc)})` : ""}</p>`;
+  }
+  function sufixoStatus(code, s) {
+    if (aprovacaoManual(code)) return " por marcação manual (pincel), não é registro importado";
+    if (marcadaNoPincel(code)) return " (marcada com o pincel)";
+    return s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : "";
+  }
+  function htmlAvisosOferta(code) {
+    const lst = G.periodosFuturos().filter((p) => p.itens.some((it) => it.alvo === code && it.status !== "reprovado"))
+      .map((p) => [p.nome, avisoOferta(code, p.nome)]).filter((x) => x[1]);
+    return lst.length ? `<ul class="lista avisos-det">${lst.map(([n, a]) => `<li class="aviso-oferta">${esc(n)}: ${esc(a.texto)}</li>`).join("")}</ul>${notaHtml(notaRA20())}` : "";
+  }
+  function htmlGuia(code) {
+    const g = G.regras.optativas.dadosGuia(S.M.guia, code); if (!g) return "";
+    const n = g.nivel;
+    return `<h4>Guia dos alunos</h4><div class="guia">
+            ${n ? `<p><b>${n.emoji} ${esc(n.nome)}</b> — ${esc(n.texto)}</p>` : ""}
+            ${g.presenca ? `<p>👤 ${esc(g.presenca)}</p>` : ""}
+            ${g.descricao ? `<p>${esc(g.descricao)}</p>` : ""}
+            ${g.avaliacao ? `<p><b>Avaliação:</b> ${esc(g.avaliacao)}</p>` : ""}
+            ${g.dicas ? `<p><b>Dicas:</b> ${esc(g.dicas)}</p>` : ""}
+            <p class="dica">Fonte: ${esc(g.fonte)}. Opinião geral de alunos — não tome como lei.</p></div>`;
+  }
+  /** Seção com título e lista; some quando não há linhas. */
+  const secaoLista = (titulo, linhas) => linhas ? `<h4>${titulo}</h4><ul class="lista">${linhas}</ul>` : "";
+  function htmlPlanejar(code, s, futuros) {
+    if (concluido(s) || !futuros.length) return "";
+    return `<h4>Planejar</h4><div class="chips">${futuros.map((p) => {
+      const dentro = p.itens.some((it) => it.alvo === code);
+      return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
+    }).join("")}</div>`;
+  }
+  function htmlTags(code) {
+    const prot = G.protegida(code), desab = prot ? " disabled" : "";
+    return `<h4>Tag</h4>${prot ? `<p class="det-meta">${icone("cadeado", 14)} Protegida pelo cadeado: desligue o cadeado na paleta para alterar.</p>` : ""}
+        <div class="chips">${S.tags.map((t) => `<button type="button" class="chip chip-btn tag-chip${tagDe(code) === t ? " on" : ""}" style="--tag:${esc(t.cor)}" data-settag="${esc(code)}" data-tag="${esc(t.id)}"${desab}><i></i>${esc(t.nome)}</button>`).join("")}
+          <button type="button" class="chip chip-btn" data-settag="${esc(code)}" data-tag=""${desab}>sem tag</button></div>
+        ${marcadaNoPincel(code) && !prot ? `<button type="button" class="btn btn-ghost" data-reset="${esc(code)}">Voltar ao que o perfil diz</button>` : ""}`;
+  }
+  /** Guarda no painel a ocorrência aberta, para reabrir depois de um render. */
+  function guardaAlvoCurso(box, alvo, oc) {
+    box.dataset.alvo = "c:" + alvo.code;
+    box.dataset.periodo = oc ? alvo.periodo : "";
+    box.dataset.reg = oc && alvo.reg != null ? String(alvo.reg) : "";
+    box.dataset.status = oc && alvo.status ? alvo.status : "";
+    box.dataset.transferida = oc && alvo.transferida ? "1" : "";
+    box.dataset.declarada = oc && alvo.declarada ? "1" : "";
+  }
+  /** Detalhes de uma disciplina; null se o código não existe. */
+  function htmlDetalhesCurso(alvo, box) {
+    const code = alvo.code, i = S.M.info(code);
+    if (!i) return null;
+    const s = statusDe(code);
+    const hist = htmlHistorico(code);
+    const ds = S.M.deps[code] || [];
+    const futuros = G.periodosFuturos();
+    const oc = ocorrenciaDo(alvo, S.M.regs[code] || []);
+    const html = `
+        <header><span class="cat-pill cat-${i.category}">${nomeCat(i.category)}</span>
           <button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
         <h3>${esc(i.name)}</h3>
-        ${oc ? `<p class="det-ocorrencia s-${oc.status}"><b>${esc(alvo.declarada && !oc.semestreDeclarado ? "Sem semestre" : alvo.periodo)}</b>: ${ROTULO[oc.status]} · ${oc.origem === "declarado" ? ORIGEM_DECL : "perfil"}${oc.nota != null ? ` · nota ${esc(oc.nota)}` : ""}${blocoOc ? ` (transferida, ${esc(blocoOc)})` : ""}</p>` : ""}
-        <p class="det-meta">${esc(metaDe(code, valorCat(i), i.category))}${i.workload ? ` · ${i.workload} h` : ""} · ${esc(fonte)}</p>
-        <p class="det-status s-${s}"${G.estiloCorNaBarra(s)}><i class="dot s-${s}"${G.estiloCorNaBarra(s)}></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${aprovacaoManual(code) ? " por marcação manual (pincel), não é registro importado"
-          : Object.prototype.hasOwnProperty.call(S.marcacoes, code) ? " (marcada com o pincel)" : s === "aprovado" && fonteDe(code) === "declarado" ? ` · ${ORIGEM_DECL}, não é registro do SIGA` : ""}</p>
+        ${htmlOcorrencia(alvo, oc)}
+        <p class="det-meta">${esc(metaDe(code, valorCat(i), i.category))}${i.workload ? ` · ${i.workload} h` : ""} · ${esc(fonteDoCurso(i))}</p>
+        <p class="det-status s-${s}"${G.estiloCorNaBarra(s)}><i class="dot s-${s}"${G.estiloCorNaBarra(s)}></i>${oc ? "Na disciplina: " : ""}${ROTULO[s]}${sufixoStatus(code, s)}</p>
         ${htmlDeclarada(code)}
         ${(() => {
           const por = requisitosPorMarcacao(code);
@@ -62,56 +119,45 @@
           return por.length ? `<p class="aviso-manual" role="note">Requisito satisfeito por aprovação registrada por você: ${por.map(esc).join(", ")}. Não é registro do SIGA.</p>` : "";
         })()}
         ${G.avisoReuso(code)}
-        ${(() => {
-          const lst = G.periodosFuturos().filter((p) => p.itens.some((it) => it.alvo === code && it.status !== "reprovado"))
-            .map((p) => [p.nome, avisoOferta(code, p.nome)]).filter((x) => x[1]);
-          return lst.length ? `<ul class="lista avisos-det">${lst.map(([n, a]) => `<li class="aviso-oferta">${esc(n)}: ${esc(a.texto)}</li>`).join("")}</ul>${notaHtml(notaRA20())}` : "";
-        })()}
-        ${(() => {
-          const g = G.regras.optativas.dadosGuia(S.M.guia, code); if (!g) return "";
-          const n = g.nivel;
-          return `<h4>Guia dos alunos</h4><div class="guia">
-            ${n ? `<p><b>${n.emoji} ${esc(n.nome)}</b> — ${esc(n.texto)}</p>` : ""}
-            ${g.presenca ? `<p>👤 ${esc(g.presenca)}</p>` : ""}
-            ${g.descricao ? `<p>${esc(g.descricao)}</p>` : ""}
-            ${g.avaliacao ? `<p><b>Avaliação:</b> ${esc(g.avaliacao)}</p>` : ""}
-            ${g.dicas ? `<p><b>Dicas:</b> ${esc(g.dicas)}</p>` : ""}
-            <p class="dica">Fonte: ${esc(g.fonte)}. Opinião geral de alunos — não tome como lei.</p></div>`;
-        })()}
-        ${hist ? `<h4>Histórico</h4><ul class="lista">${hist}</ul>` : ""}
-        ${i.req.length ? `<h4>Pré-requisitos</h4><ul class="lista">${i.req.map((r) => linhaCurso(r, true)).join("")}</ul>` : ""}
-        ${i.coreq.length ? `<h4>Co-requisitos</h4><ul class="lista">${i.coreq.map((r) => linhaCurso(r, true)).join("")}</ul>` : ""}
-        ${ds.length ? `<h4>Libera</h4><ul class="lista">${ds.map((r) => linhaCurso(r)).join("")}</ul>` : ""}
-        ${!concluido(s) && futuros.length ? `<h4>Planejar</h4><div class="chips">${futuros.map((p) => {
-          const dentro = p.itens.some((it) => it.alvo === code);
-          return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
-        }).join("")}</div>` : ""}
-        <h4>Tag</h4>${G.protegida(code) ? `<p class="det-meta">${icone("cadeado", 14)} Protegida pelo cadeado: desligue o cadeado na paleta para alterar.</p>` : ""}
-        <div class="chips">${S.tags.map((t) => `<button type="button" class="chip chip-btn tag-chip${tagDe(code) === t ? " on" : ""}" style="--tag:${esc(t.cor)}" data-settag="${esc(code)}" data-tag="${esc(t.id)}"${G.protegida(code) ? " disabled" : ""}><i></i>${esc(t.nome)}</button>`).join("")}
-          <button type="button" class="chip chip-btn" data-settag="${esc(code)}" data-tag=""${G.protegida(code) ? " disabled" : ""}>sem tag</button></div>
-        ${Object.prototype.hasOwnProperty.call(S.marcacoes, code) && !G.protegida(code) ? `<button type="button" class="btn btn-ghost" data-reset="${esc(code)}">Voltar ao que o perfil diz</button>` : ""}`;
-      box.dataset.alvo = "c:" + code;
-      box.dataset.periodo = oc ? alvo.periodo : "";
-      box.dataset.reg = oc && alvo.reg != null ? String(alvo.reg) : "";
-      box.dataset.status = oc && alvo.status ? alvo.status : "";
-      box.dataset.transferida = oc && alvo.transferida ? "1" : "";
-      box.dataset.declarada = oc && alvo.declarada ? "1" : "";
-    } else if (alvo.idx != null) {
-      const c = S.M.grade[+alvo.idx];
-      const f = preenchimentoBlocos()[c.idx] || { nomes: [] };
-      const v = S.creditosManuais[c.category] || 0;
-      html = `
-        <header><span class="cat-pill cat-${c.category}">${CATS[c.category] ? CATS[c.category].nome : ""}</span>
+        ${htmlAvisosOferta(code)}
+        ${htmlGuia(code)}
+        ${secaoLista("Histórico", hist)}
+        ${secaoLista("Pré-requisitos", i.req.map((r) => linhaCurso(r, true)).join(""))}
+        ${secaoLista("Co-requisitos", i.coreq.map((r) => linhaCurso(r, true)).join(""))}
+        ${secaoLista("Libera", ds.map((r) => linhaCurso(r)).join(""))}
+        ${htmlPlanejar(code, s, futuros)}
+        ${htmlTags(code)}`;
+    guardaAlvoCurso(box, alvo, oc);
+    return html;
+  }
+  /** Detalhes de um bloco genérico da grade (optativas, livre escolha). */
+  function htmlDetalhesBloco(alvo, box) {
+    const c = S.M.grade[+alvo.idx];
+    const f = preenchimentoBlocos()[c.idx] || { nomes: [] };
+    const v = S.creditosManuais[c.category] || 0;
+    const preenchidos = f.nomes.filter((x) => x.code);
+    const html = `
+        <header><span class="cat-pill cat-${c.category}">${nomeCat(c.category)}</span>
           <button type="button" class="fechar" aria-label="Fechar">${icone("fechar")}</button></header>
         <h3>${esc(c.name)}</h3>
         <p class="det-meta">${esc(metaDe(null, c.credits, c.category))} · ${c.semester}º período recomendado</p>
-        ${f.nomes.some((x) => x.code) ? `<h4>Preenchido por</h4><ul class="lista">${f.nomes.filter((x) => x.code).map((x) => linhaCurso(x.code)).join("")}</ul>` : ""}
+        ${preenchidos.length ? `<h4>Preenchido por</h4><ul class="lista">${preenchidos.map((x) => linhaCurso(x.code)).join("")}</ul>` : ""}
         ${GRUPOS_OPT[c.category] ? `<button type="button" class="btn btn-ghost" data-ver-opt="${c.category}">Ver catálogo: ${esc(GRUPOS_OPT[c.category])}</button>` : ""}
         <h4>Créditos extras (manual)</h4>
         <p class="det-meta">Some aqui ${CATS[c.category].un} de ${CATS[c.category].nome.toLowerCase()} que não estão no perfil.</p>
         <input type="number" min="0" step="1" value="${v}" data-creditos="${c.category}" class="campo" aria-label="Créditos extras de ${esc(CATS[c.category].nome.toLowerCase())}">`;
-      box.dataset.alvo = "i:" + c.idx;
-    } else return;
+    box.dataset.alvo = "i:" + c.idx;
+    return html;
+  }
+
+  function abreDetalhes(alvo) {
+    const box = $("#detalhes");
+    let html = "";
+    if (alvo.code) {
+      html = htmlDetalhesCurso(alvo, box);
+      if (html == null) return;
+    } else if (alvo.idx != null) html = htmlDetalhesBloco(alvo, box);
+    else return;
     box.innerHTML = html;
     mostraPainel();
   }
