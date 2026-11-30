@@ -90,48 +90,65 @@
     const texto = `${pctTela(pct)} do curso registrado${ganho ? `; passando em tudo neste período, mais ${pctTela(ganho)} (estimativa)` : ""}`;
     return `<div class="cq-barra" role="img" aria-label="${esc(texto)}" title="${esc(texto)}"><i class="cq-ok" style="width:${pct * 100}%"></i><i class="cq-prev" style="width:${ganho * 100}%"></i></div>`;
   }
+  // Cartão da fase, calouro: base que destrava, primeiro marco e primeiros passos
+  function partesCalouro(m, z, marco) {
+    const { fase } = m, partes = [];
+    const pend = S.M.grade.filter((c) => c.code && c.category === 1 && !concluido(statusDe(c.code)));
+    const menor = Math.min(...pend.map((c) => c.semester));
+    const base = maisDestrava(pend.filter((c) => c.semester === menor).map((c) => c.code));
+    if (base && base[1].length) partes.push(`<h4>${z ? "Base que destrava tudo" : "Base do curso"}</h4><p>Passando em <b>${esc(S.M.info(base[0]).name)}</b>, você libera ${base[1].length} ${base[1].length === 1 ? "matéria" : "matérias"} nos próximos períodos.</p><p class="chips">${htmlLibera(base[1])}</p>`);
+    const alvo = fase.pct < 0.1 ? 0.1 : 0.25;
+    partes.push(`<h4>Primeiro marco 🏁</h4><p>${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}% do curso.</p>`);
+    const temPlano = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.length);
+    const temOpt = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.some((it) => it.category == 2 || it.category == 4));
+    const doSiga = /^siga/i.test((S.perfil.fonte && S.perfil.fonte.geradoPor) || "");
+    partes.push(`<h4>Primeiros passos</h4><ul class="checklist">${[[doSiga, "Importar o histórico"], [temPlano, "Planejar o próximo período"], [temOpt, "Dar uma olhada nas optativas"]]
+      .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": feito" : ": a fazer"}</span></li>`).join("")}</ul>`);
+    return partes;
+  }
+  // Cartão da fase, meio: andamento do período, o que destrava e o próximo marco
+  function partesMeio(m, z, marco, cr) {
+    const { fase } = m, partes = [];
+    const cursando = cursandoAgora(), ganho = ganhoDoPeriodo(m);
+    if (ganho > 0) partes.push(`<h4>Andamento do período</h4><p>Passando em tudo, você avança +${pctTela(ganho)}: ${pctTela(fase.pct)} → ${pctTela(Math.min(1, fase.pct + ganho))} no fim do período (estimativa).</p>`);
+    const d = maisDestrava(cursando);
+    if (d && d[1].length) partes.push(`<h4>O que você destrava</h4><p>Passando em <b>${esc(S.M.info(d[0]).name)}</b>:</p><p class="chips">${htmlLibera(d[1])}</p>`);
+    const alvo = fase.pct < 0.5 ? 0.5 : 0.75;
+    partes.push(`<h4>${alvo === 0.5 ? "Metade do caminho ⛰️" : "Rumo à reta final 🏁"}</h4><p>${z ? "🐢 Devagar e sempre. " : ""}${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}%. Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr${z ? "; escolha pelo que te interessa" : ""}.</p>`);
+    return partes;
+  }
+  // Cartão da fase, reta final: o que falta e o checklist da formatura
+  function partesFinal(m, z, feitoCr, cr) {
+    const partes = [];
+    const falta = Math.max(0, Math.ceil(m.totalCr - feitoCr - 1e-9));
+    partes.push(`<h4>${z ? "Reta final 🏁" : "O que falta"}</h4><p>${falta === 1 ? "Falta" : "Faltam"} ${falta} cr${falta ? `, em ${Math.ceil(falta / 4) === 1 ? "uma matéria" : `umas ${Math.ceil(falta / 4)} matérias`} (estimativa)` : ""}.</p>`);
+    const ok = (code) => fonteDe(code) === "importado" || fonteDe(code) === "declarado";
+    const t5 = cr("5");
+    partes.push(`<h4>Checklist da formatura</h4><ul class="checklist">${[[ok(CQ().PG), "Projeto de Graduação"], [ok(CQ().ESTAGIO), "Estágio obrigatório"],
+      [t5.ok >= t5.total, `Extensão/ACE: ${fmt(t5.ok)} de ${fmt(t5.total)} h`], [cr(4).ok >= cr(4).total, `Humanas: ${fmt(cr(4).ok)} de ${fmt(cr(4).total)} cr`],
+      [cr(2).ok >= cr(2).total, `Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr`]]
+      .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": cumprido" : ": falta"}</span></li>`).join("")}</ul>`);
+    return partes;
+  }
+  // Período do plano com duas ou mais 🟠/🔴: dá para planejar (frase da tabela de conquistas).
+  function frasesDificeis(z) {
+    const partes = [];
+    S.M.periodos.filter((p) => p.tipo === "planejado" || p.tipo === "atual").forEach((p) => {
+      const n = p.itens.filter((it) => it.status !== "reprovado" && ((guiaDe(it.alvo) || {}).nivel || 0) >= 4).length;
+      if (n >= 2) partes.push(`<p class="frase-dificeis">${z ? `🧘 Calma, Calabreso. Período ${esc(p.nome)} com ${n} matérias difíceis: dá para planejar.`
+        : `O período ${esc(p.nome)} tem ${n} matérias difíceis. Vale planejar com folga.`}</p>`);
+    });
+    return partes;
+  }
   function htmlCartaoFase(m) {
     const z = S.tom === "zoeira";
     const { fase } = m, [emoji, nome] = FASES[fase.fase];
     const T = totais(), cr = (k) => T[k] ? T[k] : { ok: 0, total: 0, plan: 0, cur: 0 };
     const feitoCr = fase.pct * m.totalCr;
     const marco = (alvo) => Math.max(0, Math.ceil(alvo * m.totalCr - feitoCr - 1e-9));
-    const partes = [];
-    if (fase.fase === "calouro") {
-      const pend = S.M.grade.filter((c) => c.code && c.category === 1 && !concluido(statusDe(c.code)));
-      const menor = Math.min(...pend.map((c) => c.semester));
-      const base = maisDestrava(pend.filter((c) => c.semester === menor).map((c) => c.code));
-      if (base && base[1].length) partes.push(`<h4>${z ? "Base que destrava tudo" : "Base do curso"}</h4><p>Passando em <b>${esc(S.M.info(base[0]).name)}</b>, você libera ${base[1].length} ${base[1].length === 1 ? "matéria" : "matérias"} nos próximos períodos.</p><p class="chips">${htmlLibera(base[1])}</p>`);
-      const alvo = fase.pct < 0.1 ? 0.1 : 0.25;
-      partes.push(`<h4>Primeiro marco 🏁</h4><p>${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}% do curso.</p>`);
-      const temPlano = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.length);
-      const temOpt = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.some((it) => it.category == 2 || it.category == 4));
-      const doSiga = /^siga/i.test((S.perfil.fonte && S.perfil.fonte.geradoPor) || "");
-      partes.push(`<h4>Primeiros passos</h4><ul class="checklist">${[[doSiga, "Importar o histórico"], [temPlano, "Planejar o próximo período"], [temOpt, "Dar uma olhada nas optativas"]]
-        .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": feito" : ": a fazer"}</span></li>`).join("")}</ul>`);
-    } else if (fase.fase === "meio") {
-      const cursando = cursandoAgora(), ganho = ganhoDoPeriodo(m);
-      if (ganho > 0) partes.push(`<h4>Andamento do período</h4><p>Passando em tudo, você avança +${pctTela(ganho)}: ${pctTela(fase.pct)} → ${pctTela(Math.min(1, fase.pct + ganho))} no fim do período (estimativa).</p>`);
-      const d = maisDestrava(cursando);
-      if (d && d[1].length) partes.push(`<h4>O que você destrava</h4><p>Passando em <b>${esc(S.M.info(d[0]).name)}</b>:</p><p class="chips">${htmlLibera(d[1])}</p>`);
-      const alvo = fase.pct < 0.5 ? 0.5 : 0.75;
-      partes.push(`<h4>${alvo === 0.5 ? "Metade do caminho ⛰️" : "Rumo à reta final 🏁"}</h4><p>${z ? "🐢 Devagar e sempre. " : ""}${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}%. Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr${z ? "; escolha pelo que te interessa" : ""}.</p>`);
-    } else {
-      const falta = Math.max(0, Math.ceil(m.totalCr - feitoCr - 1e-9));
-      partes.push(`<h4>${z ? "Reta final 🏁" : "O que falta"}</h4><p>${falta === 1 ? "Falta" : "Faltam"} ${falta} cr${falta ? `, em ${Math.ceil(falta / 4) === 1 ? "uma matéria" : `umas ${Math.ceil(falta / 4)} matérias`} (estimativa)` : ""}.</p>`);
-      const ok = (code) => fonteDe(code) === "importado" || fonteDe(code) === "declarado";
-      const t5 = cr("5");
-      partes.push(`<h4>Checklist da formatura</h4><ul class="checklist">${[[ok(CQ().PG), "Projeto de Graduação"], [ok(CQ().ESTAGIO), "Estágio obrigatório"],
-        [t5.ok >= t5.total, `Extensão/ACE: ${fmt(t5.ok)} de ${fmt(t5.total)} h`], [cr(4).ok >= cr(4).total, `Humanas: ${fmt(cr(4).ok)} de ${fmt(cr(4).total)} cr`],
-        [cr(2).ok >= cr(2).total, `Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr`]]
-        .map(([v, t]) => `<li>${v ? "☑" : "☐"} ${t}<span class="sr">${v ? ": cumprido" : ": falta"}</span></li>`).join("")}</ul>`);
-    }
-    // Período do plano com duas ou mais 🟠/🔴: dá para planejar (frase da tabela de conquistas).
-    S.M.periodos.filter((p) => p.tipo === "planejado" || p.tipo === "atual").forEach((p) => {
-      const n = p.itens.filter((it) => it.status !== "reprovado" && ((guiaDe(it.alvo) || {}).nivel || 0) >= 4).length;
-      if (n >= 2) partes.push(`<p class="frase-dificeis">${z ? `🧘 Calma, Calabreso. Período ${esc(p.nome)} com ${n} matérias difíceis: dá para planejar.`
-        : `O período ${esc(p.nome)} tem ${n} matérias difíceis. Vale planejar com folga.`}</p>`);
-    });
+    const partes = fase.fase === "calouro" ? partesCalouro(m, z, marco)
+      : fase.fase === "meio" ? partesMeio(m, z, marco, cr) : partesFinal(m, z, feitoCr, cr);
+    partes.push(...frasesDificeis(z));
     partes.push(`<h4>Previsão de formatura</h4><p class="previsao">${esc(m.previsao.texto)}${m.previsao.estado === "previsao" ? " 🎓" : ""}</p>`);
     return `<article class="cartao-fase fase-${fase.fase}" aria-labelledby="fase-titulo">
       <h3 id="fase-titulo">${emoji} ${nome}${fase.declarado ? ` <span class="marca-declarado">· declarado</span><span class="sr"> (inclui aprovações registradas por você)</span>` : ""}</h3>

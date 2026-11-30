@@ -18,10 +18,16 @@
    * Painel "Seus dados": explica e MOSTRA as garantias. A lista de recursos carregados vem da própria
    * API do navegador (performance.getEntriesByType), então dá para conferir que nada saiu deste site.
    */
-  function abrePrivacidade() {
+  /** Verificação ao vivo: em file:, nenhum endereço de internet; por HTTP, quantos recursos vieram de outros sites. */
+  function htmlVerificacao() {
     const aqui = location.origin === "null" || location.protocol === "file:" ? "file:" : location.origin;
     const recursos = performance.getEntriesByType("resource").map((r) => r.name);
     const externos = recursos.filter((u) => { try { const o = new URL(u); return o.protocol !== "file:" && o.origin !== location.origin && o.protocol !== "blob:" && o.protocol !== "data:"; } catch (e) { return false; } });
+    return aqui === "file:" ? "Aberto direto do seu computador (<code>file:</code>): nenhum endereço de internet é usado." :
+      `Recursos carregados por esta página: <b>${recursos.length}</b> · de outros sites: <b class="${externos.length ? "alerta" : "ok"}">${externos.length}</b>${externos.length ? ` (${esc(externos.join(", "))})` : " ✓"} · origem <code>${esc(aqui)}</code>.`;
+  }
+  function abrePrivacidade() {
+    const verificacao = htmlVerificacao();
     const chaves = [];
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(STORE)) chaves.push([k.slice(STORE.length), (localStorage.getItem(k) || "").length]); } } catch (e) { /* sem acesso */ }
     const box = $("#detalhes");
@@ -37,8 +43,7 @@
         <li>${icone("privacidade", 16)} <span><b>Guardado só neste navegador</b> (localStorage). Outra pessoa, outro navegador ou o site publicado não veem nada disso.</span></li>
       </ul>
       <h4>Verificação ao vivo</h4>
-      <p class="det-meta">${aqui === "file:" ? "Aberto direto do seu computador (<code>file:</code>): nenhum endereço de internet é usado." :
-        `Recursos carregados por esta página: <b>${recursos.length}</b> · de outros sites: <b class="${externos.length ? "alerta" : "ok"}">${externos.length}</b>${externos.length ? ` (${esc(externos.join(", "))})` : " ✓"} · origem <code>${esc(aqui)}</code>.`}<br> Para conferir por conta própria: F12 → aba <b>Rede</b> (Network), ou desligue a internet e continue usando.</p>
+      <p class="det-meta">${verificacao}<br> Para conferir por conta própria: F12 → aba <b>Rede</b> (Network), ou desligue a internet e continue usando.</p>
       <h4>O que está guardado neste navegador</h4>
       <ul class="lista">${chaves.length ? chaves.map(([k, n]) => `<li><code>${esc(k)}</code><small>${decimal(n / 1024)} KB</small></li>`).join("") : "<li>Nada.</li>"}</ul>
       <div class="add">

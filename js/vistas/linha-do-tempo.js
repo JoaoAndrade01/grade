@@ -49,50 +49,76 @@
     return cols;
   }
 
+  // Bloco de transferidas sem nenhum item (todas foram ao semestre original): some da tela, fica no modelo (D-03, D-08).
+  // A coluna das registradas por você sem semestre também some quando fica vazia.
+  function someDaTela(col) {
+    if (!col.p || col.itens.length) return false;
+    return (col.p.semestre == null && anoDoBloco(col.p.nome) != null) || !!col.p.declarado;
+  }
+
+  // Foco: some o concluído (inclusive transferidas aprovadas, dispensas e declaradas) e a reprovação já superada;
+  // nos períodos passados, some também a reprovação ainda não superada (a disciplina continua pendente na Grade).
+  // Períodos passados sem nada elegível somem (null), inclusive o bloco; o período atual sempre aparece, com a reprovação
+  // esperada; os planejados não mudam.
+  function aplicaFoco(col) {
+    if (!focoAtivo()) return col;
+    const passado = !col.p || col.p.tipo === "cursado";
+    const filtrada = { ...col, itens: col.itens.filter(({ it }) => it.status !== "aprovado"
+      && !(it.status === "reprovado" && (passado || concluido(statusDe(it.alvo))))) };
+    return passado && !filtrada.itens.length ? null : filtrada;
+  }
+
+  function subsDoItem(it, bloco, decl) {
+    const subs = bloco != null ? [`<span class="etq-transferida">transferida · bloco ${bloco}</span>`]
+      : decl ? [`<span class="etq-transferida etq-declarada">${iconeEstado(ICONE_DECLARADA, 12)} registrada por você${it.semestreDeclarado ? "" : " · sem semestre"}</span>`] : [];
+    if (it.equivale && S.M.curr[it.equivale]) subs.push(`${icone("equivalencias", 12)} ${esc(it.equivale)} ${esc(S.M.curr[it.equivale].name)}`);
+    if (it.dispensas.length) subs.push("dispensa " + it.dispensas.map(esc).join(", "));
+    return subs;
+  }
+
+  // Alertas pelo tipo do registro de origem: a transferida é histórico aprovado, mesmo na coluna do atual ou de um plano.
+  function alertasDoItem(it, bloco, decl, p) {
+    const tipo = bloco != null || decl ? "cursado" : p.tipo;
+    const aviso = tipo !== "cursado" && it.status !== "reprovado" ? avisos(it.alvo, p.semestre) : [];
+    const oferta = tipo === "planejado" && it.status !== "reprovado" ? avisoOferta(it.alvo, p.nome) : null;
+    return { aviso, oferta };
+  }
+
+  function cartaoTimeline({ it, bloco, decl }, col, p, marcas) {
+    const subs = subsDoItem(it, bloco, decl);
+    const { aviso, oferta } = alertasDoItem(it, bloco, decl, p);
+    if (oferta) { marcas.temOferta = true; aviso.push(oferta.texto); subs.push(`<span class="aviso-oferta">${esc(oferta.curto)}</span>`); }
+    return card({
+      code: it.alvo, name: it.name, cat: it.category, status: it.status, nota: it.nota, origem: decl ? ORIGEM_DECL : "perfil", periodo: col.nome, ri: it.ri, transferida: bloco != null,
+      declarada: !!decl, ...(decl ? { icone: ICONE_DECLARADA } : {}),
+      meta: metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category), sub: subs.join("<br>"), aviso,
+      ...(bloco != null ? { classe: "transferida", titulo: `transferida do curso anterior (bloco ${bloco})` } : {}),
+    });
+  }
+
+  function chipsDoPeriodo(p, cr) {
+    const tipoChip = p.declarado ? `<span class="chip">sem semestre</span>`
+      : { atual: `<span class="chip chip-atual">atual</span>`, planejado: `<span class="chip chip-plan">planejado</span>`, cursado: "" }[p.tipo];
+    return `${tipoChip}${p.nota ? `<span class="chip">${esc(p.nota)}</span>` : ""}<span class="chip">${fmt(cr)} cr</span>${p.editado ? `<span class="chip chip-alerta" title="Editado no navegador — exporte o perfil para salvar">editado</span>` : ""}`;
+  }
+
+  function htmlColunaTimeline(colOriginal) {
+    const p = colOriginal.p || colOriginal;
+    if (someDaTela(colOriginal)) return "";
+    const col = aplicaFoco(colOriginal);
+    if (!col) return "";
+    const cr = G.regras.planejamento.creditosDoPeriodo(col.itens.map(({ it }) => it));
+    const marcas = { temOferta: false };
+    const cards = col.itens.map((x) => cartaoTimeline(x, col, p, marcas)).join("");
+    const chips = chipsDoPeriodo(p, cr);
+    const notas = (p.tipo === "atual" && p.deduzido ? notaHtml(NOTA_RA19) : "") + (marcas.temOferta ? notaHtml(notaRA20()) : "");
+    return coluna(p.nome, chips, cards, `col-${p.tipo}${col.so ? " col-original" : ""}`, notas);
+  }
+
   function renderTimeline() {
     if (!S.M.periodos.length) return semPerfil("A linha do tempo mostra as disciplinas no período em que você cursou (ou planeja cursar).");
     let html = "";
-    colunasTimeline().forEach((colOriginal) => {
-      let col = colOriginal;
-      const p = col.p || col;
-      // Bloco de transferidas sem nenhum item (todas foram ao semestre original): some da tela, fica no modelo (D-03, D-08).
-      if (col.p && col.p.semestre == null && anoDoBloco(col.p.nome) != null && !col.itens.length) return;
-      if (col.p && col.p.declarado && !col.itens.length) return;
-      // Foco: some o concluído (inclusive transferidas aprovadas, dispensas e declaradas) e a reprovação já superada;
-      // nos períodos passados, some também a reprovação ainda não superada (a disciplina continua pendente na Grade).
-      // Períodos passados sem nada elegível somem, inclusive o bloco; o período atual sempre aparece, com a reprovação
-      // esperada; os planejados não mudam.
-      if (focoAtivo()) {
-        const passado = !col.p || col.p.tipo === "cursado";
-        col = { ...col, itens: col.itens.filter(({ it }) => it.status !== "aprovado"
-          && !(it.status === "reprovado" && (passado || concluido(statusDe(it.alvo))))) };
-        if (passado && !col.itens.length) return;
-      }
-      const cr = G.regras.planejamento.creditosDoPeriodo(col.itens.map(({ it }) => it));
-      let temOferta = false;
-      const cards = col.itens.map(({ it, bloco, decl }) => {
-        const subs = bloco != null ? [`<span class="etq-transferida">transferida · bloco ${bloco}</span>`]
-          : decl ? [`<span class="etq-transferida etq-declarada">${iconeEstado(ICONE_DECLARADA, 12)} registrada por você${it.semestreDeclarado ? "" : " · sem semestre"}</span>`] : [];
-        if (it.equivale && S.M.curr[it.equivale]) subs.push(`${icone("equivalencias", 12)} ${esc(it.equivale)} ${esc(S.M.curr[it.equivale].name)}`);
-        if (it.dispensas.length) subs.push("dispensa " + it.dispensas.map(esc).join(", "));
-        // Alertas pelo tipo do registro de origem: a transferida é histórico aprovado, mesmo na coluna do atual ou de um plano.
-        const tipo = bloco != null || decl ? "cursado" : p.tipo;
-        const aviso = tipo !== "cursado" && it.status !== "reprovado" ? avisos(it.alvo, p.semestre) : [];
-        const oferta = tipo === "planejado" && it.status !== "reprovado" ? avisoOferta(it.alvo, p.nome) : null;
-        if (oferta) { temOferta = true; aviso.push(oferta.texto); subs.push(`<span class="aviso-oferta">${esc(oferta.curto)}</span>`); }
-        return card({
-          code: it.alvo, name: it.name, cat: it.category, status: it.status, nota: it.nota, origem: decl ? ORIGEM_DECL : "perfil", periodo: col.nome, ri: it.ri, transferida: bloco != null,
-          declarada: !!decl, ...(decl ? { icone: ICONE_DECLARADA } : {}),
-          meta: metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category), sub: subs.join("<br>"), aviso,
-          ...(bloco != null ? { classe: "transferida", titulo: `transferida do curso anterior (bloco ${bloco})` } : {}),
-        });
-      }).join("");
-      const tipoChip = p.declarado ? `<span class="chip">sem semestre</span>`
-        : { atual: `<span class="chip chip-atual">atual</span>`, planejado: `<span class="chip chip-plan">planejado</span>`, cursado: "" }[p.tipo];
-      const chips = `${tipoChip}${p.nota ? `<span class="chip">${esc(p.nota)}</span>` : ""}<span class="chip">${fmt(cr)} cr</span>${p.editado ? `<span class="chip chip-alerta" title="Editado no navegador — exporte o perfil para salvar">editado</span>` : ""}`;
-      const notas = (p.tipo === "atual" && p.deduzido ? notaHtml(NOTA_RA19) : "") + (temOferta ? notaHtml(notaRA20()) : "");
-      html += coluna(p.nome, chips, cards, `col-${p.tipo}${col.so ? " col-original" : ""}`, notas);
-    });
+    colunasTimeline().forEach((colOriginal) => { html += htmlColunaTimeline(colOriginal); });
 
     const tot = totais();
     const falta = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);

@@ -70,12 +70,8 @@
   const reqsOk = (info, semestre) => !info || (info.req.every((r) => requisitoCumprido(r, semestre))
     && info.coreq.every((r) => requisitoCumprido(r, semestre, true)));
 
-  function renderPlanejamento(p) {
-    const ult = ultimoPlanejado();
-    const need = necessidades();
-    const tot = totais();
-    // pendências para formar
-    const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+  // Avisos de requisito e de oferta dos itens planejados
+  function avisosDoPlano() {
     const avisosPlan = [];
     G.periodosPlanejaveis().forEach((q) => q.itens.forEach((it) => {
       if (it.status === "reprovado") return;
@@ -89,28 +85,49 @@
       const of = avisoOferta(it.alvo, q.nome);
       if (of) avisosPlan.push(`<li><b>${esc(it.code)}</b> em ${esc(q.nome)}: <span class="aviso-oferta">${esc(of.texto)}</span></li>`);
     }));
-    const pend = semPeriodo.map((c) => {
+    return avisosPlan;
+  }
+
+  // pendências para formar
+  function htmlPendencias(need, tot) {
+    const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+    return semPeriodo.map((c) => {
       const pars = paridadesOferta(c.code);
       return `<li><b>${esc(c.code)}</b> ${esc(c.name)} <small>${pars.length ? `turma em ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" e ")}` : "sem horário fixo"}</small></li>`;
     }).join("") + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
       `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].analise ? ` · fora ${fmt(tot[k].analise)} em análise por equivalência` : ""}</li>`).join("");
+  }
 
-    // sugestões (com busca por horário)
+  // sugestões (com busca por horário)
+  function htmlSugestoes(p) {
     let cands = candidatos(p);
     if (S.cronoSlot != null) cands = cands.filter((c) => c.cel.has(S.cronoSlot));
-    const sug = cands.map((c) => `<li class="${c.choques.length ? "choca" : "cabe"}">
+    return cands.map((c) => `<li class="${c.choques.length ? "choca" : "cabe"}">
         <span>${seloGuia(c.code, true)} <b>${esc(c.code)}</b> ${esc(c.i.name)} <small>${esc(metaDe(null, valorCat(c.i), c.i.category))} · ${c.obrig ? "obrigatória" : esc(GRUPOS_OPT[c.i.category] || "")}</small><br>
         <small>${textoPresenca(c.code) ? esc(textoPresenca(c.code)) + " · " : ""}${icone("relogio", 13)} ${esc(c.horarios.join(", "))}${c.choques.length ? ` · choca com ${esc(c.choques.join(", "))}` : " · cabe"}</small></span>
         <button type="button" class="mini-btn" data-sugadd="${esc(c.code)}">${icone("mais", 14)} ${esc(p.nome)}</button></li>`).join("");
-    const slotTxt = S.cronoSlot != null ? `${DIAS_NOME[Math.floor(S.cronoSlot / 100)]} ${pad(S.cronoSlot % 100)}h` : "";
+  }
 
+  function htmlProposta(p) {
     const prop = S.proposta && S.proposta.periodo === p.nome ? S.proposta : null;
-    const propHtml = prop ? `<div class="proposta">
+    if (!prop) return "";
+    return `<div class="proposta">
         <h4>Proposta para ${esc(p.nome)} (${fmt(prop.itens.reduce((a, x) => a + (x.cat == 5 ? 0 : x.cr), 0))} cr)</h4>
         <ul>${prop.itens.map((x) => `<li>${seloGuia(x.code, true)} <b>${esc(x.code)}</b> ${esc(x.name)} <small>${x.semHorario ? "sem horário fixo" : esc(x.horarios.join(", "))}</small></li>`).join("") || "<li>Nada novo cabe sem choque.</li>"}</ul>
         ${["2", "4"].filter((k) => prop.falta[k] > 0).map((k) => `<p class="alerta">Ainda faltariam ${fmt(prop.falta[k])} cr de ${CATS[k].nome}${k === "4" ? " (Humanas não tem horário na referência — escolha no SIGA)" : " — tente outro semestre ou equivalência"}.</p>`).join("")}
         <div class="add"><button type="button" class="btn btn-sm btn-primario-sm" id="prop-aplicar" ${prop.itens.length ? "" : "disabled"}>Aplicar proposta</button><button type="button" class="btn btn-sm btn-ghost" id="prop-fechar">Descartar</button></div>
-      </div>` : "";
+      </div>`;
+  }
+
+  function renderPlanejamento(p) {
+    const ult = ultimoPlanejado();
+    const need = necessidades();
+    const tot = totais();
+    const avisosPlan = avisosDoPlano();
+    const pend = htmlPendencias(need, tot);
+    const sug = htmlSugestoes(p);
+    const slotTxt = S.cronoSlot != null ? `${DIAS_NOME[Math.floor(S.cronoSlot / 100)]} ${pad(S.cronoSlot % 100)}h` : "";
+    const propHtml = htmlProposta(p);
 
     return `<section class="plano">
       <div class="plano-col">
@@ -129,13 +146,9 @@
   }
 
   // ---------- Vista: Cronograma ----------
-  function renderCronograma() {
-    const ps = G.periodosPlanejaveis();
-    if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
-    if (!ps.some((p) => p.nome === S.cronoPeriodo)) S.cronoPeriodo = (G.periodosFuturos()[0] || ps[0] || {}).nome || null;
-    const p = S.M.periodos.find((x) => x.nome === S.cronoPeriodo);
+  function htmlTopoCrono(ps, p) {
     const abas = ps.map((x) => `<button type="button" data-cperiodo="${esc(x.nome)}" aria-pressed="${x.nome === S.cronoPeriodo}">${esc(x.nome)}${x.tipo === "atual" ? " · atual" : ""}</button>`).join("");
-    const topo = `<div class="crono-topo">
+    return `<div class="crono-topo">
         <div class="seg seg-sm" role="group" aria-label="Período">${abas}</div>
         <button type="button" class="btn btn-sm ctl" id="novo-periodo" title="Adicionar período" aria-label="Adicionar período">${rotulo(icone("mais", 16), "Período")}</button>
         <span class="espaco"></span>
@@ -144,48 +157,51 @@
         ${p && p.editado && G.periodoDoPerfil(p.nome) ? `<button type="button" class="btn btn-sm btn-ghost" id="descartar" title="Volta ao conteúdo original do perfil">Descartar edições de ${esc(p.nome)}</button>` : ""}
         ${p && p.tipo === "planejado" ? `<button type="button" class="btn btn-sm btn-perigo-ghost ctl" id="excluir-periodo" title="Excluir período">${rotulo(icone("lixeira", 14), "Excluir período")}</button>` : ""}
       </div>`;
-    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p></div>`;
+  }
 
-    const cor = {};
-    p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
-    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
+  function textoMetaItem(it) {
+    return `${esc(metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category))}${it.status !== "planejado" ? " · " + ROTULO[it.status].toLowerCase() : ""}${textoPresenca(it.alvo) ? " · " + esc(textoPresenca(it.alvo)) : ""}`;
+  }
 
-    // ocupação e choques
-    const { ocup, choques, textoChoques } = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
+  function htmlHorarioItem(it) {
+    return `<small class="${it.cel.size ? "" : "alerta"}">${it.cel.size ? `${formataHorarios(it.cel).join(", ")} · ${it.cel.size} h/sem` : "sem horário"}</small>`;
+  }
 
-    let cr = 0, hs = 0;
-    const lista = p.itens.map((it) => {
-      if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
-      hs += it.cel.size;
-      const aviso = p.tipo !== "cursado" && it.status !== "reprovado" ? avisos(it.alvo, p.semestre) : [];
-      const oferta = p.tipo === "planejado" && it.status !== "reprovado" ? avisoOferta(it.alvo, p.nome) : null;
-      return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
+  function htmlRefLinha(it, p) {
+    const of = ofertaDe(it.code, p.nome);
+    if (!of) return "";
+    const igual = formataHorarios(parseHorarios(of)).join(",") === formataHorarios(it.cel).join(",");
+    if (igual) return `<div class="ref-linha ok">✓ igual ao horário de referência</div>`;
+    return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
+  }
+
+  function htmlItemCrono(it, p, cor) {
+    const vale = it.status !== "reprovado";
+    const aviso = p.tipo !== "cursado" && vale ? avisos(it.alvo, p.semestre) : [];
+    const oferta = p.tipo === "planejado" && vale ? avisoOferta(it.alvo, p.nome) : null;
+    return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
         <button type="button" class="crono-pick" data-csel="${esc(it.code)}">
-          <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${esc(metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category))}${it.status !== "planejado" ? " · " + ROTULO[it.status].toLowerCase() : ""}${textoPresenca(it.alvo) ? " · " + esc(textoPresenca(it.alvo)) : ""}</small>
-          <small class="${it.cel.size ? "" : "alerta"}">${it.cel.size ? `${formataHorarios(it.cel).join(", ")} · ${it.cel.size} h/sem` : "sem horário"}</small>
+          <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${textoMetaItem(it)}</small>
+          ${htmlHorarioItem(it)}
           ${aviso.length ? `<small class="alerta">${icone("alerta", 13)} ${esc(aviso.join("; "))}</small>` : ""}
           ${oferta ? `<small class="aviso-oferta">${icone("alerta", 13)} ${esc(oferta.texto)}</small>` : ""}</span>
         </button>
         <button type="button" class="x" data-cremove="${esc(it.code)}" title="Remover do período" aria-label="Remover ${esc(it.code)} do período">${icone("fechar", 16)}</button>
-        ${(() => {
-          const of = ofertaDe(it.code, p.nome);
-          if (!of) return "";
-          const igual = formataHorarios(parseHorarios(of)).join(",") === formataHorarios(it.cel).join(",");
-          if (igual) return `<div class="ref-linha ok">✓ igual ao horário de referência</div>`;
-          return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
-        })()}
+        ${htmlRefLinha(it, p)}
       </li>`;
-    }).join("");
+  }
 
-    // opções para adicionar: obrigatórias pendentes + catálogo ainda não feitas
+  // opções para adicionar: obrigatórias pendentes + catálogo ainda não feitas
+  function htmlOpcoesAdd(p) {
     const jaNo = new Set(p.itens.map((it) => it.alvo));
-    const opcoes = S.M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
+    return S.M.grade.filter((c) => c.code && !concluido(statusDe(c.code)) && !jaNo.has(c.code))
       .map((c) => `<option value="${esc(c.code)}">${esc(c.code)} — ${esc(c.name)} (obrigatória)</option>`)
       .concat(S.M.catalogo.filter((o) => !concluido(statusDe(o.code)) && !jaNo.has(o.code))
         .map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${GRUPOS_OPT[o.category] || "optativa"})</option>`)).join("");
+  }
 
-    // grade semanal
-    const linhas = H_FIM - H_INI;
+  // grade semanal: rótulos de hora e células clicáveis
+  function htmlCelulas(ocup) {
     const celFoco = S.celTab != null && S.celTab % 100 >= H_INI && S.celTab % 100 < H_FIM && S.celTab < DIAS.length * 100 ? S.celTab : H_INI;
     let celulas = "";
     for (let h = H_INI; h < H_FIM; h++) {
@@ -199,6 +215,10 @@
           aria-label="${DIAS_NOME[di]} ${pad(h)}h: ${esc(estado)}"${pressionado} style="grid-row:${h - H_INI + 2};grid-column:${di + 2}"></button>`;
       });
     }
+    return celulas;
+  }
+
+  function htmlBlocos(p, cor) {
     let blocos = "";
     DIAS.forEach((d, di) => {
       // blocos contínuos por disciplina, com faixas (lanes) para choques
@@ -229,20 +249,28 @@
           <b>${seloGuia(r.it.alvo, true)} ${esc(r.it.code)}</b><span>${esc(r.it.name)}</span><small>${pad(ini)}–${pad(fim)}h</small></div>`;
       });
     });
-    const foraFaixa = p.itens.filter((it) => [...it.cel].some((c) => c % 100 < H_INI || c % 100 >= H_FIM));
+    return blocos;
+  }
 
-    return `<div class="crono">
-      ${topo}
-      <div class="crono-corpo">
-        <aside class="crono-lista">
+  function htmlCarga(p) {
+    if (!S.M.guia) return "";
+    const cont = {};
+    p.itens.forEach((it) => { const g = guiaDe(it.alvo); if (g && g.nivel && it.status !== "reprovado") cont[g.nivel] = (cont[g.nivel] || 0) + 1; });
+    const ks = Object.keys(cont).sort();
+    return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${S.M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
+  }
+
+  function htmlListaCrono(p, cor) {
+    let cr = 0, hs = 0;
+    p.itens.forEach((it) => {
+      if (it.status !== "reprovado" && it.category != 5) cr += it.credits;
+      hs += it.cel.size;
+    });
+    const lista = p.itens.map((it) => htmlItemCrono(it, p, cor)).join("");
+    const opcoes = htmlOpcoesAdd(p);
+    return `<aside class="crono-lista">
           <h3>${esc(p.nome)} <small>${fmt(cr)} cr · ${hs} h/sem</small></h3>
-          ${(() => {
-            if (!S.M.guia) return "";
-            const cont = {};
-            p.itens.forEach((it) => { const g = guiaDe(it.alvo); if (g && g.nivel && it.status !== "reprovado") cont[g.nivel] = (cont[g.nivel] || 0) + 1; });
-            const ks = Object.keys(cont).sort();
-            return ks.length ? `<p class="carga">Carga: ${ks.map((k) => `${S.M.guia.niveis[k].emoji}×${cont[k]}`).join("  ")}</p>` : "";
-          })()}
+          ${htmlCarga(p)}
           <p class="dica">${S.cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(S.cronoSel)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
           <ul>${lista || `<li class="vazio">Nenhuma disciplina.</li>`}</ul>
           ${S.M.ref && p.tipo !== "cursado" ? notaHtml(notaRA20()) : ""}
@@ -251,8 +279,15 @@
             <datalist id="opcoes-add">${opcoes}</datalist>
             <button type="button" class="btn btn-sm" id="add-btn">Adicionar</button>
           </div>
-        </aside>
-        <div class="crono-grade-wrap">
+        </aside>`;
+  }
+
+  function htmlGradeCrono(p, cor, { ocup, choques, textoChoques }) {
+    const linhas = H_FIM - H_INI;
+    const celulas = htmlCelulas(ocup);
+    const blocos = htmlBlocos(p, cor);
+    const foraFaixa = p.itens.filter((it) => [...it.cel].some((c) => c % 100 < H_INI || c % 100 >= H_FIM));
+    return `<div class="crono-grade-wrap">
           ${choques.length ? `<div class="choques">⚠ Choque de horário: ${Object.entries(textoChoques).map(([k, cs]) => `<b>${esc(k)}</b> (${formataHorarios(new Set(cs)).join(", ")})`).join(" · ")}</div>` : `<div class="choques ok">Sem choques de horário.</div>`}
           ${foraFaixa.length ? `<p class="dica">Fora da faixa ${H_INI}h–${H_FIM}h: ${foraFaixa.map((it) => esc(it.code)).join(", ")}</p>` : ""}
           <div class="crono-grade${S.cronoSel ? " editando" : " buscando"}" role="group" aria-label="Horários da semana: setas movem entre as células, Espaço ou Enter marca" style="--linhas:${linhas}">
@@ -260,7 +295,36 @@
             ${DIAS_NOME.map((d, i) => `<div class="dia" style="grid-column:${i + 2}">${d}</div>`).join("")}
             ${celulas}${blocos}
           </div>
-        </div>
+        </div>`;
+  }
+
+  // Garante um período escolhido entre os planejáveis e devolve esse período (ou undefined)
+  function periodoEscolhido(ps) {
+    if (!ps.some((p) => p.nome === S.cronoPeriodo)) S.cronoPeriodo = (G.periodosFuturos()[0] || ps[0] || {}).nome || null;
+    return S.M.periodos.find((x) => x.nome === S.cronoPeriodo);
+  }
+
+  function renderCronograma() {
+    const ps = G.periodosPlanejaveis();
+    if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
+    const p = periodoEscolhido(ps);
+    const topo = htmlTopoCrono(ps, p);
+    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p></div>`;
+
+    const cor = {};
+    p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
+    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
+
+    // ocupação e choques
+    const ocupacao = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
+    const lista = htmlListaCrono(p, cor);
+    const grade = htmlGradeCrono(p, cor, ocupacao);
+
+    return `<div class="crono">
+      ${topo}
+      <div class="crono-corpo">
+        ${lista}
+        ${grade}
       </div>
       ${p.tipo === "planejado" ? renderPlanejamento(p) : ""}
     </div>`;
@@ -280,8 +344,7 @@
     S.cronoSel = code;
     G.adicionaAoPeriodo(S.cronoPeriodo, code);
   }
-  G.acoes.naCadeia("painel:click", 20, (ev, t) => {
-    // cronograma
+  function cliqueCronograma(t) {
     const cp = t.closest("[data-cperiodo]");
     if (cp) { S.cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", S.cronoPeriodo); S.cronoSel = null; S.cronoSlot = null; return render(); }
     const cs = t.closest("[data-csel]");
@@ -289,7 +352,9 @@
     const cr = t.closest("[data-cremove]");
     if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${S.cronoPeriodo}?`)) G.removeDoPeriodo(S.cronoPeriodo, cr.dataset.cremove); return; }
     if (t.closest("#add-btn")) return adicionaPorTexto();
-    // planejamento
+    return SEGUE;
+  }
+  function cliquePlanejamento(t) {
     const sa = t.closest("[data-sugadd]");
     if (sa) { S.cronoSel = sa.dataset.sugadd; return G.adicionaAoPeriodo(S.cronoPeriodo, sa.dataset.sugadd); }
     if (t.closest("#slot-limpar")) { S.cronoSlot = null; return render(); }
@@ -301,6 +366,11 @@
       S.proposta = null; return G.gravaItens(S.cronoPeriodo, arr);
     }
     return SEGUE;
+  }
+  G.acoes.naCadeia("painel:click", 20, (ev, t) => {
+    // cronograma, depois planejamento
+    const r = cliqueCronograma(t);
+    return r === SEGUE ? cliquePlanejamento(t) : r;
   });
   G.acoes.naCadeia("painel:click", 50, (ev, t) => {
     const ur = t.closest("[data-usaref]");
@@ -329,6 +399,15 @@
     if (comArrasto) S.arrasto = { modo, visit: new Set([c]) };
     G.alteraCelula(S.cronoPeriodo, S.cronoSel, c, modo);
   }
+  // Destino do foco para cada tecla de navegação (undefined: tecla sem efeito; null: borda da grade)
+  function destinoDaTecla(ev, c) {
+    const di = Math.floor(c / 100), h = c % 100;
+    return {
+      ArrowRight: di < DIAS.length - 1 ? c + 100 : null, ArrowLeft: di > 0 ? c - 100 : null,
+      ArrowDown: h < H_FIM - 1 ? c + 1 : null, ArrowUp: h > H_INI ? c - 1 : null,
+      Home: ev.ctrlKey ? H_INI : di * 0 + h, End: ev.ctrlKey ? (DIAS.length - 1) * 100 + H_FIM - 1 : (DIAS.length - 1) * 100 + h,
+    }[ev.key];
+  }
   G.acoes.aoLigar(50, () => {
     const painel = $("#painel");
     painel.addEventListener("mousedown", (ev) => {
@@ -339,12 +418,7 @@
     // Setas movem o foco entre as células (só uma entra na ordem de Tab); Home/End vão aos extremos da linha.
     painel.addEventListener("keydown", (ev) => {
       const cel = ev.target.closest && ev.target.closest(".cel"); if (!cel) return;
-      const c = +cel.dataset.cel, di = Math.floor(c / 100), h = c % 100;
-      const destino = {
-        ArrowRight: di < DIAS.length - 1 ? c + 100 : null, ArrowLeft: di > 0 ? c - 100 : null,
-        ArrowDown: h < H_FIM - 1 ? c + 1 : null, ArrowUp: h > H_INI ? c - 1 : null,
-        Home: ev.ctrlKey ? H_INI : di * 0 + h, End: ev.ctrlKey ? (DIAS.length - 1) * 100 + H_FIM - 1 : (DIAS.length - 1) * 100 + h,
-      }[ev.key];
+      const destino = destinoDaTecla(ev, +cel.dataset.cel);
       if (destino === undefined) return;
       ev.preventDefault();
       const alvo = destino != null && painel.querySelector(`.cel[data-cel="${destino}"]`);

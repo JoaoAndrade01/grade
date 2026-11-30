@@ -51,6 +51,12 @@
     S.avisoSelos = novos.length === 1 ? `${S.tom === "zoeira" ? "Receba! " : ""}Nova conquista: ${lista}.` : `${novos.length} novas conquistas: ${lista}.`;
     agendaAvisos();
   }
+  /** Linha de regra de uma conquista: a regra (e a nota) se obtida, "quase lá" com a origem, ou a regra e o que falta. */
+  function textoRegraSelo(x) {
+    if (x.estado === "obtido") return esc(x.regra) + (x.nota ? ` · ${esc(x.nota)}` : "");
+    if (x.estado === "quase") return `quase lá (${esc(x.origem)}) · ${esc(x.falta)}`;
+    return esc(x.regra) + (x.falta && x.falta !== `falta ${x.regra}` ? " · " + esc(x.falta) : "");
+  }
   /** Conquistas em cartões grandes por grupo: emoji, nome, regra, progresso e "· declarado" ou "quase lá" quando couber. */
   function htmlEstante(m) {
     const obtidos = m.selos.filter((x) => x.estado === "obtido");
@@ -60,9 +66,7 @@
     const item = (x) => `<li class="selo s-${x.estado}${S.selosNovos.has(x.id) ? " novo" : ""}">
       <span class="selo-emoji" aria-hidden="true">${x.emoji}</span>
       <span class="selo-texto"><b>${esc(x.titulo)}</b>${x.estado === "obtido" && x.declarado ? ` <span class="marca-declarado">· declarado</span>` : ""}
-        <small>${x.estado === "obtido" ? esc(x.regra) + (x.nota ? ` · ${esc(x.nota)}` : "")
-          : x.estado === "quase" ? `quase lá (${esc(x.origem)}) · ${esc(x.falta)}`
-          : esc(x.regra) + (x.falta && x.falta !== `falta ${x.regra}` ? " · " + esc(x.falta) : "")}</small></span>
+        <small>${textoRegraSelo(x)}</small></span>
       <span class="selo-barra" aria-hidden="true"><i style="width:${pc(x)}%"></i></span>
       <span class="sr">${x.estado === "obtido" ? "obtida" : `${x.estado === "quase" ? "quase lá" : "ainda não"}, ${pc(x)}%`}</span></li>`;
     // Dentro de cada grupo: as obtidas, depois as que faltam por progresso decrescente ("quase" conta pelo progresso
