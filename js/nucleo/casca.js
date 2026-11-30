@@ -80,22 +80,20 @@
     G.rotas.aposRender();   // rotas por hash (RF-23): Detalhes pedidos, anúncio e endereço
     return r;
   }
-  function desenha() {
+  function aplicaModo() {
     if (S.pressao) { clearTimeout(S.pressao.timer); S.pressao = null; }   // troca de tela cancela a pressão longa
     // Modo clássico: força a aba Grade e mantém um pincel sempre ativo
     document.body.classList.toggle("classico", S.modoClassico);
     $("#modo-classico").checked = S.modoClassico; $("#modo-planejador").checked = !S.modoClassico;
     if (S.modoClassico) { if (S.pincel === null) S.pincel = (S.tags[0] || {}).id || ""; }
-    const emFoco = focoAtivo();
-    document.body.classList.toggle("em-foco", emFoco);
-    if (emFoco && !VISTAS_FOCO.includes(S.vistaAtual)) S.vistaAtual = "timeline";
-    const comConquistas = abaConquistas();
+  }
+  function normalizaConquistas(comConquistas) {
     if (S.vistaAtual === "conquistas" && !comConquistas) {   // vista salva normalizada: a aba ficou indisponível
       S.vistaAtual = "grade"; save("vista", S.vistaAtual); S.abaSumiu = true;
       S.avisoAba = "A aba Conquistas fica escondida; você está na Grade.";
     }
-    const vista = S.modoClassico ? "grade" : S.vistaAtual;
-    renderCabecalho();
+  }
+  function atualizaAbas(vista, emFoco, comConquistas) {
     document.querySelectorAll(".abas [data-vista]").forEach((b) => {
       b.hidden = (emFoco && !VISTAS_FOCO.includes(b.dataset.vista)) || (b.dataset.vista === "conquistas" && !comConquistas);
       const on = b.dataset.vista === vista;
@@ -104,6 +102,9 @@
     // O painel é o tabpanel da aba ativa (no modo clássico as abas não aparecem e o painel é só a Grade).
     if (S.modoClassico) { painelRef.removeAttribute("role"); painelRef.removeAttribute("aria-labelledby"); }
     else { painelRef.setAttribute("role", "tabpanel"); painelRef.setAttribute("aria-labelledby", `aba-${vista}`); }
+  }
+  /** Barra geral e detalhamento do progresso; devolve [minimalista, detalhado]. */
+  function atualizaProgresso(vista) {
     document.body.classList.toggle("pintando", S.pincel !== null);
     // Barra e Detalhes do progresso só na Grade e na Linha do tempo do Planejador; sem perfil ou no Clássico, ocultos.
     const comProgresso = !!S.perfil && !S.modoClassico && (vista === "grade" || vista === "timeline");
@@ -114,17 +115,24 @@
     // O Minimalista não tem o detalhamento do progresso (nem a soma da lista do BOA, PC-04): volta ao sair dele.
     const detalhado = comProgresso && S.progressoAberto && !mini;
     $("#progresso").hidden = !detalhado;
+    return [mini, detalhado];
+  }
+  function atualizaLegenda(vista, detalhado) {
     const mostraLegenda = vista === "timeline";   // a escala de dificuldade fica junto a Exibir → Dificuldade (Planejador)
     $("#legenda").hidden = !mostraLegenda;
     if (detalhado) G.renderProgresso();
     if (vista !== "conquistas" && S.selosNaTela) { S.selosNovos.clear(); S.selosNaTela = false; }   // .novo só até a aba ser vista
     if (mostraLegenda) G.renderLegenda();
+  }
+  function atualizaFerramentas(vista, mini) {
     $("#ferramentas").hidden = vista !== "grade" || S.modoClassico;
     if (vista === "grade" && !S.modoClassico) $("#ferramentas").innerHTML = mini ? `
       <button type="button" class="btn btn-icone ferr-mais" id="ferr-mais" aria-expanded="${S.ferrAberto}" aria-controls="ferr-painel" title="Ferramentas">${icone("reticencias")}<span class="sr">Ferramentas</span></button>
       <div class="ferr-painel" id="ferr-painel" role="group" aria-label="Ferramentas"${S.ferrAberto ? "" : " hidden"}>${G.renderFerramentas()}</div>` : G.renderFerramentas();
     $("#paleta").hidden = vista !== "grade";
     if (vista === "grade") $("#paleta").innerHTML = G.renderPaleta();
+  }
+  function atualizaAvisoImportado() {
     const imp = $("#aviso-importado");
     G.renderAvisoPerfil();
     // O aviso do perfil salvo aparece uma vez por perfil: "OK, entendi" fecha e guarda a identidade opaca do perfil
@@ -134,6 +142,17 @@
     imp.hidden = !S.perfilImportado || S.modoClassico || avisoVisto;
     if (S.perfilImportado && !imp.hidden) imp.innerHTML = `${G.textoPerfilSalvo()}, guardado neste navegador. Baixar e descartar ficam em Configurações → Perfil e dados.
       <button type="button" class="btn btn-sm" id="aviso-importado-ok">OK, entendi</button>`;
+  }
+  /** Mesma vista: mantém a rolagem; vista nova: volta ao início (na Linha do tempo, centra o período atual). */
+  function restauraRolagem(painel, vista, scroll) {
+    if (scroll) { painel.scrollLeft = scroll.x; window.scrollTo(0, scroll.y); return; }
+    painel.scrollLeft = 0;
+    if (vista === "timeline") {
+      const atual = painel.querySelector(".col-atual");
+      if (atual) painel.scrollLeft = Math.max(0, atual.offsetLeft - painel.clientWidth / 2);
+    }
+  }
+  function desenhaPainel(vista) {
     const painel = $("#painel");
     const scroll = painel.dataset.vista === vista ? { x: painel.scrollLeft, y: window.scrollY } : null;
     painel.className = `painel vista-${vista}`;
@@ -142,15 +161,24 @@
     const v = G.vistas.obtem(vista) || G.vistas.obtem("grade");
     painel.innerHTML = v.render();
     if (v.montado) v.montado(painel);
-    if (scroll) { painel.scrollLeft = scroll.x; window.scrollTo(0, scroll.y); }
-    else {
-      painel.scrollLeft = 0;
-      if (vista === "timeline") {
-        const atual = painel.querySelector(".col-atual");
-        if (atual) painel.scrollLeft = Math.max(0, atual.offsetLeft - painel.clientWidth / 2);
-      }
-    }
+    restauraRolagem(painel, vista, scroll);
     if (foco != null) { const b = $("#busca-opt"); b.focus(); b.setSelectionRange(foco, foco); }
+  }
+  function desenha() {
+    aplicaModo();
+    const emFoco = focoAtivo();
+    document.body.classList.toggle("em-foco", emFoco);
+    if (emFoco && !VISTAS_FOCO.includes(S.vistaAtual)) S.vistaAtual = "timeline";
+    const comConquistas = abaConquistas();
+    normalizaConquistas(comConquistas);
+    const vista = S.modoClassico ? "grade" : S.vistaAtual;
+    renderCabecalho();
+    atualizaAbas(vista, emFoco, comConquistas);
+    const [mini, detalhado] = atualizaProgresso(vista);
+    atualizaLegenda(vista, detalhado);
+    atualizaFerramentas(vista, mini);
+    atualizaAvisoImportado();
+    desenhaPainel(vista);
     G.anunciaSelosNovos();
   }
 

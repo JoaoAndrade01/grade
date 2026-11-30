@@ -18,13 +18,8 @@
   // (Clássico e Planejador) segue a Trilha: Ao segurar, só a pressão longa (`segurando`) acende e soltar apaga; Ao passar
   // o mouse, mouse, foco, detalhes e "ir para" acendem e o resto esmaece; Desligado não destaca. Nas outras telas
   // (Linha do tempo, Optativas), só os contornos, como antes. As setas de "A ECI por trás da Grade" ficam em js/eci.js.
-  function destaca(code, segurando = false) {
-    const painel = $("#painel"), naGrade = painel.classList.contains("vista-grade");
-    if (naGrade && S.exibir.destaque === "segurar" && !segurando) return;   // nenhum outro gatilho acende nem apaga
-    limpaDestaque();
-    if (!code) return;
-    const i = S.M.info(code); if (!i) return;
-    if (naGrade && S.exibir.destaque === "desligado") return;
+  /** Marca no painel os requisitos, o que ela libera e a própria disciplina. */
+  function marcaTrilha(painel, code, i) {
     const marca = (c, cls) => painel.querySelectorAll(`[data-code="${CSS.escape(c)}"]`).forEach((el) => el.classList.add(cls));
     i.req.forEach((r) => marca(r, "hl-req"));
     i.coreq.forEach((r) => marca(r, "hl-coreq"));
@@ -32,6 +27,15 @@
     // quem a exige como co-requisito também é liberado por ela, com o contorno tracejado do co-requisito
     Object.keys(S.M.curr).filter((c) => S.M.info(c).coreq.includes(code)).forEach((d) => { marca(d, "hl-dep"); marca(d, "hl-coreq"); });
     marca(code, "hl-self");
+  }
+  function destaca(code, segurando = false) {
+    const painel = $("#painel"), naGrade = painel.classList.contains("vista-grade");
+    if (naGrade && S.exibir.destaque === "segurar" && !segurando) return;   // nenhum outro gatilho acende nem apaga
+    limpaDestaque();
+    if (!code) return;
+    const i = S.M.info(code); if (!i) return;
+    if (naGrade && S.exibir.destaque === "desligado") return;
+    marcaTrilha(painel, code, i);
     painel.classList.toggle("destacando", naGrade);
     // Na Grade, o que ela libera ganha a etiqueta "libera" em texto, dentro do cartão e abaixo do nome.
     if (naGrade) painel.querySelectorAll(".card.hl-dep").forEach((el) => el.insertAdjacentHTML("beforeend", '<span class="etq-libera" aria-hidden="true">libera</span>'));

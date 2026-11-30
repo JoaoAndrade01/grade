@@ -22,32 +22,50 @@
    * Extras (código/créditos, nota, dificuldade, presença, plano e o ícone de estado) aparecem conforme o menu "Exibir",
    * só no Planejador. O Clássico é só para pintar: cartão com cor e nome, e a preferência salva não muda.
    */
-  function cardLimpo(c) {
-    const tag = tagDe(c.code), s = statusDe(c.code);
-    const g = guiaDe(c.code);
-    const ver = S.modoClassico ? {} : S.exibir;
-    // O filtro por dificuldade só vale com Exibir → Dificuldade ligado (a fileira fica visível); a escolha salva não muda.
-    const apagado = !S.modoClassico && S.exibir.dificuldade && S.filtroNivel.length && !(g && S.filtroNivel.includes(g.nivel));
-    const nota = ver.notas ? notaDe(c.code) : null;
-    const extras = [
+  // O filtro por dificuldade só vale com Exibir → Dificuldade ligado (a fileira fica visível); a escolha salva não muda.
+  const apagadoPeloFiltro = (g) => !S.modoClassico && S.exibir.dificuldade && S.filtroNivel.length && !(g && S.filtroNivel.includes(g.nivel));
+  function extrasDoCartao(c, ver, g) {
+    return [
       ver.codigo ? esc(metaDe(c.code, c.credits, c.category)) : "",
       ver.dificuldade && g && g.nivel ? seloGuia(c.code, true) : "",
       ver.presenca && g && g.presenca ? esc(textoPresenca(c.code)) : "",
     ].filter(Boolean).join(" · ");
+  }
+  // Exibir → Plano: o primeiro semestre planejado e "+N" se houver outros; a lista completa vai no nome acessível e nos detalhes.
+  function planoDoCartao(c, ver) {
+    const planos = ver.plano ? [...new Set(periodoDe(c.code, (st) => st === "planejado"))] : [];
+    return planos.length ? `<span class="plano-flag" aria-hidden="true" title="Planejada em ${esc(planos.join(", "))}">${icone("calendario-mais", 12)} ${esc(planos[0])}${planos.length > 1 ? ` <b>+${planos.length - 1}</b>` : ""}</span><span class="sr">, planejada em ${esc(planos.join(", "))}</span>` : "";
+  }
+  // Exibir → Situação: liga ou desliga só o ícone; a situação continua no nome acessível e nos detalhes.
+  function iconeDoCartao(c, so, ver) {
+    if (!so.origem || !ver.situacao) return "";
+    return so.origem === "marcação" ? ICONE_MARCACAO : so.origem === ORIGEM_DECL ? ICONE_DECLARADA : ESTADO_DO_STATUS[statusPerfil(c.code)] || "";
+  }
+  const classesDoCartao = (tag, s, apagado, prot, exp) =>
+    `${tag ? " com-tag" : ""}${s === "analise" ? " s-analise" : ""}${apagado ? " apagado" : ""}${prot ? " protegida" : ""}${exp ? " com-eci" : ""}`;
+  const tituloDoCartao = (c, tag, s, prot, exp) =>
+    exp ? "Abrir a experiência: " + esc(window.ECI.tem(c.code).titulo) : esc(tag ? tag.nome : ROTULO[s]) + (prot ? " · protegida pelo cadeado" : "");
+  const atributosEci = (exp) => `${S.seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}`;
+  const seloEci = (exp) => exp ? `<span class="selo-eci">${icone("eci", 12)} ECI por trás</span>` : "";
+  const notaDoCartao = (nota) => nota != null ? `<span class="nota">${esc(typeof nota === "number" ? decimal(nota) : nota)}</span>` : "";
+  function cardLimpo(c) {
+    const tag = tagDe(c.code), s = statusDe(c.code);
+    const g = guiaDe(c.code);
+    const ver = S.modoClassico ? {} : S.exibir;
+    const apagado = apagadoPeloFiltro(g);
+    const nota = ver.notas ? notaDe(c.code) : null;
+    const extras = extrasDoCartao(c, ver, g);
     const prot = G.protegida(c.code);
     const exp = S.seletorECI && window.ECI.tem(c.code);
-    // Exibir → Plano: o primeiro semestre planejado e "+N" se houver outros; a lista completa vai no nome acessível e nos detalhes.
-    const planos = ver.plano ? [...new Set(periodoDe(c.code, (st) => st === "planejado"))] : [];
-    const plano = planos.length ? `<span class="plano-flag" aria-hidden="true" title="Planejada em ${esc(planos.join(", "))}">${icone("calendario-mais", 12)} ${esc(planos[0])}${planos.length > 1 ? ` <b>+${planos.length - 1}</b>` : ""}</span><span class="sr">, planejada em ${esc(planos.join(", "))}</span>` : "";
+    const plano = planoDoCartao(c, ver);
     const so = situacaoOrigem(c.code);
     const estado = so.origem ? `${so.rot} · ${so.origem}` : "";
-    // Exibir → Situação: liga ou desliga só o ícone; a situação continua no nome acessível e nos detalhes.
-    const ico = !so.origem || !ver.situacao ? "" : so.origem === "marcação" ? ICONE_MARCACAO : so.origem === ORIGEM_DECL ? ICONE_DECLARADA : ESTADO_DO_STATUS[statusPerfil(c.code)] || "";
-    return `<button type="button" class="card limpo${tag ? " com-tag" : ""}${s === "analise" ? " s-analise" : ""}${apagado ? " apagado" : ""}${prot ? " protegida" : ""}${exp ? " com-eci" : ""}"
-      data-code="${esc(c.code)}" ${tag ? `style="--tag:${esc(tag.cor)}"` : ""} title="${exp ? "Abrir a experiência: " + esc(window.ECI.tem(c.code).titulo) : esc(tag ? tag.nome : ROTULO[s]) + (prot ? " · protegida pelo cadeado" : "")}"
-      ${S.seletorECI && !exp ? "inert" : ""}${exp ? ` aria-describedby="dica-eci"` : ""}>
-      ${exp ? `<span class="selo-eci">${icone("eci", 12)} ECI por trás</span>` : ""}
-      ${nota != null ? `<span class="nota">${esc(typeof nota === "number" ? decimal(nota) : nota)}</span>` : ""}
+    const ico = iconeDoCartao(c, so, ver);
+    return `<button type="button" class="card limpo${classesDoCartao(tag, s, apagado, prot, exp)}"
+      data-code="${esc(c.code)}" ${tag ? `style="--tag:${esc(tag.cor)}"` : ""} title="${tituloDoCartao(c, tag, s, prot, exp)}"
+      ${atributosEci(exp)}>
+      ${seloEci(exp)}
+      ${notaDoCartao(nota)}
       ${nomeDoCartao(c.name, ico, estado)}
       ${extras ? `<span class="meta">${extras}</span>` : ""}
       ${plano}
@@ -79,6 +97,26 @@
   }
 
   // ---------- Vista: Grade ----------
+  /** Créditos feitos (aprovados + previstos), feitos + planejados e a situação de um bloco genérico. */
+  function situacaoBloco(c, f) {
+    const feito = f.ok + f.prev, tudo = feito + f.plan;
+    const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : f.analise ? "analise" : tudo > 0 ? "planejado" : "pendente";
+    return { feito, tudo, st };
+  }
+  const nomesDoBloco = (f) => f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}"${G.estiloCorNaBarra(x.s)}>${esc(x.name)}</span>`).join("")
+    + (f.nomes.length > 4 ? `<span class="mini">+${f.nomes.length - 4}</span>` : "");
+  const metaDoBloco = (c, f, feito, aConfirmarACE) =>
+    `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""}${f.analise ? ` (+${fmt(f.analise)} em análise)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`;
+  /** Cartão de um bloco genérico (optativas, livre escolha, extensão) com o preenchimento. */
+  function cardBloco(c, f, { feito, tudo, st }, coresFill, aConfirmarACE) {
+    const nomes = nomesDoBloco(f);
+    const pc = (v) => (v / c.credits) * 100;
+    return card({
+      idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: S.seletorECI, semIcone: S.modoClassico || !S.exibir.situacao, semMeta: S.modoClassico,
+      meta: metaDoBloco(c, f, feito, aConfirmarACE),
+      sub: S.modoClassico ? "" : nomes, fill: S.modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo), analise: pc(tudo + f.analise), cores: coresFill },
+    });
+  }
   function renderGrade() {
     const n = window.semesters || Math.max(...S.M.grade.map((c) => c.semester));
     const fill = preenchimentoBlocos();
@@ -92,19 +130,11 @@
       const cards = cs.map((c) => {
         if (!c.code) {
           const f = fill[c.idx] || { ok: 0, prev: 0, plan: 0, analise: 0, nomes: [] };
-          const feito = f.ok + f.prev, tudo = feito + f.plan;
-          if (feito >= c.credits) feitos++;
-          const st = feito >= c.credits ? (f.prev ? "previsto" : "aprovado") : f.analise ? "analise" : tudo > 0 ? "planejado" : "pendente";
-          const nomes = f.nomes.slice(0, 4).map((x) => `<span class="mini s-${x.s}"${G.estiloCorNaBarra(x.s)}>${esc(x.name)}</span>`).join("")
-            + (f.nomes.length > 4 ? `<span class="mini">+${f.nomes.length - 4}</span>` : "");
-          const pc = (v) => (v / c.credits) * 100;
-          if (foco && st === "aprovado") return "";      // Foco: o concluído some (previstas ficam)
+          const b = situacaoBloco(c, f);
+          if (b.feito >= c.credits) feitos++;
+          if (foco && b.st === "aprovado") return "";      // Foco: o concluído some (previstas ficam)
           visiveis++;
-          return card({
-            idx: c.idx, name: c.name, cat: c.category, status: st, classe: "bloco", inerte: S.seletorECI, semIcone: S.modoClassico || !S.exibir.situacao, semMeta: S.modoClassico,
-            meta: `${fmt(feito)}${f.plan ? ` (+${fmt(f.plan)} plan.)` : ""}${f.analise ? ` (+${fmt(f.analise)} em análise)` : ""} / ${metaDe(null, c.credits, c.category)}${c.category == 5 && aConfirmarACE ? ` · ${textoAConfirmar({ aConfirmar: aConfirmarACE })}` : ""}`,
-            sub: S.modoClassico ? "" : nomes, fill: S.modoClassico ? null : { ok: pc(f.ok), prev: pc(f.ok + f.prev), plan: pc(tudo), analise: pc(tudo + f.analise), cores: coresFill },
-          });
+          return cardBloco(c, f, b, coresFill, aConfirmarACE);
         }
         if (concluido(statusDe(c.code))) feitos++;
         if (foco && statusDe(c.code) === "aprovado") return "";

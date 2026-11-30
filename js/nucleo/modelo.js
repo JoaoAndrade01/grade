@@ -15,15 +15,25 @@
   function setLista(chave, arr) { S.plano[chave] = arr; save("plano", S.plano); montaModelo(); G.render(); }
 
   // ---------- Modelo ----------
-  function montaModelo() {
-    const cursoId = S.perfil && S.perfil.curso != null ? S.perfil.curso : 1;
+  /** Grade do curso (com índice e categoria) e catálogo de optativas sem as que já estão na grade. */
+  function curriculoDoCurso(cursoId) {
     const grade = ((window.courses || [])[cursoId] || []).map((c, i) =>
       Object.assign({}, c, { idx: i, category: c.category || 1 }));
     const codigosGrade = new Set(grade.map((c) => c.code).filter(Boolean));
     const catalogo = ((window.optativas || {})[cursoId] || []).filter((o) => !codigosGrade.has(o.code));
+    return { grade, catalogo };
+  }
+  /** Períodos do perfil sem os planos removidos, mais os períodos novos do plano. */
+  function periodosDoPlano() {
     const removidos = new Set(S.plano.removidos || []);
     const base = ((S.perfil && S.perfil.periodos) || []).filter((p) => !(p.planejado && removidos.has(p.nome))).map((p) => ({ ...p }));
     (S.plano.novos || []).forEach((n) => { if (!base.some((p) => p.nome === n.nome)) base.push({ disciplinas: [], ...n }); });
+    return base;
+  }
+  function montaModelo() {
+    const cursoId = S.perfil && S.perfil.curso != null ? S.perfil.curso : 1;
+    const { grade, catalogo } = curriculoDoCurso(cursoId);
+    const base = periodosDoPlano();
     const r = montaRegistros({ grade, catalogo, periodos: base, editados: S.plano.periodos, pedidos: getEq(), declaradas: getDecl() });
     const ref = (window.horarios || {})[cursoId] || null;
     const guia = (window.guia || {})[cursoId] || null;
@@ -117,6 +127,12 @@
 
   // Eletiva "ativa" = tem turma na referência (Notion) em algum semestre
   const paridadesOferta = (code) => G.regras.horariosChoques.paridadesOferta(S.M.ref, code);
+  /** Sem aviso de oferta: outro curso, sem horários de referência, fora das obrigatórias ou no ciclo básico. */
+  function semAvisoDeOferta(code) {
+    if (S.M.cursoId !== 1 || !S.M.ref) return true;
+    const c = S.M.curr[code];
+    return !c || c.category !== 1 || CICLO_BASICO.has(code);
+  }
   /**
    * Aviso de oferta para uma obrigatória da ECI (fora do ciclo básico) planejada no período `nome`.
    * Só compara paridades quando o período está no formato AAAA/1 ou AAAA/2; sem referência em nenhuma
@@ -124,9 +140,7 @@
    * @returns {{curto: string, texto: string} | null}
    */
   function avisoOferta(code, nome) {
-    if (S.M.cursoId !== 1 || !S.M.ref) return null;
-    const c = S.M.curr[code];
-    if (!c || c.category !== 1 || CICLO_BASICO.has(code)) return null;
+    if (semAvisoDeOferta(code)) return null;
     const pars = paridadesOferta(code);
     if (!pars.length) return { curto: "Sem oferta de referência", texto: "Sem oferta de referência. Confira no SIGA." };
     if (!semestreValido(nome)) return null;
@@ -168,6 +182,12 @@
     return G.regras.equivalencias.resumoExtensao(itens);
   }
 
+  /** Soma os créditos `v` de uma disciplina no total da categoria, conforme o status. */
+  function somaNoTotal(T, s, v) {
+    if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
+    else if (s === "analise") T.analise += v;
+    if (s === "cursando") T.cur += v;
+  }
   function totais(extensao = resumoExtensao()) {
     const t = {};
     // ok = concluído · prev = aprovação esperada · plan = planejado + cursando · cur = só cursando · analise = pedido em análise
@@ -178,9 +198,7 @@
       const i = S.M.info(code); if (!i || !t[i.category]) return;
       const T = t[i.category], v = valorCat(i), s = statusDe(code);
       if (i.category == 5 && s === "aprovado") return; // tratado por ocorrência
-      if (s === "aprovado") T.ok += v; else if (s === "previsto") T.prev += v; else if (emCurso(s)) T.plan += v;
-      else if (s === "analise") T.analise += v;
-      if (s === "cursando") T.cur += v;
+      somaNoTotal(T, s, v);
     });
     t[5].ok = extensao.confirmadas.reduce((soma, a) => soma + a.horas, 0);
     t[5].aConfirmar = extensao.aConfirmar;
@@ -201,10 +219,11 @@
    * A seção presente e vazia vale 0 cr; ausente (ou sem prova de presença, em perfil antigo) é "indisponível".
    * O número do BOA nunca é o total do BOA: o importador não lê a linha de total.
    */
+  const secaoPresente = (boa, lista) => !!boa && (boa.naoExplicitadasPresente === true || (boa.naoExplicitadasPresente == null && lista.length > 0));
   function numerosLivreEscolha(t = totais()) {
     const grade = t[3].ok + t[3].prev;
     const boa = S.M.boa, lista = (boa && boa.naoExplicitadas) || [];
-    const presente = !!boa && (boa.naoExplicitadasPresente === true || (boa.naoExplicitadasPresente == null && lista.length > 0));
+    const presente = secaoPresente(boa, lista);
     return { grade, presente, soma: presente ? lista.reduce((a, d) => a + (Number(d.credits) || 0), 0) : null,
       emissao: (boa && boa.emissao) || null,
       motivo: !boa ? "nenhum BOA importado" : "a seção “Cursadas e Não Explicitadas” não foi encontrada neste BOA" };

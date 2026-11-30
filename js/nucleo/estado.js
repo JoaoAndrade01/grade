@@ -71,35 +71,26 @@
   const marcacoesValidas = (v) => objeto(v) && Object.entries(v).every(([c, t]) => codigo(c) && texto(t));
   const listasValidas = (v) => opcional(v.equivalencias, (e) => listaDe(e, pedidoValido))
     && opcional(v.extensao, (e) => listaDe(e, extensaoValida));
+  /** Erro de uma lista opcional do perfil: o caminho dela, se não for lista, ou o do primeiro item inválido. */
+  function erroLista(lista, caminho, erroItem) {
+    if (lista == null) return null;
+    if (!Array.isArray(lista)) return caminho;
+    for (const [i, x] of lista.entries()) {
+      const erro = erroItem(x, `${caminho}[${i}]`);
+      if (erro) return erro;
+    }
+    return null;
+  }
+  function erroPeriodo(periodo, caminho) {
+    return erroCampos(periodo, camposPeriodo, caminho) || erroLista(periodo.disciplinas, caminho + ".disciplinas", erroDisciplina);
+  }
   function erroPerfil(p) {
     if (!objeto(p)) return "objeto do perfil";
     if (!Array.isArray(p.periodos)) return "periodos";
-    for (const [i, periodo] of p.periodos.entries()) {
-      const caminho = `periodos[${i}]`;
-      const erro = erroCampos(periodo, camposPeriodo, caminho);
-      if (erro) return erro;
-      if (periodo.disciplinas != null) {
-        if (!Array.isArray(periodo.disciplinas)) return caminho + ".disciplinas";
-        for (const [j, d] of periodo.disciplinas.entries()) {
-          const erro = erroDisciplina(d, `${caminho}.disciplinas[${j}]`);
-          if (erro) return erro;
-        }
-      }
-    }
-    if (p.aprovacoesDeclaradas != null) {
-      if (!Array.isArray(p.aprovacoesDeclaradas)) return "aprovacoesDeclaradas";
-      for (const [i, d] of p.aprovacoesDeclaradas.entries()) {
-        const erro = window.PROGRESSO.erroDeclarada(d, `aprovacoesDeclaradas[${i}]`);
-        if (erro) return erro;
-      }
-    }
-    if (p.tags != null) {
-      if (!Array.isArray(p.tags)) return "tags";
-      for (const [i, t] of p.tags.entries()) {
-        const erro = erroCampos(t, camposTag, `tags[${i}]`);
-        if (erro) return erro;
-      }
-    }
+    const erro = erroLista(p.periodos, "periodos", erroPeriodo)
+      || erroLista(p.aprovacoesDeclaradas, "aprovacoesDeclaradas", (d, caminho) => window.PROGRESSO.erroDeclarada(d, caminho))
+      || erroLista(p.tags, "tags", (t, caminho) => erroCampos(t, camposTag, caminho));
+    if (erro) return erro;
     return erroCampos(p, {
       equivalencias: (v) => opcional(v, (e) => listaDe(e, pedidoValido)),
       extensao: (v) => opcional(v, (e) => listaDe(e, extensaoValida)),
@@ -200,14 +191,8 @@
   // Modo clássico (padrão ao abrir): só a grade inteira numa tela e a paleta para pintar.
   // Desligado = modo Planejador, com as abas (linha do tempo, optativas, cronograma, pedidos).
   const abrirNoModoClassico = new URLSearchParams(window.location.search).get("modo") === "classico";
-  /** Lê o perfil e as preferências salvas (o perfil/perfil.js opcional, só por file://). Chamada por js/iniciar.js. */
-  async function iniciaEstado() {
-    if (location.protocol === "file:" && window.PERFIL === undefined) {
-      await carregaScript("perfil/perfil.js").catch(() => { /* arquivo local opcional */ });
-    }
-    S.perfilArquivo = window.PERFIL === undefined ? null : perfilOuAviso(window.PERFIL, "perfil/perfil.js");
-    S.perfilImportado = lerPerfilSalvo("perfilImportado", "perfil importado");
-    S.perfil = S.perfilImportado || S.perfilArquivo || perfilLocalAntigo();
+  /** Tags e marcações do pincel: as salvas neste navegador, as do perfil ou as padrão (migra as antigas). */
+  function leTagsEMarcacoes() {
     S.tags = load("tags", null, tagsValidas) || (S.perfil && S.perfil.tags) || clone(TAGS_PADRAO);
     // marcações feitas com o pincel: código -> id da tag ("" = sem tag)
     S.marcacoes = load("marcacoes", null, marcacoesValidas) || (S.perfil && S.perfil.marcacoes) || (() => {
@@ -216,10 +201,41 @@
       return m;
     })();
     S.tags = normalizaTags(migraTags(S.tags, S.marcacoes));
+    gravaTagsConvertidas();
+  }
+  function gravaTagsConvertidas() {
     try {   // grava a conversão das tags salvas neste navegador (a marcação continua apontando para o mesmo id)
       const salvas = localStorage.getItem(STORE + "tags");
       if (salvas && tagsValidas(JSON.parse(salvas)) && salvas !== JSON.stringify(S.tags)) localStorage.setItem(STORE + "tags", JSON.stringify(S.tags));
     } catch (e) { /* armazenamento indisponível: a conversão vale só nesta visita */ }
+  }
+  /** Opções do menu Exibir (migra a antiga "setas" para a Trilha). */
+  function leExibir() {
+    S.exibir = Object.assign({ codigo: true, notas: false, dificuldade: false, presenca: false, plano: false, situacao: true, destaque: "segurar" }, load("exibir", {}));
+    if (Object.prototype.hasOwnProperty.call(S.exibir, "setas")) {
+      if (!TRILHAS.includes(load("exibir", {}).destaque)) S.exibir.destaque = S.exibir.setas === "ocultas" ? "desligado" : "foco";
+      delete S.exibir.setas; save("exibir", S.exibir);
+    }
+    if (!TRILHAS.includes(S.exibir.destaque)) S.exibir.destaque = "segurar";
+  }
+  /** Aprovações registradas por você no navegador: lidas item a item (um item inválido não derruba o plano inteiro). */
+  function leDeclaradas() {
+    S.avisoDeclaradas = "";
+    if (S.plano.aprovacoesDeclaradas !== undefined) {
+      const lidas = window.PROGRESSO.normalizaDeclaradas(S.plano.aprovacoesDeclaradas);
+      if (lidas.ignoradas) S.avisoDeclaradas = `${lidas.ignoradas} ${lidas.ignoradas === 1 ? "aprovação registrada por você foi ignorada" : "aprovações registradas por você foram ignoradas"} por formato inválido.`;
+      if (Array.isArray(S.plano.aprovacoesDeclaradas)) S.plano.aprovacoesDeclaradas = lidas.itens; else delete S.plano.aprovacoesDeclaradas;
+    }
+  }
+  /** Lê o perfil e as preferências salvas (o perfil/perfil.js opcional, só por file://). Chamada por js/iniciar.js. */
+  async function iniciaEstado() {
+    if (location.protocol === "file:" && window.PERFIL === undefined) {
+      await carregaScript("perfil/perfil.js").catch(() => { /* arquivo local opcional */ });
+    }
+    S.perfilArquivo = window.PERFIL === undefined ? null : perfilOuAviso(window.PERFIL, "perfil/perfil.js");
+    S.perfilImportado = lerPerfilSalvo("perfilImportado", "perfil importado");
+    S.perfil = S.perfilImportado || S.perfilArquivo || perfilLocalAntigo();
+    leTagsEMarcacoes();
     S.pincel = null;                 // id da tag selecionada para pintar (null = clique abre detalhes)
     S.cadeado = load("cadeado", false, (v) => typeof v === "boolean"); // protege as cursadas contra alterações manuais
     S.atalhos = load("atalhos", [], (v) => listaDe(v, (x) => ATALHOS.includes(x)));
@@ -227,12 +243,7 @@
     S.celTab = null;                 // célula do cronograma que entra na ordem de Tab (foco móvel)
     S.consultado = null;             // toque: cartão consultado, à espera do segundo toque que marca
     S.seletorECI = false;            // paleta "ECI por trás" (só nesta visita): destaca os cartões com experiência
-    S.exibir = Object.assign({ codigo: true, notas: false, dificuldade: false, presenca: false, plano: false, situacao: true, destaque: "segurar" }, load("exibir", {}));
-    if (Object.prototype.hasOwnProperty.call(S.exibir, "setas")) {
-      if (!TRILHAS.includes(load("exibir", {}).destaque)) S.exibir.destaque = S.exibir.setas === "ocultas" ? "desligado" : "foco";
-      delete S.exibir.setas; save("exibir", S.exibir);
-    }
-    if (!TRILHAS.includes(S.exibir.destaque)) S.exibir.destaque = "segurar";
+    leExibir();
     S.filtroNivel = load("filtroNivel", [], (v) => listaDe(v, numero));   // níveis de dificuldade em destaque (vazio = todos)
     S.progressoAberto = load("progressoAberto", false);
     // Foco (Planejador): ficam Grade, Linha do tempo e Cronograma; o concluído some e aparecem a fase e as conquistas.
@@ -246,13 +257,7 @@
     S.creditosManuais = load("creditos", {}, (v) => objeto(v)
       && Object.entries(v).every(([k, n]) => Object.hasOwn(CATS, k) && numero(n))); // categoria -> créditos extras
     S.plano = { periodos: {}, novos: [], ...load("plano", {}, planoValido) }; // edições de planejamento
-    // Aprovações registradas por você no navegador: lidas item a item (um item inválido não derruba o plano inteiro).
-    S.avisoDeclaradas = "";
-    if (S.plano.aprovacoesDeclaradas !== undefined) {
-      const lidas = window.PROGRESSO.normalizaDeclaradas(S.plano.aprovacoesDeclaradas);
-      if (lidas.ignoradas) S.avisoDeclaradas = `${lidas.ignoradas} ${lidas.ignoradas === 1 ? "aprovação registrada por você foi ignorada" : "aprovações registradas por você foram ignoradas"} por formato inválido.`;
-      if (Array.isArray(S.plano.aprovacoesDeclaradas)) S.plano.aprovacoesDeclaradas = lidas.itens; else delete S.plano.aprovacoesDeclaradas;
-    }
+    leDeclaradas();
     S.vistaAtual = load("vista", S.perfil ? "timeline" : "grade");   // aba do Planejador
     S.filtros = Object.assign({ busca: "", grupo: "2", prefixo: "", liberadas: false, ocultarFeitas: true, cabe: false, alvo: "", ativas: true, acesas: false }, load("filtros", {}));
     S.cronoPeriodo = load("cronoPeriodo", null);
