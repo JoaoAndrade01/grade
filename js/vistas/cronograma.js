@@ -344,8 +344,7 @@
     S.cronoSel = code;
     G.adicionaAoPeriodo(S.cronoPeriodo, code);
   }
-  G.acoes.naCadeia("painel:click", 20, (ev, t) => {
-    // cronograma
+  function cliqueCronograma(t) {
     const cp = t.closest("[data-cperiodo]");
     if (cp) { S.cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", S.cronoPeriodo); S.cronoSel = null; S.cronoSlot = null; return render(); }
     const cs = t.closest("[data-csel]");
@@ -353,7 +352,9 @@
     const cr = t.closest("[data-cremove]");
     if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${S.cronoPeriodo}?`)) G.removeDoPeriodo(S.cronoPeriodo, cr.dataset.cremove); return; }
     if (t.closest("#add-btn")) return adicionaPorTexto();
-    // planejamento
+    return SEGUE;
+  }
+  function cliquePlanejamento(t) {
     const sa = t.closest("[data-sugadd]");
     if (sa) { S.cronoSel = sa.dataset.sugadd; return G.adicionaAoPeriodo(S.cronoPeriodo, sa.dataset.sugadd); }
     if (t.closest("#slot-limpar")) { S.cronoSlot = null; return render(); }
@@ -365,6 +366,11 @@
       S.proposta = null; return G.gravaItens(S.cronoPeriodo, arr);
     }
     return SEGUE;
+  }
+  G.acoes.naCadeia("painel:click", 20, (ev, t) => {
+    // cronograma, depois planejamento
+    const r = cliqueCronograma(t);
+    return r === SEGUE ? cliquePlanejamento(t) : r;
   });
   G.acoes.naCadeia("painel:click", 50, (ev, t) => {
     const ur = t.closest("[data-usaref]");
@@ -393,6 +399,15 @@
     if (comArrasto) S.arrasto = { modo, visit: new Set([c]) };
     G.alteraCelula(S.cronoPeriodo, S.cronoSel, c, modo);
   }
+  // Destino do foco para cada tecla de navegação (undefined: tecla sem efeito; null: borda da grade)
+  function destinoDaTecla(ev, c) {
+    const di = Math.floor(c / 100), h = c % 100;
+    return {
+      ArrowRight: di < DIAS.length - 1 ? c + 100 : null, ArrowLeft: di > 0 ? c - 100 : null,
+      ArrowDown: h < H_FIM - 1 ? c + 1 : null, ArrowUp: h > H_INI ? c - 1 : null,
+      Home: ev.ctrlKey ? H_INI : di * 0 + h, End: ev.ctrlKey ? (DIAS.length - 1) * 100 + H_FIM - 1 : (DIAS.length - 1) * 100 + h,
+    }[ev.key];
+  }
   G.acoes.aoLigar(50, () => {
     const painel = $("#painel");
     painel.addEventListener("mousedown", (ev) => {
@@ -403,12 +418,7 @@
     // Setas movem o foco entre as células (só uma entra na ordem de Tab); Home/End vão aos extremos da linha.
     painel.addEventListener("keydown", (ev) => {
       const cel = ev.target.closest && ev.target.closest(".cel"); if (!cel) return;
-      const c = +cel.dataset.cel, di = Math.floor(c / 100), h = c % 100;
-      const destino = {
-        ArrowRight: di < DIAS.length - 1 ? c + 100 : null, ArrowLeft: di > 0 ? c - 100 : null,
-        ArrowDown: h < H_FIM - 1 ? c + 1 : null, ArrowUp: h > H_INI ? c - 1 : null,
-        Home: ev.ctrlKey ? H_INI : di * 0 + h, End: ev.ctrlKey ? (DIAS.length - 1) * 100 + H_FIM - 1 : (DIAS.length - 1) * 100 + h,
-      }[ev.key];
+      const destino = destinoDaTecla(ev, +cel.dataset.cel);
       if (destino === undefined) return;
       ev.preventDefault();
       const alvo = destino != null && painel.querySelector(`.cel[data-cel="${destino}"]`);
