@@ -382,27 +382,30 @@
     if (t.id === "btn-importar") return G.abrePainel(ev, abreImportador);
     return SEGUE;
   });
+  /** "Usar este perfil" na prévia. */
+  function usaPrevia() {
+    if (!previaLiberada()) return;
+    try {
+      usaPerfilImportado(perfilDaImportacao(S.resultadoImportacao));
+      save("avisoImportadoVisto", null);   // perfil importado agora: o aviso do perfil salvo volta
+      S.resultadoImportacao = null;
+      S.previaObsoleta = false;
+    } catch (e) {
+      $("#siga-status").innerHTML = `${esc("Não consegui usar o perfil: " + e.message)} ${G.htmlRelato()}`;
+    }
+  }
+  /** "Baixar perfil.js" na prévia. */
+  function baixaPrevia() {
+    if (!previaLiberada()) return;
+    return baixa("perfil.js", G.textoPerfil(perfilDaImportacao(S.resultadoImportacao)));
+  }
   G.acoes.naCadeia("detalhes:click", 40, (ev, t) => {
     // importador
     if (t.id === "escolher-perfil") return $("#importar").click();
     if (t.id === "siga-gerar") return geraPerfilDoSiga();
-    if (t.id === "siga-usar" && S.resultadoImportacao) {
-      if (!previaLiberada()) return;
-      try {
-        usaPerfilImportado(perfilDaImportacao(S.resultadoImportacao));
-        save("avisoImportadoVisto", null);   // perfil importado agora: o aviso do perfil salvo volta
-        S.resultadoImportacao = null;
-        S.previaObsoleta = false;
-      } catch (e) {
-        $("#siga-status").innerHTML = `${esc("Não consegui usar o perfil: " + e.message)} ${G.htmlRelato()}`;
-      }
-      return;
-    }
+    if (t.id === "siga-usar" && S.resultadoImportacao) return usaPrevia();
     if (t.id === "siga-descartar") { S.resultadoImportacao = null; S.previaObsoleta = false; abreImportador(); $("#siga-pdfs").focus(); return; }
-    if (t.id === "siga-baixar" && S.resultadoImportacao) {
-      if (!previaLiberada()) return;
-      return baixa("perfil.js", G.textoPerfil(perfilDaImportacao(S.resultadoImportacao)));
-    }
+    if (t.id === "siga-baixar" && S.resultadoImportacao) return baixaPrevia();
     return SEGUE;
   });
   G.acoes.naCadeia("detalhes:change", 20, (ev, t) => {
