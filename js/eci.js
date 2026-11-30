@@ -490,50 +490,58 @@ exige py = js_a e py = js_b</pre>
   // ---------------------------------------------------------------------------
   // Eventos dentro da experiência
   // ---------------------------------------------------------------------------
+  const ACOES_DE_LEITURA = ["ler", "comparar"];
   async function clique(t) {
     if (!atual) return;
     const st = atual.st, ctx = atual.ctx;
     const b = t.closest("button"); if (!b) return;
-    if (b.dataset.acao === "ler" || b.dataset.acao === "comparar") {
-      b.disabled = true; b.textContent = "Lendo os documentos fictícios…";
-      try { await carregaRecursos(ctx); if (b.dataset.acao === "ler") st.lido = true; else st.js = true; }
-      catch (e) { st.erro = "Não consegui abrir os documentos de demonstração: " + e.message; }
-      if (!atual || atual.st !== st) return;   // a experiência foi fechada (ou trocada) durante a leitura
-      redesenha();
-      const alvo = corpo().querySelector(b.dataset.acao === "ler" ? "[data-linha]" : 'input[name="eci-cenario"]');
-      if (alvo) alvo.focus();
+    if (ACOES_DE_LEITURA.includes(b.dataset.acao)) {
+      await leDocumentos(b, st, ctx);
       return;
     }
     if (b.dataset.linha != null) { st.sel = +b.dataset.linha; st.interagiu = true; return redesenha(); }
     if (b.dataset.acao === "desfazer") { st.edicao = {}; return redesenha(); }
     if (b.dataset.no) { st.foco = b.dataset.no; st.interagiu = true; return redesenha(); }
-    if (b.dataset.cursar) {
-      const c = b.dataset.cursar;
-      st.cursadas = st.cursadas.includes(c) ? st.cursadas.filter((x) => x !== c) : st.cursadas.concat([c]);
-      st.interagiu = true; return redesenha();
-    }
-    if (b.dataset.acao === "simular") {
-      const de = st.de, para = st.para;
-      if (de === para) return ctx.anuncia("Escolha duas disciplinas diferentes.");
-      if (!st.simuladas.some((s) => s.de === de && s.para === para)) st.simuladas.push({ de, para });
-      st.interagiu = true; redesenha();
-      const ciclo = analisaGrafo(arestasGrafo()).ciclo;
-      return ctx.anuncia(ciclo ? "A ligação simulada fechou um ciclo." : `Ligação simulada: ${de} → ${para}.`);
-    }
+    if (b.dataset.cursar) return alternaCursada(st, b.dataset.cursar);
+    if (b.dataset.acao === "simular") return simulaLigacao(st, ctx);
     if (b.dataset.acao === "limpar-sim") { st.simuladas = []; redesenha(); corpo().querySelector('[data-acao="simular"]').focus(); }
+  }
+  /** "Ler" (COS110) e "Rodar a comparação" (EEL873): carrega os documentos fictícios e redesenha. */
+  async function leDocumentos(b, st, ctx) {
+    b.disabled = true; b.textContent = "Lendo os documentos fictícios…";
+    try { await carregaRecursos(ctx); if (b.dataset.acao === "ler") st.lido = true; else st.js = true; }
+    catch (e) { st.erro = "Não consegui abrir os documentos de demonstração: " + e.message; }
+    if (!atual || atual.st !== st) return;   // a experiência foi fechada (ou trocada) durante a leitura
+    redesenha();
+    const alvo = corpo().querySelector(b.dataset.acao === "ler" ? "[data-linha]" : 'input[name="eci-cenario"]');
+    if (alvo) alvo.focus();
+  }
+  function alternaCursada(st, c) {
+    st.cursadas = st.cursadas.includes(c) ? st.cursadas.filter((x) => x !== c) : st.cursadas.concat([c]);
+    st.interagiu = true; return redesenha();
+  }
+  function simulaLigacao(st, ctx) {
+    const de = st.de, para = st.para;
+    if (de === para) return ctx.anuncia("Escolha duas disciplinas diferentes.");
+    if (!st.simuladas.some((s) => s.de === de && s.para === para)) st.simuladas.push({ de, para });
+    st.interagiu = true; redesenha();
+    const ciclo = analisaGrafo(arestasGrafo()).ciclo;
+    return ctx.anuncia(ciclo ? "A ligação simulada fechou um ciclo." : `Ligação simulada: ${de} → ${para}.`);
   }
   function muda(t) {
     if (!atual) return;
     const st = atual.st;
-    if (t.id === "ed-grau" || t.id === "ed-sf") {
-      const e = st.edicao[st.sel] || {};
-      if (t.id === "ed-grau") { const v = Number(t.value); if (Number.isFinite(v) && v >= 0 && v <= 10) e.grau = v.toFixed(1); }
-      else e.sf = t.value;
-      st.edicao[st.sel] = e; st.interagiu = true; return redesenha();
-    }
+    if (t.id === "ed-grau" || t.id === "ed-sf") return mudaEdicao(t, st);
     if (t.id === "sim-de") { st.de = t.value; return; }
     if (t.id === "sim-para") { st.para = t.value; return; }
     if (t.name === "eci-cenario") { st.cenario = t.value; st.interagiu = true; return redesenha(); }
+  }
+  /** Grau (0 a 10) ou situação editados na linha selecionada (COS110). */
+  function mudaEdicao(t, st) {
+    const e = st.edicao[st.sel] || {};
+    if (t.id === "ed-grau") { const v = Number(t.value); if (Number.isFinite(v) && v >= 0 && v <= 10) e.grau = v.toFixed(1); }
+    else e.sf = t.value;
+    st.edicao[st.sel] = e; st.interagiu = true; return redesenha();
   }
 
   window.ECI = { tem, renderSecao, montado, abre, fecha, desenhaSetas, _analisaGrafo: analisaGrafo };
