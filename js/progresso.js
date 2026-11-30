@@ -161,10 +161,23 @@
    * @returns registro da pedida: { pi, status, origens, semestreEfetivo, exata, noPlano, origem?, semestreDeclarado?, registradoEm? }
    */
   function pedidaDaEquivalencia(origens, periodos, codigos = []) {
-    const ok = (r) => !!r && r.status === "aprovado";
-    const andamento = (r) => !!r && (r.status === "previsto" || emCurso(r.status));
-    const status = origens.every(ok) ? "aprovado" : origens.every((r) => ok(r) || andamento(r)) ? "previsto" : "pendente";
+    const status = statusDaPedida(origens);
     const declarada = origens.some((r) => r && r.origem === "declarado");
+    const det = origemQueDaData(origens, periodos, codigos);
+    const elegivel = (r) => origemOk(r) || (r.origens ? !!r.noPlano : ["atual", "planejado"].includes((periodos[r.pi] || {}).tipo));
+    return {
+      pi: det ? det.r.pi : null, status, origens: origens.slice(),
+      semestreEfetivo: det ? det.v : null, exata: !!det && det.exata,
+      noPlano: status === "previsto" && origens.every(elegivel),
+      ...(declarada ? camposDaDeclarada(det) : {}),
+    };
+  }
+  const origemOk = (r) => !!r && r.status === "aprovado";
+  const origemEmAndamento = (r) => !!r && (r.status === "previsto" || emCurso(r.status));
+  const statusDaPedida = (origens) => (origens.every(origemOk) ? "aprovado"
+    : origens.every((r) => origemOk(r) || origemEmAndamento(r)) ? "previsto" : "pendente");
+  /** A origem que dá a data da pedida (a mais tardia, com os desempates da regra única), ou null. */
+  function origemQueDaData(origens, periodos, codigos) {
     const tipo = (t) => {
       const p = periodos[t.r.pi];
       const base = t.r.origens ? 2 : p && p.semestre != null && !p.declarado ? 0 : p && anoDoBloco(p.nome) != null ? 1 : 3;
@@ -172,17 +185,12 @@
     };
     const tempos = origens.map((r, i) => { const t = tempoDaOrigem(r, periodos); return t && { ...t, codigo: codigos[i] || "" }; });
     const antes = (a, b) => a.v !== b.v ? a.v > b.v : tipo(a) !== tipo(b) ? tipo(a) < tipo(b) : a.codigo < b.codigo;
-    const det = tempos.every(Boolean) && tempos.length ? tempos.reduce((a, b) => (antes(b, a) ? b : a)) : null;
-    const elegivel = (r) => ok(r) || (r.origens ? !!r.noPlano : ["atual", "planejado"].includes((periodos[r.pi] || {}).tipo));
-    return {
-      pi: det ? det.r.pi : null, status, origens: origens.slice(),
-      semestreEfetivo: det ? det.v : null, exata: !!det && det.exata,
-      noPlano: status === "previsto" && origens.every(elegivel),
-      ...(declarada ? { origem: "declarado",
-        semestreDeclarado: det && det.exata && det.r.origem === "declarado" ? det.r.semestreDeclarado || null : null,
-        registradoEm: det && !det.exata && det.r.origem === "declarado" ? det.r.registradoEm || null : null } : {}),
-    };
+    return tempos.every(Boolean) && tempos.length ? tempos.reduce((a, b) => (antes(b, a) ? b : a)) : null;
   }
+  /** Campos da pedida com alguma origem declarada: a data informada vem da origem que dá a data. */
+  const camposDaDeclarada = (det) => ({ origem: "declarado",
+    semestreDeclarado: det && det.exata && det.r.origem === "declarado" ? det.r.semestreDeclarado || null : null,
+    registradoEm: det && !det.exata && det.r.origem === "declarado" ? det.r.registradoEm || null : null });
 
   /**
    * Itens do plano para a cobertura (previsão e selo do Notion): os do período atual e dos planejados, e a pedida
