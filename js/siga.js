@@ -190,35 +190,39 @@
    *  - grau "T" = disciplina dispensada; dispensaDe = código da disciplina de origem
    */
   function lerHistorico(texto) {
-    const linhas = normalizarLinhas(texto);
-    const registros = [];
-    let periodo = null;
-    let ignoradas = 0;
-    let aguardandoOrigem = null; // registro "T" esperando a linha de origem
-    for (const l of linhas) {
-      if (l === LINHA_ILEGIVEL) { ignoradas++; continue; }
-      const m = RE.histLinha.exec(l);
-      if (m) {
-        if (m[1]) periodo = m[1];
-        const r = { periodo, code: m[2], name: m[3].trim(), credits: num(m[4]), ch: num(m[5]), grau: m[6], sf: m[9] };
-        registros.push(r);
-        aguardandoOrigem = r.grau === "T" ? r : null;
-        continue;
-      }
-      const o = RE.origemTitulo.exec(l);
-      if (o) {
-        const c = RE.origemCodigo.exec(o[1] || "");
-        if (c && aguardandoOrigem) { aguardandoOrigem.dispensaDe = c[1]; aguardandoOrigem = null; }
-        continue;
-      }
-      if (aguardandoOrigem && !aguardandoOrigem.dispensaDe) {
-        const c = RE.origemCodigo.exec(l);
-        if (c) { aguardandoOrigem.dispensaDe = c[1]; aguardandoOrigem = null; continue; }
-      }
-      const p = RE.histPeriodo.exec(l);
-      if (p) periodo = p[1];
+    // aguardandoOrigem: registro "T" esperando a linha de origem
+    const st = { registros: [], periodo: null, ignoradas: 0, aguardandoOrigem: null };
+    for (const l of normalizarLinhas(texto)) lerLinhaHistorico(l, st);
+    return { registros: st.registros, ignoradas: st.ignoradas };
+  }
+  function lerLinhaHistorico(l, st) {
+    if (l === LINHA_ILEGIVEL) { st.ignoradas++; return; }
+    const m = RE.histLinha.exec(l);
+    if (m) {
+      if (m[1]) st.periodo = m[1];
+      const r = { periodo: st.periodo, code: m[2], name: m[3].trim(), credits: num(m[4]), ch: num(m[5]), grau: m[6], sf: m[9] };
+      st.registros.push(r);
+      st.aguardandoOrigem = r.grau === "T" ? r : null;
+      return;
     }
-    return { registros, ignoradas };
+    if (lerOrigemDispensa(l, st)) return;
+    const p = RE.histPeriodo.exec(l);
+    if (p) st.periodo = p[1];
+  }
+  /** Linha de origem de uma dispensa (título ou código solto). Devolve true se a linha foi consumida. */
+  function lerOrigemDispensa(l, st) {
+    const o = RE.origemTitulo.exec(l);
+    if (o) {
+      const c = RE.origemCodigo.exec(o[1] || "");
+      if (c && st.aguardandoOrigem) { st.aguardandoOrigem.dispensaDe = c[1]; st.aguardandoOrigem = null; }
+      return true;
+    }
+    if (!st.aguardandoOrigem || st.aguardandoOrigem.dispensaDe) return false;
+    const c = RE.origemCodigo.exec(l);
+    if (!c) return false;
+    st.aguardandoOrigem.dispensaDe = c[1];
+    st.aguardandoOrigem = null;
+    return true;
   }
 
   // ---------------------------------------------------------------------------
