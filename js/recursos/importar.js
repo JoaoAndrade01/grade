@@ -112,6 +112,50 @@
     derivaPrevia(r, escolha);
   }
 
+  const linhaBoaPrevia = (r) => r.boa ? `<li>BOA de ${esc(r.boa.emissao || "?")}: ${r.boa.naoExplicitadasPresente ? `${r.boa.naoExplicitadas.length} não explicitadas` : "seção de não explicitadas não encontrada"}, ${r.boa.equivalencias.length} equivalência(s) automática(s)</li>`
+    : `<li class="alerta">Sem BOA: nenhuma disciplina em curso foi atualizada.${r.perfil.periodos.some((p) => p.atual) ? " O período atual do perfil anterior foi mantido." : ""}</li>`;
+  /** Itens da lista do resumo da prévia. */
+  function itensResumoPrevia(r) {
+    return `<li>${r.perfil.periodos.filter((p) => !p.planejado).length} períodos cursados/atuais${r.perfil.periodos.some((p) => p.planejado) ? ` + ${r.perfil.periodos.filter((p) => p.planejado).length} planejados (mantidos)` : ""}</li>
+          <li>${r.perfil.periodos.reduce((a, p) => a + (p.planejado ? 0 : p.disciplinas.filter((d) => d.status !== "reprovado").length), 0)} disciplinas aprovadas ou em curso</li>
+          ${r.ignoradas ? `<li class="alerta">${r.ignoradas} linha(s) do Histórico não puderam ser lidas; confira a lista antes de usar o perfil.</li>` : ""}
+          ${r.atual ? `<li>Período atual: ${r.atual.disciplinas.length} disciplina(s) cursando no BOA</li>` : ""}
+          ${linhaBoaPrevia(r)}
+          ${r.semCategoria.length ? `<li class="alerta">Atividades sem créditos fora do currículo e catálogo. Confira se são ACE: ${r.semCategoria.map(esc).join(", ")}.</li>` : ""}
+          <li>Documentos reconhecidos: ${r.historicos} Histórico(s)${r.boa ? " e 1 BOA" : ""}</li>
+          ${htmlDeclaradasPrevia(r)}`;
+  }
+  /** Campo do período atual sugerido (só com BOA). */
+  function htmlPeriodoSugerido(r) {
+    if (!r.atual) return "";
+    return `<div class="periodo-sugerido">
+          <label class="rotulo" for="siga-atual">Período atual sugerido</label>
+          <input id="siga-atual" class="campo campo-sm" value="${esc(r.atualEscolhido)}" placeholder="sem data" maxlength="6"
+            inputmode="numeric" autocomplete="off" aria-describedby="siga-atual-dica siga-atual-msg"${r.conflito ? ' aria-invalid="true"' : ""}>
+          <p class="dica" id="siga-atual-dica">${r.ultimoReal
+            ? `Último semestre do histórico (${esc(r.ultimoReal)}).`
+            : "O histórico não tem um semestre para servir de base."} A sugestão considera o período atual já salvo e o Histórico. Corrija se precisar, no formato AAAA/1 ou AAAA/2, ou deixe em branco para manter o período sem data.</p>
+          <p class="msg-campo" id="siga-atual-msg" aria-live="polite">${esc(r.conflito || "")}</p>
+          <div id="siga-nota-ra19"${r.deduzido && r.atualEscolhido.trim() === r.deduzido ? "" : " hidden"}>${notaHtml(NOTA_RA19)}</div>
+        </div>`;
+  }
+  /** Resumo da prévia gerada (vazio sem prévia). */
+  function htmlResumoImportacao(r) {
+    if (!r) return "";
+    return `<div class="resumo-import">
+        <h4>Resumo</h4>
+        <ul class="lista">
+          ${itensResumoPrevia(r)}
+        </ul>
+        ${htmlPapelHistorico(r)}
+        ${htmlPeriodoSugerido(r)}
+        <div id="siga-planos" class="siga-planos" aria-live="polite">${htmlPlanosImportacao(r)}</div>
+        <button type="button" class="btn btn-primario" id="siga-usar"${importacaoBloqueada(r) ? " disabled" : ""}>Usar este perfil</button>
+        <button type="button" class="btn btn-ghost" id="siga-baixar"${importacaoBloqueada(r) ? " disabled" : ""}>Baixar perfil.js</button>
+        <button type="button" class="btn btn-ghost" id="siga-descartar">Descartar prévia</button>
+      </div>`;
+  }
+
   function abreImportador() {
     const r = S.resultadoImportacao;
     const box = $("#detalhes");
@@ -126,35 +170,7 @@
       <input type="file" id="siga-pdfs" accept="application/pdf,.pdf" multiple class="campo" aria-label="Arquivos PDF do Histórico e do BOA" aria-describedby="siga-aviso-pdf">
       <button type="button" class="btn btn-primario" id="siga-gerar">Gerar perfil</button>
       <p class="dica" id="siga-status" role="status">${S.previaObsoleta ? PREVIA_OBSOLETA : "Os PDFs são processados neste navegador. Os cabeçalhos com dados pessoais são descartados."}</p>
-      ${r ? `<div class="resumo-import">
-        <h4>Resumo</h4>
-        <ul class="lista">
-          <li>${r.perfil.periodos.filter((p) => !p.planejado).length} períodos cursados/atuais${r.perfil.periodos.some((p) => p.planejado) ? ` + ${r.perfil.periodos.filter((p) => p.planejado).length} planejados (mantidos)` : ""}</li>
-          <li>${r.perfil.periodos.reduce((a, p) => a + (p.planejado ? 0 : p.disciplinas.filter((d) => d.status !== "reprovado").length), 0)} disciplinas aprovadas ou em curso</li>
-          ${r.ignoradas ? `<li class="alerta">${r.ignoradas} linha(s) do Histórico não puderam ser lidas; confira a lista antes de usar o perfil.</li>` : ""}
-          ${r.atual ? `<li>Período atual: ${r.atual.disciplinas.length} disciplina(s) cursando no BOA</li>` : ""}
-          ${r.boa ? `<li>BOA de ${esc(r.boa.emissao || "?")}: ${r.boa.naoExplicitadasPresente ? `${r.boa.naoExplicitadas.length} não explicitadas` : "seção de não explicitadas não encontrada"}, ${r.boa.equivalencias.length} equivalência(s) automática(s)</li>`
-            : `<li class="alerta">Sem BOA: nenhuma disciplina em curso foi atualizada.${r.perfil.periodos.some((p) => p.atual) ? " O período atual do perfil anterior foi mantido." : ""}</li>`}
-          ${r.semCategoria.length ? `<li class="alerta">Atividades sem créditos fora do currículo e catálogo. Confira se são ACE: ${r.semCategoria.map(esc).join(", ")}.</li>` : ""}
-          <li>Documentos reconhecidos: ${r.historicos} Histórico(s)${r.boa ? " e 1 BOA" : ""}</li>
-          ${htmlDeclaradasPrevia(r)}
-        </ul>
-        ${htmlPapelHistorico(r)}
-        ${r.atual ? `<div class="periodo-sugerido">
-          <label class="rotulo" for="siga-atual">Período atual sugerido</label>
-          <input id="siga-atual" class="campo campo-sm" value="${esc(r.atualEscolhido)}" placeholder="sem data" maxlength="6"
-            inputmode="numeric" autocomplete="off" aria-describedby="siga-atual-dica siga-atual-msg"${r.conflito ? ' aria-invalid="true"' : ""}>
-          <p class="dica" id="siga-atual-dica">${r.ultimoReal
-            ? `Último semestre do histórico (${esc(r.ultimoReal)}).`
-            : "O histórico não tem um semestre para servir de base."} A sugestão considera o período atual já salvo e o Histórico. Corrija se precisar, no formato AAAA/1 ou AAAA/2, ou deixe em branco para manter o período sem data.</p>
-          <p class="msg-campo" id="siga-atual-msg" aria-live="polite">${esc(r.conflito || "")}</p>
-          <div id="siga-nota-ra19"${r.deduzido && r.atualEscolhido.trim() === r.deduzido ? "" : " hidden"}>${notaHtml(NOTA_RA19)}</div>
-        </div>` : ""}
-        <div id="siga-planos" class="siga-planos" aria-live="polite">${htmlPlanosImportacao(r)}</div>
-        <button type="button" class="btn btn-primario" id="siga-usar"${importacaoBloqueada(r) ? " disabled" : ""}>Usar este perfil</button>
-        <button type="button" class="btn btn-ghost" id="siga-baixar"${importacaoBloqueada(r) ? " disabled" : ""}>Baixar perfil.js</button>
-        <button type="button" class="btn btn-ghost" id="siga-descartar">Descartar prévia</button>
-      </div>` : ""}
+      ${htmlResumoImportacao(r)}
       <h4>Ou carregar um perfil pronto</h4>
       <button type="button" class="btn btn-sm" id="escolher-perfil" aria-describedby="escolher-perfil-dica">Escolher perfil.js / .json</button>
       <input type="file" id="importar" accept=".json,.js" hidden aria-label="Arquivo de perfil (.js ou .json)">
