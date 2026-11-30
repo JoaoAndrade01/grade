@@ -105,20 +105,22 @@
    */
   function prazoDoRegistro(r, periodos) {
     if (!r) return null;
-    if (r.origens) {
-      const ps = r.origens.map((o) => prazoDoRegistro(o, periodos));
-      if (!ps.length || ps.some((x) => !x)) return null;
-      const de = Math.max(...ps.map((x) => x.de)), ate = Math.max(...ps.map((x) => x.ate));
-      // De onde vem a data: a origem mais tardia; no empate, o registro do SIGA antes do bloco e da declarada.
-      const ordem = { registro: 0, bloco: 1, declarado: 2 };
-      const det = ps.slice().sort((a, b) => b.ate - a.ate || b.de - a.de || ordem[a.fonte] - ordem[b.fonte])[0];
-      return { de, ate, ano: ate > de ? Math.floor(ate / 2) : null, fonte: det.fonte, declarado: det.fonte === "declarado" };
-    }
+    if (r.origens) return prazoDaPedida(r, periodos);
     const p = periodos[r.pi];
     if (r.origem === "declarado") { const s = semIdx(r.semestreDeclarado); return s == null ? null : { de: s, ate: s, ano: null, fonte: "declarado", declarado: true }; }
     if (p && p.semestre != null) return { de: p.semestre, ate: p.semestre, ano: null, fonte: "registro", declarado: false };
     const ano = p ? anoDoBloco(p.nome) : null;
     return ano == null ? null : { de: ano * 2, ate: ano * 2 + 1, ano, fonte: "bloco", declarado: false };
+  }
+  /** Prazo de uma pedida de equivalência: a origem mais tardia; sem data em alguma, null. */
+  function prazoDaPedida(r, periodos) {
+    const ps = r.origens.map((o) => prazoDoRegistro(o, periodos));
+    if (!ps.length || ps.some((x) => !x)) return null;
+    const de = Math.max(...ps.map((x) => x.de)), ate = Math.max(...ps.map((x) => x.ate));
+    // De onde vem a data: a origem mais tardia; no empate, o registro do SIGA antes do bloco e da declarada.
+    const ordem = { registro: 0, bloco: 1, declarado: 2 };
+    const det = ps.slice().sort((a, b) => b.ate - a.ate || b.de - a.de || ordem[a.fonte] - ordem[b.fonte])[0];
+    return { de, ate, ano: ate > de ? Math.floor(ate / 2) : null, fonte: det.fonte, declarado: det.fonte === "declarado" };
   }
 
   /**
