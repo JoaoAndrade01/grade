@@ -219,10 +219,11 @@
    * A seção presente e vazia vale 0 cr; ausente (ou sem prova de presença, em perfil antigo) é "indisponível".
    * O número do BOA nunca é o total do BOA: o importador não lê a linha de total.
    */
+  const secaoPresente = (boa, lista) => !!boa && (boa.naoExplicitadasPresente === true || (boa.naoExplicitadasPresente == null && lista.length > 0));
   function numerosLivreEscolha(t = totais()) {
     const grade = t[3].ok + t[3].prev;
     const boa = S.M.boa, lista = (boa && boa.naoExplicitadas) || [];
-    const presente = !!boa && (boa.naoExplicitadasPresente === true || (boa.naoExplicitadasPresente == null && lista.length > 0));
+    const presente = secaoPresente(boa, lista);
     return { grade, presente, soma: presente ? lista.reduce((a, d) => a + (Number(d.credits) || 0), 0) : null,
       emissao: (boa && boa.emissao) || null,
       motivo: !boa ? "nenhum BOA importado" : "a seção “Cursadas e Não Explicitadas” não foi encontrada neste BOA" };
