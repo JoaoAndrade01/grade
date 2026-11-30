@@ -40,7 +40,7 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 | [PC-18](#pc-18--detalhes-como-folha-no-celular-e-clique-fora) | Detalhes no celular e clique fora |
 | [PC-19](#pc-19--aba-conquistas-no-foco) | Aba Conquistas no Foco |
 | [PC-20](#pc-20--pedidos-de-equivalência-pendentes-no-plano) | Pedidos de equivalência pendentes no plano |
-| [PC-20](#pc-20--rotas-por-hash) | Rotas por hash |
+| [PC-21](#pc-21--rotas-por-hash) | Rotas por hash |
 | [PUB-01](#pub-01--retirada-da-página-legada) | Página legada |
 | [PUB-02](#pub-02--valor-e-condições-para-publicar) | Valor e condições para publicar |
 | [PUB-03](#pub-03--ordem-de-publicação) | Ordem de publicação |
@@ -531,7 +531,7 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
     período".
 - **Consequências:** caso 10i. Atualiza a ordem dos trechos da barra (caso da barra de quatro trechos).
 
-### PC-20 · Rotas por hash
+### PC-21 · Rotas por hash
 
 - **Estado:** aceita (2026-11-29), na branch `refatoracao/v3` (L2 de [PUB-13](#pub-13--refatoração-v3-em-módulos-sem-build)).
   Fora da v2.1.0. Atualiza o uso da chave `vista` ([PRIVACIDADE.md](PRIVACIDADE.md)).

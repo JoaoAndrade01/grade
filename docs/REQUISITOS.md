@@ -184,7 +184,7 @@ dispositivo (RNF-01).
 | RF-20 | Modo Foco, fase do curso e conquistas | H3, H4 | **Cumprido** na v2.0.0 (20a a 20l: `t_foco`, `t_motivacao`, `t_conquistas_estante` e os casos diretos de `node testes/progresso.js`, com fronteiras de fase e um caso por selo). v2.1.0: 20b reescrito e 20m a 20p com teste direto (`t_aba_conquistas`, `t_conquistas_fora_do_foco`, `t_conquistas_some`, `t_conquistas_aviso_aba_fechada`), verdes na matriz do candidato da v2.1.0 |
 | RF-21 | Registrar marcações (aprovações registradas por você) | H1, H3, H11 | **Parcial** (equivalências encadeadas; ver o fim desta linha). R01 a R37: `t_registrar_sem_perfil`, `t_registrar_com_perfil`, `t_declaradas_modelo`, `t_declaradas_prazo_ace`, `t_declaradas_arquivo`, `t_declaradas_reimportar`, `t_declaradas_detalhe`, `t_declaradas_gestao`, `t_declaradas_lote_foco`, `t_declarada_cursando`, o oráculo `declaradas-mesclar`, a paridade com perfil anterior e `node testes/progresso.js`. Fase e selos (R27 a R29, R34): `node testes/progresso.js` e `t_motivacao`. **Parcial** em equivalências encadeadas: quando o SIGA confirma a equivalência do meio, a data e a fonte da última podem sair inconsistentes; o pedido que usa a própria pedida como origem não é sinalizado (limitações conhecidas de PC-14) |
 | RF-22 | Detalhes no celular e clique fora | H1, H4 | **Parcial.** v2.1.0: 22a a 22c com teste (`t_folha_corte_topo`, `t_folha_celular`, `t_folha_fundo_nao_atravessa`, `t_clique_fora`), verdes na matriz do candidato da v2.1.0. O teste de 22c não reproduz o corte na v2.0.0; a correção é comprovada por captura ([MUDANCAS.md](MUDANCAS.md#limitações-conhecidas)). Ao estreitar a janela com o painel aberto e o foco no fundo, a folha abre sem receber o foco, que vai para a página, sem foco visível. Tab e Esc recuperam o teclado. Sem teste |
-| RF-23 | Rotas por hash | H1, H4 | **Cumprido** na branch `refatoracao/v3` (L2). 23a a 23i: `t_rotas_abas`, `t_rotas_sem_hash`, `t_rotas_voltar_avancar`, `t_rotas_invalida`, `t_rotas_foco`, `t_rotas_classico`, `t_rotas_disciplina`, `t_rotas_periodo`, `t_rotas_transporte`, verdes por `file://` e HTTP. Fora da v2.1.0 ([PC-20](DECISOES.md#pc-20--rotas-por-hash)) |
+| RF-23 | Rotas por hash | H1, H4 | **Cumprido** na branch `refatoracao/v3` (L2). 23a a 23i: `t_rotas_abas`, `t_rotas_sem_hash`, `t_rotas_voltar_avancar`, `t_rotas_invalida`, `t_rotas_foco`, `t_rotas_classico`, `t_rotas_disciplina`, `t_rotas_periodo`, `t_rotas_transporte`, verdes por `file://` e HTTP. Fora da v2.1.0 ([PC-21](DECISOES.md#pc-21--rotas-por-hash)) |
 
 ### RF-01 · Progresso por grupo (RA-01, RA-05, RA-06, RA-16)
 
@@ -597,7 +597,7 @@ Vale para o painel de detalhes (disciplina, bloco, tags, importador, Privacidade
 ### RF-23 · Rotas por hash (H1, H4)
 
 Cada tela tem um endereço `#/…`, que se pode guardar, compartilhar e percorrer com Voltar e Avançar do navegador
-([PC-20](DECISOES.md#pc-20--rotas-por-hash)). Rotas: `#/grade`, `#/linha-do-tempo`, `#/optativas`, `#/cronograma`,
+([PC-21](DECISOES.md#pc-21--rotas-por-hash)). Rotas: `#/grade`, `#/linha-do-tempo`, `#/optativas`, `#/cronograma`,
 `#/pedidos`, `#/eci`, `#/conquistas`, `#/cronograma/<período>` (2027-1 para 2027/1), `#/disciplina/<código>` e
 `#/classico`. O hash tem prioridade sobre a aba salva; sem hash, vale a aba salva, como antes. `?modo=classico`
 continua valendo. O hash só carrega dados públicos do currículo ([PRIVACIDADE.md](PRIVACIDADE.md)).

@@ -1,5 +1,5 @@
 /*
- * Grade ECI · núcleo · rotas.js · rotas por hash (RF-23, PC-20)
+ * Grade ECI · núcleo · rotas.js · rotas por hash (RF-23, PC-21)
  *
  *   #/grade  #/linha-do-tempo  #/optativas  #/cronograma  #/pedidos  #/eci  #/conquistas
  *   #/cronograma/<período>   2027-1 = período 2027/1

@@ -46,7 +46,7 @@ registrado por ninguém e o armazenamento do navegador continua sendo por origem
 ### O que vai no endereço
 
 As rotas (`#/optativas`, `#/cronograma/2027-1`, `#/disciplina/MAC118`) ficam no hash do endereço
-([PC-20](DECISOES.md#pc-20--rotas-por-hash)). O hash só leva o nome da aba, o código de uma disciplina e o período no
+([PC-21](DECISOES.md#pc-21--rotas-por-hash)). O hash só leva o nome da aba, o código de uma disciplina e o período no
 formato AAAA-S: dados públicos do currículo, nunca nome, notas, aprovações ou outro dado do perfil. O navegador não
 envia o hash ao servidor. Ele aparece no histórico do navegador e em quem receber um link copiado.
 
