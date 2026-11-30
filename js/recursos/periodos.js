@@ -90,15 +90,19 @@
 
   // ---------- Excluir período planejado ----------
   const periodoDoPerfil = (nome) => ((S.perfil && S.perfil.periodos) || []).some((p) => p.nome === nome);
+  /** Texto da confirmação de exclusão: as disciplinas que saem do plano, ou o aviso de período vazio. */
+  function textoExclusao(p) {
+    const n = p.itens.length;
+    const lista = p.itens.map((it) => it.code).join(", ");
+    return n ? `${n} ${n === 1 ? "disciplina sairá" : "disciplinas sairão"} do plano: ${lista}. O período também sai do perfil.js exportado.`
+      : "O período está vazio. Ele também sai do perfil.js exportado.";
+  }
   async function excluiPeriodo(nome) {
     const p = S.M.periodos.find((x) => x.nome === nome);
     if (!p || p.tipo !== "planejado") return;   // atual e cursados ficam protegidos
-    const n = p.itens.length;
-    const lista = p.itens.map((it) => it.code).join(", ");
     const ok = await G.confirma({
       titulo: `Excluir o período ${nome}?`,
-      texto: n ? `${n} ${n === 1 ? "disciplina sairá" : "disciplinas sairão"} do plano: ${lista}. O período também sai do perfil.js exportado.`
-        : "O período está vazio. Ele também sai do perfil.js exportado.",
+      texto: textoExclusao(p),
       ok: "Excluir período",
     });
     if (!ok) return;
