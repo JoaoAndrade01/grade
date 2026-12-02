@@ -5680,6 +5680,40 @@ def t_e8_recusa_duplicata(b):
     expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/2")
     ctx.close()
 
+@e8
+@caso("E8 · 01j: ACE digitada com código segue declarada após recarga e reimportação, mesmo com duplicata")
+def t_e8_ace_com_codigo(b):
+    extra = {"vista": "pedidos", "conquistasFora": True}
+    perfil = {"periodos": [{"nome": "2025/1", "disciplinas": [
+        {"code": "EEWZ52", "name": "ACE fictícia do Histórico", "category": 5, "horas": 30}]}]}
+    ctx, pg = abre(b, perfil=perfil, extra=extra, nome="e8-ace", relogio=HOJE)
+    pg.click("#ext-add")
+    for nome, valor in [("nome", "Projeto fictício"), ("code", "EEWZ52"), ("horas", "405"), ("periodo", "2025/1")]:
+        campo = pg.locator(f'[data-ext="0"][data-campo="{nome}"]')
+        campo.fill(valor)
+        campo.press("Tab")
+    pg.locator('[data-ext="0"][data-campo="status"]').select_option("validada")
+    cab = lambda pag: pag.locator("#painel .pedidos .sec h2", has_text="Extensão / ACE").locator("small")
+    texto = "0 h confirmadas · 405 h declaradas por você"
+    expect(cab(pg)).to_contain_text(texto, timeout=2500)
+    expect(pg.locator(".ace-duplicidade")).to_contain_text("30 h a confirmar")
+    pg.reload()
+    expect(cab(pg)).to_contain_text(texto)
+    exportado = pg.evaluate("GradeInterativa.perfilExportado()")
+    assert exportado["extensao"][0]["origem"] == "declarado", exportado["extensao"]
+    ctx.close()
+    ctx, pg = abre(b, extra=extra, nome="e8-ace-reimportada", relogio=HOJE)
+    pg.click("#btn-importar")
+    pg.locator("#importar").set_input_files(
+        {"name": "perfil-ficticio.json", "mimeType": "application/json", "buffer": json.dumps(exportado).encode("utf-8")})
+    aba_ativa(pg, "timeline")
+    pg.keyboard.press("Escape")
+    pg.click('[data-vista="pedidos"]')
+    expect(cab(pg)).to_contain_text(texto)
+    abre_conquistas(pg)
+    expect(pg.locator(".selo", has_text="Extensão em dia").locator(".marca-declarado")).to_have_text("· declarado")
+    ctx.close()
+
 # ==== fim E8 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E8

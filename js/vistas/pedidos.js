@@ -320,7 +320,7 @@
     if (ec) return sugereCursada(ec);
     const ed = t.closest("[data-eqdel]");
     if (ed) { const arr = clone(getEq()); arr.splice(+ed.dataset.eqdel, 1); return setLista("equivalencias", arr); }
-    if (t.closest("#ext-add")) return setLista("extensao", clone(getExt()).concat([{ nome: "", horas: 0, status: "a pedir" }]));
+    if (t.closest("#ext-add")) return setLista("extensao", clone(getExt()).concat([{ nome: "", horas: 0, status: "a pedir", origem: "declarado" }]));
     const xd = t.closest("[data-extdel]");
     if (xd) { const arr = clone(getExt()); arr.splice(+xd.dataset.extdel, 1); return setLista("extensao", arr); }
     return SEGUE;
