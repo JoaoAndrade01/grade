@@ -5776,9 +5776,10 @@ def e6_fantasma(pg): return pg.locator(".arrasto-fantasma")
 def e6_alvos(pg): return pg.evaluate("[...document.querySelectorAll('#painel .coluna.alvo-arrasto')].map((c) => c.querySelector('h2').textContent)")
 def e6_anuncio(pg): return pg.locator("#anuncio").inner_text()
 def e6_arrastando(pg): return pg.evaluate("document.documentElement.classList.contains('arrastando')")
-def e6_pega(pg, code, ms=450):
+def e6_pega(pg, code):
     """Mouse: pressiona o cartão e segura até o arraste começar."""
-    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(ms)
+    e6_card(pg, code).hover(); pg.mouse.down()
+    expect(e6_fantasma(pg)).to_be_visible()
 def e6_leva(pg, nome): x, y = e6_topo(pg, nome); pg.mouse.move(x, y, steps=8)
 def e6_sem_detalhes(pg): pg.wait_for_timeout(120); expect(pg.locator("#detalhes")).to_be_hidden()
 def e6_fim_do_painel(pg):
@@ -5792,11 +5793,17 @@ def e6_primeira_a_alocar(pg): return pg.locator("#painel .col-alocar .quadro-ite
 def t_e6_arrastar_mouse(b):
     ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e6-mouse")
     code = e6_primeira_a_alocar(pg); assert code and e6_onde(pg, code) == ""
+    pg.clock.install(time="2026-12-02T12:00:00Z")
+    pg.clock.pause_at("2026-12-02T12:01:00Z")
+    # Soltar antes do limiar abre os Detalhes, mesmo se o executor atrasar.
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.clock.run_for(120)
+    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)
+    pg.mouse.up(); expect(pg.locator("#detalhes")).to_be_visible()
+    pg.keyboard.press("Escape"); expect(pg.locator("#detalhes")).to_be_hidden()
     # segurar ~0,3 s: o arraste começa, com fantasma, origem esmaecida e anúncio
-    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(120)
-    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)                    # ainda é só um clique
-    pg.wait_for_timeout(330)
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.clock.run_for(300)
     expect(e6_fantasma(pg)).to_be_visible(); assert e6_arrastando(pg)
+    pg.clock.resume()
     assert pg.locator(f'#painel .quadro-item.arrastando[data-mover="{code}"]').count() == 1
     assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
     assert e6_fantasma(pg).get_attribute("aria-hidden") == "true" and pg.locator(f'.card[data-code="{code}"]').count() == 1
