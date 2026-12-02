@@ -6437,6 +6437,228 @@ CASOS_R1 = []
 CASOS_R2 = []
 
 
+def r2(f):
+    CASOS_R2.append(f)
+    return f
+
+
+def r2_cronograma(b):
+    primeira = {"code": "COS110", "horarios": ["seg 08-10"]}
+    segunda = {"code": "COS110", "horarios": ["ter 08-10"]}
+    perfil = e4_perfil(("2027/1", [primeira, segunda]))
+    return abre(b, vp=E6_D, perfil=perfil, extra={"vista": "cronograma"}, nome="r2-cronograma")
+
+
+@r2
+@caso("R2 C2a · Cronograma seleciona e edita somente a segunda ocorrência")
+def t_r2_crono_edita(b):
+    ctx, pg = r2_cronograma(b)
+    linhas = pg.locator(".crono-item")
+    linhas.nth(1).locator(".crono-pick").press("Enter")
+    expect(linhas.nth(0)).not_to_have_class(re.compile(r"\bsel\b"), timeout=2000)
+    expect(linhas.nth(1)).to_have_class(re.compile(r"\bsel\b"))
+    expect(pg.locator(".cel[data-cel='8']")).to_have_attribute("aria-pressed", "false")
+    expect(pg.locator(".cel[data-cel='108']")).to_have_attribute("aria-pressed", "true")
+    pg.locator(".cel[data-cel='110']").press("Enter")
+    assert ls(pg, "plano")["periodos"]["2027/1"] == [
+        {"code": "COS110", "horarios": ["seg 08-10"]}, {"code": "COS110", "horarios": ["ter 08-11"]}]
+    ctx.close()
+
+
+@r2
+@caso("R2 C2b · Remover pelo Cronograma conserva a outra ocorrência")
+def t_r2_crono_remove(b):
+    ctx, pg = r2_cronograma(b)
+    pg.once("dialog", lambda d: d.accept())
+    pg.locator("[data-cremove='COS110']").nth(1).press("Enter")
+    assert ls(pg, "plano")["periodos"]["2027/1"] == [{"code": "COS110", "horarios": ["seg 08-10"]}]
+    ctx.close()
+
+
+@r2
+@caso("R2 C2c · Atalho antigo de Detalhes remove a ocorrência aberta com código bruto de equivalência")
+def t_r2_detalhes_remove(b):
+    primeira = {"code": "XYZ110", "equivale": "COS110", "horarios": ["seg 08-10"]}
+    segunda = {"code": "XYZ110", "equivale": "COS110", "horarios": ["ter 08-10"]}
+    perfil = e4_perfil(("2027/1", [primeira, segunda]))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="r2-atalho-detalhes")
+    e6_card(pg, "COS110").nth(1).click()
+    pg.locator("#detalhes [data-plan='2027/1']").press("Enter")
+    assert ls(pg, "plano")["periodos"]["2027/1"] == [primeira]
+    ctx.close()
+
+
+@r2
+@caso("R2 C3 · Voltar com busca focada completa a troca e o Avançar abre Optativas")
+def t_r2_historico_busca(b):
+    ctx, pg = abre(b, perfil={"periodos": []}, nome="r2-voltar-busca")
+    pg.locator("#aba-optativas").click()
+    busca = pg.locator("#busca-opt")
+    busca.fill("COS"); busca.press("Home"); busca.press("Shift+ArrowRight")
+    pg.evaluate("Grade.render()")
+    expect(busca).to_be_focused()
+    selecao = busca.evaluate("el => [el.selectionStart, el.selectionEnd]")
+    pg.evaluate("history.back()")
+    expect(pg.locator("#painel")).to_have_attribute("data-vista", "grade", timeout=3000)
+    expect(pg.locator("#painel")).to_be_focused(timeout=2000)
+    pg.evaluate("history.forward()")
+    expect(busca).to_have_value("COS", timeout=3000)
+    assert selecao == [0, 1], selecao
+    ctx.close()
+
+
+@r2
+@caso("R2 C7 · Enter durante Espaço longo é consumido no cartão e os gestos seguintes pintam")
+def t_r2_trilha_enter(b):
+    ctx, pg = abre(b, vp=E6_D, modo="classico", nome="r2-trilha-enter")
+    card = pg.locator('#painel .card[data-code="MAC248"]')
+    card.scroll_into_view_if_needed()
+    card.focus(); pg.keyboard.down(" ")
+    expect(card).to_have_class(re.compile(r"\bhl-self\b"), timeout=2500)
+    pg.keyboard.press("Enter")
+    assert not ls(pg, "marcacoes")
+    pg.keyboard.up(" ")
+    expect(card).not_to_have_class(re.compile(r"\bhl-self\b"))
+    assert not ls(pg, "marcacoes")
+    card.press("Enter")
+    assert ls(pg, "marcacoes") == {"MAC248": "aprovada"}
+    outro = pg.locator('#painel .card[data-code="COS110"]')
+    outro.press(" ")
+    assert ls(pg, "marcacoes") == {"MAC248": "aprovada", "COS110": "aprovada"}
+    ctx.close()
+
+
+@r2
+@caso("R2 C8 · O aviso de choque só aparece na ocorrência com horário sobreposto")
+def t_r2_choque_cartao(b):
+    itens = [{"code": "COS110", "horarios": ["seg 08-10"]}, {"code": "COS110", "horarios": ["ter 08-10"]},
+             {"code": "MAC248", "horarios": ["seg 09-11"]}]
+    ctx, pg = abre(b, perfil=e4_perfil(("2027/1", itens)), extra={"vista": "timeline"}, nome="r2-choque-cartao")
+    cards = e6_card(pg, "COS110")
+    expect(cards.nth(0).locator(".aviso-choque")).to_have_text("choque com MAC248")
+    expect(cards.nth(1).locator(".aviso-choque")).to_have_count(0, timeout=2000)
+    ctx.close()
+
+
+@r2
+@caso("R2 C10 · A pintura de horários para ao perder foco ou mover sem botão")
+def t_r2_pintura_interrompida(b):
+    for motivo in ("blur", "sem botão"):
+        ctx, pg = r2_cronograma(b)
+        pg.locator(".crono-pick").first.press("Enter")
+        origem = pg.locator(".cel[data-cel='10']")
+        origem.dispatch_event("mousedown", {"button": 0, "buttons": 1})
+        antes = ls(pg, "plano")
+        assert antes["periodos"]["2027/1"][0]["horarios"] == ["seg 08-11"]
+        if motivo == "blur": pg.evaluate("window.dispatchEvent(new Event('blur'))")
+        destino = pg.locator(".cel[data-cel='11']")
+        destino.dispatch_event("mouseover", {"buttons": 1 if motivo == "blur" else 0})
+        assert ls(pg, "plano") == antes, motivo
+        destino.press("Enter")
+        assert ls(pg, "plano")["periodos"]["2027/1"][0]["horarios"] == ["seg 08-12"]
+        ctx.close()
+
+
+@r2
+@caso("R2 C11a · Voltar pelo histórico fecha o menu Mover para… da vista anterior")
+def t_r2_menu_historico(b):
+    perfil = e4_perfil(("2027/1", ["COS110"]), ("2027/2", []))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, nome="r2-menu-historico")
+    pg.locator("#aba-timeline").click()
+    e4_mover(pg, "COS110").press("Enter")
+    expect(e4_menu(pg)).to_be_visible()
+    pg.evaluate("history.back()")
+    expect(pg.locator("#painel")).to_have_attribute("data-vista", "grade", timeout=2000)
+    expect(e4_menu(pg)).to_have_count(0, timeout=2000)
+    expect(pg.locator("#painel")).to_be_focused()
+    assert not ls(pg, "plano")
+    ctx.close()
+
+
+def r2_folha(b):
+    perfil = e4_perfil(("2027/1", ["COS110"]), ("2027/2", []))
+    ctx, pg = abre(b, vp={"width": 390, "height": 700}, perfil=perfil, extra={"vista": "timeline"}, nome="r2-folha")
+    e6_card(pg, "COS110").click()
+    return ctx, pg, pg.locator("#detalhes [data-mover-det]")
+
+
+@r2
+@caso("R2 C11b · O menu fecha ao cruzar o breakpoint dos Detalhes")
+def t_r2_menu_resize(b):
+    ctx, pg, mover = r2_folha(b)
+    mover.press("Enter")
+    expect(e4_menu(pg)).to_be_visible()
+    pg.set_viewport_size(E6_D)
+    expect(pg.locator("#detalhes.folha")).to_have_count(0)
+    expect(e4_menu(pg)).to_have_count(0, timeout=2000)
+    expect(mover).to_be_focused()
+    ctx.close()
+
+
+@r2
+@caso("R2 C12 · Tab e Shift+Tab saem do menu e seguem a ordem da folha")
+def t_r2_menu_tab(b):
+    ctx, pg, mover = r2_folha(b)
+    for tecla, delta in (("Tab", 1), ("Shift+Tab", -1)):
+        destino = mover.evaluate_handle("""(el, passo) => {
+            const botoes = [...el.closest('#detalhes').querySelectorAll('button, a[href], input, select, textarea')]
+                .filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length);
+            return botoes[(botoes.indexOf(el) + passo + botoes.length) % botoes.length];
+        }""", delta)
+        mover.press("Enter")
+        expect(e4_menu(pg)).to_be_visible()
+        pg.keyboard.press(tecla)
+        expect(e4_menu(pg)).to_have_count(0)
+        assert destino.evaluate("el => document.activeElement === el"), tecla
+        expect(mover).to_have_attribute("aria-haspopup", "menu")
+        expect(mover).to_have_attribute("aria-expanded", "false")
+    ctx.close()
+
+
+@r2
+@caso("R2 C13 · Menu com 20 períodos cabe na janela e rola para o destino focado")
+def t_r2_menu_alto(b):
+    periodos = [("2027/1", ["COS110"])] + [(f"{ano}/{sem}", []) for ano in range(2028, 2038) for sem in (1, 2)]
+    ctx, pg = abre(b, vp={"width": 390, "height": 390}, perfil=e4_perfil(*periodos), extra={"vista": "timeline"}, nome="r2-menu-alto")
+    e6_card(pg, "COS110").click()
+    pg.locator("#detalhes [data-mover-det]").press("Enter")
+    expect(e4_menu(pg).get_by_role("menuitem").first).to_be_visible()
+    pg.keyboard.press("End")
+    assert e4_menu(pg).evaluate("""el => {
+        const r = el.getBoundingClientRect(), f = document.activeElement.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight && el.scrollTop > 0 && f.bottom <= r.bottom;
+    }""")
+    expect(e4_menu(pg).get_by_role("menuitem", name="Novo período…")).to_be_focused()
+    ctx.close()
+
+
+@r2
+@caso("R2 C18 · Trocar de aba durante o arraste limpa o gesto sem bloquear o clique seguinte")
+def t_r2_arraste_navega(b):
+    perfil = e4_perfil(("2027/1", ["COS110"]), ("2027/2", []))
+    for toque in (False, True):
+        ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="r2-arraste-navega", toque=toque)
+        cartao = e6_card(pg, "COS110")
+        if toque:
+            cartao.scroll_into_view_if_needed()
+            x, y = e6_centro(cartao)
+            e6_ptr(pg, "pointerdown", x, y)
+        else:
+            cartao.hover(); pg.mouse.down()
+        expect(e6_fantasma(pg)).to_be_visible()
+        pg.evaluate("document.querySelector('#aba-grade').click()")
+        expect(e6_fantasma(pg)).to_have_count(0, timeout=2000)
+        assert not e6_arrastando(pg)
+        pg.evaluate("document.querySelector('#aba-timeline').click()")
+        if toque: e6_ptr(pg, "pointerup", x, y)
+        else: pg.mouse.up()
+        assert not ls(pg, "plano")
+        expect(pg.locator("#detalhes")).to_be_hidden()
+        cartao.click()
+        expect(pg.locator("#detalhes")).to_be_visible()
+        ctx.close()
+
+
 # --- Revisão v3.1: bloco reservado R3 (só o executor R3 edita) ---
 
 CASOS_R3 = []

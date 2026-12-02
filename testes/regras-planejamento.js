@@ -147,6 +147,13 @@ caso("Planejada sem período: sem a lista de candidatos, olha só os códigos qu
   assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusCom(m, {})), []);
 });
 
+caso("C14: sugere o semestre após o maior semestre válido, em qualquer ordem", () => {
+  const periodos = [{ nome: "2027/2" }, { nome: "2026/2" }, { nome: "2029/3" }, { nome: "Último bloco" }];
+  assert.equal(R.sugestaoNovoPeriodo(periodos.slice(0, 2)), "2028/1");
+  assert.equal(R.sugestaoNovoPeriodo(periodos), "2028/1");
+  assert.equal(R.sugestaoNovoPeriodo(periodos.slice(2)), "");
+});
+
 let falhas = 0;
 for (const [nome, f] of casos) {
   try { f(); console.log("OK   ", nome); }

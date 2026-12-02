@@ -143,6 +143,23 @@ caso("semHorario (10l): códigos dos itens sem células, na ordem dos itens", ()
   assert.deepEqual(H.semHorario([]), []);
 });
 
+caso("C8: cada ocorrência recebe seus choques e a certeza prevalece para o mesmo código", () => {
+  const itens = [doQuadro("XYZ501", ["seg 08-10"], "referencia"),
+    doQuadro("XYZ501", ["ter 08-10"]), doQuadro("XYZ501", ["qui 08-10"]),
+    doQuadro("XYZ502", ["seg 09-11", "ter 09-11"])];
+  const r = H.choquesPorOcorrencia(itens);
+  assert.deepEqual(r.get(itens[0]), [possivel("XYZ502")]);
+  assert.deepEqual(r.get(itens[1]), [certo("XYZ502")]);
+  assert.deepEqual(r.get(itens[2]), []);
+  assert.deepEqual(r.get(itens[3]), [certo("XYZ501")]);
+});
+
+caso("C14: somente semestres válidos determinam a paridade", () => {
+  assert.equal(H.paridade("2027/1"), "impar");
+  assert.equal(H.paridade("2027/2"), "par");
+  for (const rotulo of ["2027/3", "Bloco/1", "2027/2 "]) assert.equal(H.paridade(rotulo), null);
+});
+
 let falhas = 0;
 for (const [nome, f] of casos) {
   try { f(); console.log("OK   ", nome); }
