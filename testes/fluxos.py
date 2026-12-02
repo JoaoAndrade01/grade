@@ -6320,6 +6320,7 @@ def t_e10_linha_sem_periodos(b):
     expect(pg.locator('.col-alocar .card[data-code="MAC238"]')).to_contain_text("planejada sem período", timeout=2000)
     pg.locator("#quadro-novo-periodo").click()
     expect(pg.locator("#dlg-periodo")).to_be_visible()
+    pg.locator("#periodo-nome").fill("2027/1")
     pg.locator("#form-periodo [type=submit]").click()
     expect(pg.locator(".col-planejado h2")).to_be_focused()
     ctx.close()
