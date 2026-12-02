@@ -5246,6 +5246,9 @@ def t_e2_marcacao_vazia_antiga(b):
     e2_pinta(pg, "", "MAC248")                                                          # sem a outra marcação, o total é o do controle
     assert e2_totais(pg) == esperado, (e2_totais(pg), esperado)
     ctx.close()
+    ctx, pg = abre(b, perfil={**PERFIL, "marcacoes": {"COS110": ""}}, extra={"vista": "grade"}, nome="e2-vazia-no-perfil")   # vazia dentro do perfil
+    assert [e2_totais(pg), e2_situacao(pg, "COS110")] == [esperado, "Cursada"], e2_situacao(pg, "COS110")
+    ctx.close()
     ctx, pg = abre(b, extra={"vista": "grade", "marcacoes": {"COS110": ""}}, nome="e2-vazia-sem-perfil")   # sem perfil: some e não volta
     assert (ls(pg, "marcacoes") or {}) == {}, ls(pg, "marcacoes")
     obtido = e2_importa_historico(pg)
