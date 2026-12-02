@@ -2213,7 +2213,7 @@ def t_cadeado(b):
     expect(pg.locator("#detalhes")).to_be_visible()                                           # os detalhes continuam acessíveis
     assert pg.locator("#detalhes [data-settag]").first.is_disabled()
     foto(pg, "39-cadeado-ligado")
-    pg.locator('.card[data-code="EEL871"]').click(); assert ls(pg, "marcacoes")["EEL871"] == ""   # não protegida: a borracha funciona
+    pg.locator('.card[data-code="EEL871"]').click(); assert "EEL871" not in ls(pg, "marcacoes")   # não protegida: a borracha apaga a marcação
     pg.keyboard.press("Escape"); completo(pg, "grade"); escolhe_trilha(pg, "foco")
     pg.locator('.card[data-code="COS110"]').hover(); assert pg.locator("#painel .card.hl-self").count() == 1
     ctx.close()
@@ -4179,7 +4179,7 @@ def t_classico_so_pintar(b):
     assert not ({"btn-config", "btn-foco", "btn-importar", "btn-perfil"} & vistos), vistos
     # pintar e limpar
     pg.locator('#painel .card[data-code="MAC248"]').click(); assert ls(pg, "marcacoes").get("MAC248") == "aprovada"   # pendente no perfil
-    pg.click('#paleta [data-pincel=""]'); pg.locator('#painel .card[data-code="MAC248"]').click(); assert ls(pg, "marcacoes").get("MAC248") == ""
+    pg.click('#paleta [data-pincel=""]'); pg.locator('#painel .card[data-code="MAC248"]').click(); assert "MAC248" not in (ls(pg, "marcacoes") or {})
     expect(pg.locator("#detalhes")).to_be_hidden()
     # cadeado: a protegida só anuncia, sem abrir Detalhes
     pg.click("#cadeado"); pg.click('#paleta [data-pincel="cursando"]'); pg.locator('#painel .card[data-code="COS110"]').click()
