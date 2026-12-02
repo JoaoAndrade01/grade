@@ -94,7 +94,7 @@
    */
   function htmlPlanejadasSemPeriodo() {
     return G.regras.planejamento.planejadasSemPeriodo(S.M.periodos, statusDe, Object.keys(S.marcacoes))
-      .filter((code) => S.M.info(code)).map((code) => `<li data-mover="${esc(code)}"><b>${esc(code)}</b> ${esc(S.M.info(code).name)} <small>planejada sem período ✎</small>
+      .filter((code) => S.M.info(code)).map((code) => `<li data-mover="${esc(code)}"><b>${esc(code)}</b> ${esc(S.M.info(code).name)} <small>planejada sem período&nbsp;✎</small>
         <button type="button" class="mini-btn" data-pendmover="${esc(code)}" aria-haspopup="menu" aria-label="Mover para… (${esc(code)})">Mover para…</button></li>`).join("");
   }
 

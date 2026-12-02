@@ -37,13 +37,17 @@
   function estadoHtml(estado) {
     return estado && ICONE_ESTADO[estado] ? `<span class="estado e-${estado}" data-estado="${estado}" aria-hidden="true">${icone(ICONE_ESTADO[estado], 14)}</span>` : "";
   }
+  // Mantém o numeral final junto à palavra anterior, sem mudar o nome no modelo nem no texto oculto.
+  const nomeVisivelDoCartao = (nome) => esc(nome).replace(/(\S) +([IVXLCDM]{1,3}|\d{1,3})$/, "$1&nbsp;$2");
+
   /**
    * Nome visível e nome acessível do cartão. Com situação, o nome visível fica fora da árvore de acessibilidade e um
    * único texto oculto diz "Nome, Situação · origem" (dois elementos separados geravam "Nome , Situação").
    */
   function nomeDoCartao(nome, estado, texto) {
-    if (!texto) return `<span class="nome">${estadoHtml(estado)}${esc(nome)}</span>`;
-    return `<span class="nome" aria-hidden="true">${estadoHtml(estado)}${esc(nome)}</span><span class="sr">${esc(nome)}, ${esc(texto)}</span>`;
+    const visivel = estadoHtml(estado) + nomeVisivelDoCartao(nome);
+    if (!texto) return `<span class="nome">${visivel}</span>`;
+    return `<span class="nome" aria-hidden="true">${visivel}</span><span class="sr">${esc(nome)}, ${esc(texto)}</span>`;
   }
 
   const registroDoCard = (o) => o.ri != null ? `data-reg="${o.ri}" data-status="${esc(o.status)}"${o.transferida ? " data-transferida" : ""}${o.declarada ? " data-declarada" : ""}` : "";
