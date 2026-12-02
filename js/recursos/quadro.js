@@ -127,7 +127,7 @@
     const para = col.dataset.destino;
     if (para === undefined) return G.anuncia(`${col.querySelector("h2").textContent} não recebe disciplinas. ${fica}`);
     if (para === de) return G.anuncia(fica);
-    if (!G.movePara(code, de, para)) return G.anuncia(`Não foi possível mover. ${fica}`);
+    if (!G.movePara(code, de, para)) return;
     const card = document.querySelector(`${seletorItem(code, para)} .card`);
     if (card) card.focus({ preventScroll: true });   // o quadro foi redesenhado: o foco segue o cartão movido
   }
@@ -169,7 +169,7 @@
     cancela();
   }
   function consomeClique(ev) {
-    if (Date.now() >= semCliqueAte) return;
+    if (ev.detail <= 0 || Date.now() >= semCliqueAte) return;
     semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
   }
 

@@ -177,7 +177,8 @@
     getExt().forEach((a) => {
       if (a.status !== "validada") return;
       itens.push({ code: (a.code || "").trim().toUpperCase(), nome: a.nome || a.code || "atividade",
-        horas: Number(a.horas) || 0, semestre: semIdx(a.periodo), origem: "importado" });
+        horas: Number(a.horas) || 0, semestre: semIdx(a.periodo),
+        origem: a.origem === "declarado" ? "declarado" : "importado" });
     });
     return G.regras.equivalencias.resumoExtensao(itens);
   }

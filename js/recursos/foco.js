@@ -16,6 +16,7 @@
 
   // ---------- Foco: fase do curso, previsão de formatura e conquistas (regras em js/conquistas.js) ----------
   const CQ = () => window.CONQUISTAS;
+  const faltaNaTela = (feito, alvo) => window.PROGRESSO.faltaNaTela(feito, alvo);
   const TOTAIS_CR = () => { const t = {}; ["1", "2", "3", "4"].forEach((k) => { t[k] = S.M.grade.filter((c) => String(c.category) === k).reduce((a, c) => a + c.credits, 0); }); return t; };
   /** Contexto explícito para js/conquistas.js: fonte de cada aprovação, créditos e horas por fonte, Histórico e plano. */
   function contextoConquistas() {
@@ -98,7 +99,8 @@
     const base = maisDestrava(pend.filter((c) => c.semester === menor).map((c) => c.code));
     if (base && base[1].length) partes.push(`<h4>${z ? "Base que destrava tudo" : "Base do curso"}</h4><p>Passando em <b>${esc(S.M.info(base[0]).name)}</b>, você libera ${base[1].length} ${base[1].length === 1 ? "matéria" : "matérias"} nos próximos períodos.</p><p class="chips">${htmlLibera(base[1])}</p>`);
     const alvo = fase.pct < 0.1 ? 0.1 : 0.25;
-    partes.push(`<h4>Primeiro marco 🏁</h4><p>${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}% do curso.</p>`);
+    const falta = marco(alvo);
+    partes.push(`<h4>Primeiro marco 🏁</h4><p>${falta === 1 ? "Falta" : "Faltam"} ${fmt(falta)} cr para ${alvo * 100}% do curso.</p>`);
     const temPlano = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.length);
     const temOpt = S.M.periodos.some((p) => p.tipo === "planejado" && p.itens.some((it) => it.category == 2 || it.category == 4));
     const doSiga = /^siga/i.test((S.perfil.fonte && S.perfil.fonte.geradoPor) || "");
@@ -114,14 +116,15 @@
     const d = maisDestrava(cursando);
     if (d && d[1].length) partes.push(`<h4>O que você destrava</h4><p>Passando em <b>${esc(S.M.info(d[0]).name)}</b>:</p><p class="chips">${htmlLibera(d[1])}</p>`);
     const alvo = fase.pct < 0.5 ? 0.5 : 0.75;
-    partes.push(`<h4>${alvo === 0.5 ? "Metade do caminho ⛰️" : "Rumo à reta final 🏁"}</h4><p>${z ? "🐢 Devagar e sempre. " : ""}${marco(alvo) === 1 ? "Falta" : "Faltam"} ${marco(alvo)} cr para ${alvo * 100}%. Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr${z ? "; escolha pelo que te interessa" : ""}.</p>`);
+    const falta = marco(alvo);
+    partes.push(`<h4>${alvo === 0.5 ? "Metade do caminho ⛰️" : "Rumo à reta final 🏁"}</h4><p>${z ? "🐢 Devagar e sempre. " : ""}${falta === 1 ? "Falta" : "Faltam"} ${fmt(falta)} cr para ${alvo * 100}%. Optativas: ${fmt(cr(2).ok)} de ${fmt(cr(2).total)} cr${z ? "; escolha pelo que te interessa" : ""}.</p>`);
     return partes;
   }
   // Cartão da fase, reta final: o que falta e o checklist da formatura
   function partesFinal(m, z, feitoCr, cr) {
     const partes = [];
-    const falta = Math.max(0, Math.ceil(m.totalCr - feitoCr - 1e-9));
-    partes.push(`<h4>${z ? "Reta final 🏁" : "O que falta"}</h4><p>${falta === 1 ? "Falta" : "Faltam"} ${falta} cr${falta ? `, em ${Math.ceil(falta / 4) === 1 ? "uma matéria" : `umas ${Math.ceil(falta / 4)} matérias`} (estimativa)` : ""}.</p>`);
+    const falta = faltaNaTela(feitoCr, m.totalCr);
+    partes.push(`<h4>${z ? "Reta final 🏁" : "O que falta"}</h4><p>${falta === 1 ? "Falta" : "Faltam"} ${fmt(falta)} cr${falta ? `, em ${Math.ceil(falta / 4) === 1 ? "uma matéria" : `umas ${Math.ceil(falta / 4)} matérias`} (estimativa)` : ""}.</p>`);
     const ok = (code) => fonteDe(code) === "importado" || fonteDe(code) === "declarado";
     const t5 = cr("5");
     partes.push(`<h4>Checklist da formatura</h4><ul class="checklist">${[[ok(CQ().PG), "Projeto de Graduação"], [ok(CQ().ESTAGIO), "Estágio obrigatório"],
@@ -145,7 +148,7 @@
     const { fase } = m, [emoji, nome] = FASES[fase.fase];
     const T = totais(), cr = (k) => T[k] ? T[k] : { ok: 0, total: 0, plan: 0, cur: 0 };
     const feitoCr = fase.pct * m.totalCr;
-    const marco = (alvo) => Math.max(0, Math.ceil(alvo * m.totalCr - feitoCr - 1e-9));
+    const marco = (alvo) => faltaNaTela(feitoCr, alvo * m.totalCr);
     const partes = fase.fase === "calouro" ? partesCalouro(m, z, marco)
       : fase.fase === "meio" ? partesMeio(m, z, marco, cr) : partesFinal(m, z, feitoCr, cr);
     partes.push(...frasesDificeis(z));

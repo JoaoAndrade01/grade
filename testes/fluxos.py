@@ -5591,7 +5591,7 @@ def t_e6_arrastar_toque(b):
     e6_ptr(pg, "pointerdown", x, y); e6_ptr(pg, "pointercancel", x, y); pg.wait_for_timeout(450)
     expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""
     # segurar parado ~0,3 s: o arraste começa e a rolagem pelo dedo fica barrada
-    e6_ptr(pg, "pointerdown", x, y); assert not e6_touchmove(pg); pg.wait_for_timeout(450)
+    e6_ptr(pg, "pointerdown", x, y); assert not e6_touchmove(pg)
     expect(e6_fantasma(pg)).to_be_visible(); assert e6_touchmove(pg) and e6_arrastando(pg)
     assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
     tx, ty = e6_topo(pg, "2027/2"); e6_ptr(pg, "pointermove", tx, ty); assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
@@ -5605,7 +5605,8 @@ def t_e6_arrastar_toque(b):
     e6_ptr(pg, "pointerup", tx, ty)
     assert e6_onde(pg, code) == "2027/1"; expect(e6_fantasma(pg)).to_have_count(0); assert not e6_touchmove(pg)
     assert f"{code} movida para 2027/1" in e6_anuncio(pg), e6_anuncio(pg)
-    e6_card(pg, code).evaluate("e => e.click()"); e6_sem_detalhes(pg)                           # o clique fantasma é consumido
+    e6_card(pg, code).dispatch_event("click", {"detail": 1})
+    expect(pg.locator("#detalhes")).to_be_hidden()                                             # clique sintético síncrono
     e6_card(pg, code).tap(); expect(pg.locator("#detalhes")).to_be_visible()                    # o toque curto seguinte abre
     ctx.close()
     if b.browser_type.name != "chromium": return
@@ -5619,13 +5620,17 @@ def t_e6_arrastar_toque(b):
     e6_fim_do_painel(pg)
     code = e6_primeira_a_alocar(pg); card = e6_card(pg, code); x, y = e6_centro(card)
     # rolar passando pelo cartão: a página rola, nada arrasta nem move
-    dedo("touchStart", x, y); desliza(x, y, x, y - 220); dedo("touchEnd"); pg.wait_for_timeout(500)
-    assert e6_rolagem(pg)[1] > 50, e6_rolagem(pg)
+    dedo("touchStart", x, y); desliza(x, y, x, y - 220); dedo("touchEnd")
+    pg.wait_for_function("""() => {
+        const y = window.scrollY, agora = performance.now(), ultima = window.__e6Rolagem;
+        if (!ultima || y !== ultima.y) window.__e6Rolagem = { y, desde: agora };
+        return y > 50 && agora - window.__e6Rolagem.desde >= 100;
+    }""", timeout=5000)
     expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""; e6_sem_detalhes(pg)
-    pg.wait_for_timeout(600); e6_fim_do_painel(pg)
+    e6_fim_do_painel(pg)
     # segurar e mover: arrasta, a tela não rola, soltar move e não abre os Detalhes
     x, y = e6_centro(card); antes = e6_rolagem(pg)
-    dedo("touchStart", x, y); pg.wait_for_timeout(450); expect(e6_fantasma(pg)).to_be_visible()
+    dedo("touchStart", x, y); expect(e6_fantasma(pg)).to_be_visible()
     tx, ty = e6_topo(pg, "2027/2"); desliza(x, y, tx, ty)
     assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
     assert e6_rolagem(pg) == antes, (antes, e6_rolagem(pg))
@@ -5634,7 +5639,8 @@ def t_e6_arrastar_toque(b):
     pg.wait_for_timeout(500); expect(pg.locator("#detalhes")).to_be_hidden()
     # segurar e soltar sem mover: não move nem abre os Detalhes; o toque curto abre
     x, y = e6_centro(e6_card(pg, code))
-    dedo("touchStart", x, y); pg.wait_for_timeout(450); dedo("touchEnd"); pg.wait_for_timeout(500)
+    dedo("touchStart", x, y); expect(e6_fantasma(pg)).to_be_visible()
+    dedo("touchEnd"); pg.wait_for_timeout(500)
     assert e6_onde(pg, code) == "2027/2"; expect(pg.locator("#detalhes")).to_be_hidden()
     dedo("touchStart", x, y); dedo("touchEnd"); expect(pg.locator("#detalhes")).to_be_visible()
     ctx.close()
@@ -5845,7 +5851,116 @@ def t_e7_cache(b):
 
 # ==== fim E7 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7
+# ==== v3.1 · E8 · correções R1 ====
+CASOS_E8 = []
+def e8(f): CASOS_E8.append(f); return f
+
+def e8_quadro(b, destino):
+    item = {"code": "XYZ901", "name": "Optativa fictícia", "credits": 4, "category": 2,
+            "equivale": "COS110", "horarios": ["seg 08-10"]}
+    perfil = {"periodos": [{"nome": "2027/1", "planejado": True, "disciplinas": [item]},
+                           {"nome": "2027/2", "planejado": True, "disciplinas": destino}]}
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e8-quadro", relogio=HOJE)
+    return ctx, pg, item
+
+def e8_arrasta_equivalencia(pg):
+    pg.locator('.quadro-item[data-de="2027/1"][data-mover="COS110"] .card').hover()
+    pg.mouse.down()
+    e6_leva(pg, "2027/2")
+    expect(e6_fantasma(pg)).to_be_visible()
+    pg.mouse.up()
+
+@e8
+@caso("E8 · 10n: mover uma equivalência conserva o registro de origem sem levar o horário")
+def t_e8_move_equivalencia(b):
+    ctx, pg, item = e8_quadro(b, [])
+    e8_arrasta_equivalencia(pg)
+    plano = ls(pg, "plano")["periodos"]
+    assert plano["2027/1"] == [], plano
+    assert plano["2027/2"] == [{k: v for k, v in item.items() if k != "horarios"}], plano
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 movida para 2027/2")
+    ctx.close()
+
+@e8
+@caso("E8 · 10r: soltar em período que já tem a disciplina preserva as duas ocorrências")
+def t_e8_recusa_duplicata(b):
+    ctx, pg, _ = e8_quadro(b, ["COS110"])
+    plano = ls(pg, "plano")
+    e8_arrasta_equivalencia(pg)
+    assert ls(pg, "plano") == plano, ls(pg, "plano")
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/2")
+    ctx.close()
+
+@e8
+@caso("E8 · 01j: ACE digitada com código segue declarada após recarga e reimportação, mesmo com duplicata")
+def t_e8_ace_com_codigo(b):
+    extra = {"vista": "pedidos", "conquistasFora": True}
+    perfil = {"periodos": [{"nome": "2025/1", "disciplinas": [
+        {"code": "EEWZ52", "name": "ACE fictícia do Histórico", "category": 5, "horas": 30}]}]}
+    ctx, pg = abre(b, perfil=perfil, extra=extra, nome="e8-ace", relogio=HOJE)
+    pg.click("#ext-add")
+    for nome, valor in [("nome", "Projeto fictício"), ("code", "EEWZ52"), ("horas", "405"), ("periodo", "2025/1")]:
+        campo = pg.locator(f'[data-ext="0"][data-campo="{nome}"]')
+        campo.fill(valor)
+        campo.press("Tab")
+    pg.locator('[data-ext="0"][data-campo="status"]').select_option("validada")
+    cab = lambda pag: pag.locator("#painel .pedidos .sec h2", has_text="Extensão / ACE").locator("small")
+    texto = "0 h confirmadas · 405 h declaradas por você"
+    expect(cab(pg)).to_contain_text(texto, timeout=2500)
+    expect(pg.locator(".ace-duplicidade")).to_contain_text("30 h a confirmar")
+    pg.reload()
+    expect(cab(pg)).to_contain_text(texto)
+    exportado = pg.evaluate("GradeInterativa.perfilExportado()")
+    assert exportado["extensao"][0]["origem"] == "declarado", exportado["extensao"]
+    ctx.close()
+    ctx, pg = abre(b, extra=extra, nome="e8-ace-reimportada", relogio=HOJE)
+    pg.click("#btn-importar")
+    pg.locator("#importar").set_input_files(
+        {"name": "perfil-ficticio.json", "mimeType": "application/json", "buffer": json.dumps(exportado).encode("utf-8")})
+    aba_ativa(pg, "timeline")
+    pg.keyboard.press("Escape")
+    pg.click('[data-vista="pedidos"]')
+    expect(cab(pg)).to_contain_text(texto)
+    abre_conquistas(pg)
+    expect(pg.locator(".selo", has_text="Extensão em dia").locator(".marca-declarado")).to_have_text("· declarado")
+    ctx.close()
+
+@e8
+@caso("E8 · 10s: Enter abre os Detalhes imediatamente após soltar um arraste por toque")
+def t_e8_enter_apos_arraste(b):
+    ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e8-enter", toque=True, relogio=HOJE)
+    code = e6_primeira_a_alocar(pg)
+    card = e6_card(pg, code)
+    card.scroll_into_view_if_needed()
+    x, y = e6_centro(card)
+    e6_ptr(pg, "pointerdown", x, y)
+    expect(e6_fantasma(pg)).to_be_visible()
+    tx, ty = e6_topo(pg, "2027/2")
+    e6_ptr(pg, "pointermove", tx, ty)
+    e6_ptr(pg, "pointerup", tx, ty)
+    assert e6_onde(pg, code) == "2027/2"
+    pg.keyboard.press("Enter")
+    expect(pg.locator("#detalhes")).to_be_visible(timeout=2500)
+    ctx.close()
+
+@e8
+@caso("E8 · 20q: a fase mostra créditos fracionários no primeiro marco e na reta final")
+def t_e8_fase_creditos_exatos(b):
+    ctx, pg = abre(b, perfil={"periodos": []}, nome="e8-fase-obrigatorias", relogio=HOJE)
+    obr = [c for c, _, _ in obrigatorias(pg)]
+    ctx.close()
+    extra = {"vista": "conquistas", "conquistasFora": True}
+    ctx, pg = abre(b, perfil=e1_perfil_creditos(obr, 3.5), extra=extra, nome="e8-fase-final", relogio=HOJE)
+    expect(pg.locator(".cartao-fase")).to_contain_text("Faltam 0,5 cr", timeout=2500)
+    expect(pg.locator(".selo", has_text="Créditos completos")).to_contain_text("faltam 0,5 cr")
+    ctx.close()
+    ctx, pg = abre(b, perfil={"periodos": [{"nome": "2026/2", "atual": True, "disciplinas": []}]},
+                   extra=extra, nome="e8-fase-primeiro-marco", relogio=HOJE)
+    expect(pg.locator(".cartao-fase")).to_contain_text("Faltam 22,6 cr para 10%")
+    ctx.close()
+# ==== fim E8 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):

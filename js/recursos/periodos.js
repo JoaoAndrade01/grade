@@ -64,25 +64,45 @@
     G.reabreDetalhes();
   }
 
+  const periodoPlanejado = (nome) => S.M.periodos.find((p) => p.nome === nome && p.tipo === "planejado");
+
+  function jaEstaNoDestino(destino, item, code) {
+    const alvo = item?.alvo ?? code, bruto = item?.code ?? code;
+    return destino?.itens.some((x) => x.alvo === alvo || x.code === alvo || x.code === bruto);
+  }
+
+  function validaMovimento(code, de, para) {
+    const origem = periodoPlanejado(de), destino = periodoPlanejado(para);
+    if ((de && !origem) || (para && !destino) || de === para) return null;
+    const i = origem?.itens.findIndex((x) => x.alvo === code || x.code === code);
+    if (i === -1) return null;
+    if (jaEstaNoDestino(destino, origem?.itens[i], code)) {
+      G.anuncia(`${code} já está em ${para}.`);
+      return null;
+    }
+    return { origem, destino, i };
+  }
+
+  function gravaMovimento(code, { origem, destino, i }) {
+    let registro = { code };
+    if (origem) {
+      const arr = itensBrutos(origem.nome);
+      [registro] = arr.splice(i, 1);
+      delete registro.horarios;   // horário gravado vale para o período de origem
+      S.plano.periodos[origem.nome] = arr;
+    }
+    if (destino) S.plano.periodos[destino.nome] = [...itensBrutos(destino.nome), registro];
+    save("plano", S.plano); montaModelo(); render();
+  }
+
   /**
    * Quadro (PC-26): move a disciplina `code` (alvo) de `de` para `para`; "" é a "A alocar". Só períodos planejados
    * cedem e recebem (atual e cursados ficam travados). Mover não grava horário. Devolve true se moveu.
    */
   function movePara(code, de, para) {
-    const plan = (nome) => S.M.periodos.find((p) => p.nome === nome && p.tipo === "planejado");
-    const origem = de ? plan(de) : null, destino = para ? plan(para) : null;
-    if ((de && !origem) || (para && !destino) || de === para) return false;
-    if (origem) {
-      const it = origem.itens.find((x) => x.alvo === code || x.code === code);
-      const bruto = it ? it.code : code;
-      S.plano.periodos[de] = itensBrutos(de).filter((x) => x.code !== bruto);
-    }
-    if (destino) {
-      const arr = itensBrutos(para);
-      if (!destino.itens.some((x) => x.alvo === code || x.code === code)) arr.push({ code });
-      S.plano.periodos[para] = arr;
-    }
-    save("plano", S.plano); montaModelo(); render();
+    const movimento = validaMovimento(code, de, para);
+    if (!movimento) return false;
+    gravaMovimento(code, movimento);
     G.anuncia(`${code} ${para ? `movida para ${para}` : "de volta à A alocar"}.`);
     return true;
   }
