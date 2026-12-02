@@ -27,8 +27,11 @@
   /**
    * Extensão / ACE: junta as ocorrências por código e semestre. No mesmo grupo vale a maior (empate: a origem mais
    * forte); as outras horas ficam "a confirmar". Ocorrência sem data entra no grupo do maior valor conhecido.
+   * PC-23: a atividade sem código foi digitada na interface, não vem do SIGA. As horas contam (RA-16), com a origem
+   * "declarado": aparecem como "declaradas por você" e o selo sai com "· declarado".
    * @param itens [{code, nome, horas, semestre, historico?, origem}] na ordem de coleta
    * @returns {{confirmadas: Array, aConfirmar: number, codigosDuvidosos: Set<string>}}
+   *   confirmadas: as ocorrências que contam, cada uma com a sua origem (horasPorOrigem separa as declaradas)
    */
   function resumoExtensao(itens) {
     const confirmadas = [], porCodigo = new Map();
@@ -37,7 +40,7 @@
     function inclui(item) {
       if (!(item.horas > 0)) return;
       if (!item.code) {
-        confirmadas.push(item);
+        confirmadas.push({ ...item, origem: "declarado" });
         return;
       }
       const periodos = porCodigo.get(item.code) || new Map();
@@ -81,6 +84,17 @@
       });
     }
     return { confirmadas, aConfirmar, codigosDuvidosos };
+  }
+  /**
+   * Horas de Extensão que contam, por origem da ocorrência (sem origem: importado). "Confirmadas" na tela são as
+   * que não são declaradas por você (PC-23); fase e conquistas usam as três.
+   * @param ocorrencias `confirmadas` de resumoExtensao
+   * @returns {{importado: number, declarado: number, pincel: number}}
+   */
+  function horasPorOrigem(ocorrencias) {
+    const h = { importado: 0, declarado: 0, pincel: 0 };
+    ocorrencias.forEach((a) => { const f = a.origem || "importado"; h[f] = (h[f] || 0) + a.horas; });
+    return h;
   }
 
   /**
@@ -168,6 +182,6 @@
     return u;
   }
 
-  return { valorCat, situacao, resumoExtensao, preenchimentoBlocos, pedidasPendentes,
+  return { valorCat, situacao, resumoExtensao, horasPorOrigem, preenchimentoBlocos, pedidasPendentes,
     creditosEmAnalise, restaAAlocar, cenarioGrupo, reservadoLivre, usosDe };
 });

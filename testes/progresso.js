@@ -559,6 +559,16 @@ caso("PC-22 (20q): \"faltam\" é a conta exata, sem resíduo de ponto flutuante"
   assert.equal(selo(C.avaliaSelos(ctx({ creditos: { 1: { importado: 42.5 } } })), "metade").falta, "faltam 70,5 cr");
 });
 
+caso("PC-23 (01j): Extensão em dia só com horas declaradas por você sai com \"· declarado\"; importada, sem a marca", () => {
+  const E = require(path.join(RAIZ, "js", "regras", "equivalencias.js"));
+  const digitada = E.resumoExtensao([{ code: "", nome: "Projeto fictício", horas: 405, semestre: null, origem: "importado" }]);
+  const d = selo(C.avaliaSelos(ctx({ ace: E.horasPorOrigem(digitada.confirmadas) })), "extensao");
+  assert.deepEqual([d.estado, d.declarado], ["obtido", true]);
+  const boa = E.resumoExtensao([{ code: "XYZ001", nome: "ACE fictícia", horas: 405, semestre: 4051, historico: true, origem: "importado" }]);
+  const i = selo(C.avaliaSelos(ctx({ ace: E.horasPorOrigem(boa.confirmadas) })), "extensao");
+  assert.deepEqual([i.estado, i.declarado], ["obtido", false]);
+});
+
 caso("Extras: Receba!, Colecionador, É tetra! e o selo do Notion (só o plano das disciplinas; ACE não entra)", () => {
   assert.equal(selo(C.avaliaSelos(ctx({ aprov: todos(["MAC118"]) })), "receba").estado, "obtido");     // MAC118 libera 3 ou mais
   assert.equal(selo(C.avaliaSelos(ctx({ aprov: todos(["COS480"]) })), "receba").estado, "falta");
