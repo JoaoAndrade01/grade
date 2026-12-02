@@ -4363,7 +4363,8 @@ def t_folha_corte_topo(b):
     if b.browser_type.name not in ("chromium", "webkit"): return
     ctx, pg = abre(b, vp=C, perfil=PERFIL, extra={"vista": "grade", "marcacoes": {"COS231": "cursando"}}, nome="folha-corte", toque=True)
     abre_pela_consulta(pg, "COS231")
-    pg.wait_for_timeout(300)
+    # mede só depois que a folha para de deslizar (sob carga, 300 ms fixos pegavam a animação no meio)
+    pg.wait_for_function("() => { const d = document.querySelector('#detalhes'); return d && !d.getAnimations({ subtree: true }).some((a) => a.playState === 'running'); }")
     # só o painel e o fechar (sem #detalhes-fundo, que não existe na v2.0.0). O corte não se reproduz no automatizado:
     # a v2.0.0 também fica verde aqui; a prova do defeito é por captura (limitação em docs/MUDANCAS.md).
     f = pg.evaluate("""() => { const d = document.querySelector('#detalhes'), r = d.getBoundingClientRect(), x = d.querySelector('.fechar').getBoundingClientRect();
