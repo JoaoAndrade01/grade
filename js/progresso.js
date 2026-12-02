@@ -56,6 +56,22 @@
   const nomeDoSemestre = (i) => i == null ? null : `${Math.floor(i / 2)}/${(i % 2) + 1}`;
   const NOME_DECL = "Registradas por você";
 
+  // ---------- Números na tela (PC-22) ----------
+  // Regra única de arredondamento para a barra, os selos e a fase. O cálculo guarda a precisão; só a tela arredonda.
+  /** Tira o resíduo de ponto flutuante de uma conta de créditos ou horas (70.00000000000001 -> 70). */
+  const semResiduo = (x) => Math.round(x * 1e6) / 1e6;
+  /** Quanto falta de `feito` até `alvo`: a conta exata, inteira quando a conta é inteira, nunca negativa. */
+  const faltaNaTela = (feito, alvo) => Math.max(0, semResiduo(alvo - feito));
+  /**
+   * Percentual inteiro de `parte` em `total`, arredondado para baixo: 100 só quando completo de fato.
+   * Sem `total`, `parte` é uma fração de 0 a 1 (o progresso de um selo).
+   */
+  function percentualNaTela(parte, total = 1) {
+    if (!(total > 0) || !(parte > 0)) return 0;
+    if (parte >= total) return 100;
+    return Math.min(99, Math.floor(semResiduo((parte * 100) / total)));
+  }
+
   /**
    * Semestre real de um registro (índice de `semIdx`), ou null. Único ponto que diz "quando" um registro aconteceu:
    * o semestre do período ou, no período virtual das aprovações registradas por você, o semestre informado.
@@ -580,7 +596,7 @@
     ? r.origens.some((o) => limiteEm(o, periodos, semestre)) && r.origens.every((o) => limiteEm(o, periodos, semestre) || cumpreUm(o, periodos, semestre, false))
     : limiteEm(r, periodos, semestre)));
 
-  return { FORCA, NOME_DECL, tempoDaOrigem, prazoDoRegistro, ordemDosRegistros, aprovacaoDoPrazo, pedidaDaEquivalencia, itensDoPlano, dataValida, semestreDaData, nomeDoSemestre, semestreDoHistorico, erroDeclarada, normalizaDeclaradas,
+  return { FORCA, NOME_DECL, faltaNaTela, percentualNaTela, tempoDaOrigem, prazoDoRegistro, ordemDosRegistros, aprovacaoDoPrazo, pedidaDaEquivalencia, itensDoPlano, dataValida, semestreDaData, nomeDoSemestre, semestreDoHistorico, erroDeclarada, normalizaDeclaradas,
     classificaDeclaradas, registroCumpre, declaradaSemSemestreEm, statusDosRegistros, fonteDaAprovacao, semestreValido, semIdx, anoDoBloco, emCurso, parseHorarios, cursadasDe, pendente, semestreDoRegistro,
     montaRegistros };
 });
