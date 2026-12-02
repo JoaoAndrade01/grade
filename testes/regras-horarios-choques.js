@@ -111,6 +111,24 @@ caso("choquesEmNiveis (10m): três itens, cada par no seu nível, simétrico e s
   assert.ok(simetrico(todos));
 });
 
+caso("choquesEmNiveis: código repetido usa a origem de cada sobreposição e mantém a simetria", () => {
+  const itens = [
+    doQuadro("XYZ501", ["seg 08-10"], "referencia"),
+    doQuadro("XYZ502", ["seg 09-10"]),
+    doQuadro("XYZ501", ["ter 08-10"]),
+    doQuadro("XYZ503", ["ter 09-10"]),
+    doQuadro("XYZ502", ["ter 09-10"]),
+    doQuadro("XYZ504", ["seg 08-09"]),
+  ];
+  const esperado = {
+    XYZ501: [certo("XYZ502"), certo("XYZ503"), possivel("XYZ504")],
+    XYZ502: [certo("XYZ501"), certo("XYZ503")],
+    XYZ503: [certo("XYZ501"), certo("XYZ502")],
+    XYZ504: [possivel("XYZ501")],
+  };
+  assert.deepEqual(H.choquesEmNiveis(itens), esperado);
+});
+
 caso("choquesEmNiveis: aceita células em Set ou em lista e não altera os itens", () => {
   const itens = [{ code: "XYZ501", celulas: [113, 114], origem: "gravado" }, { code: "XYZ502", celulas: new Set([114, 115]), origem: "gravado" }];
   assert.deepEqual(H.choquesEmNiveis(itens), { XYZ501: [certo("XYZ502")], XYZ502: [certo("XYZ501")] });

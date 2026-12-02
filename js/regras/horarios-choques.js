@@ -55,20 +55,33 @@
   /** Certo só com os dois horários gravados; com algum vindo da referência (estimativa, RA-20), é possível. */
   const nivelDoChoque = (a, b) => (a === "gravado" && b === "gravado" ? "certo" : "possivel");
 
+  function registraChoque(grupos, a, b, nivel) {
+    const pares = grupos.get(a);
+    if (pares.get(b) !== "certo") pares.set(b, nivel);
+  }
+
   /**
    * Choques de um período em níveis (PC-25, caso 10m): código → [{ com, nivel }], só para quem choca. Simétrico,
    * sem repetir o par e sem a própria disciplina; cada lista segue a ordem dos itens. Sem horário nunca choca.
    * @param itens [{ code, celulas, origem }] · `origem`: "gravado" (horário do plano) ou "referencia"
    */
   function choquesEmNiveis(itens) {
-    const lista = itens.map((it) => ({ code: it.code, cel: celulasDe(it) }));
-    const origem = new Map(itens.slice().reverse().map((it) => [it.code, it.origem]));   // repetido: vale o primeiro
-    const r = {};
-    lista.forEach((a) => {
-      const com = [...new Set(chocaCom(a.cel, lista, a.code))];
-      if (com.length && !r[a.code]) r[a.code] = com.map((b) => ({ com: b, nivel: nivelDoChoque(origem.get(a.code), origem.get(b)) }));
-    });
-    return r;
+    const lista = itens.map((it) => ({ code: it.code, cel: celulasDe(it), origem: it.origem }));
+    const grupos = new Map(lista.map(({ code }) => [code, new Map()]));
+    for (let i = 0; i < lista.length; i++) {
+      const a = lista[i];
+      for (let j = i + 1; j < lista.length; j++) {
+        const b = lista[j];
+        if (a.code === b.code || ![...a.cel].some((c) => b.cel.has(c))) continue;
+        const nivel = nivelDoChoque(a.origem, b.origem);
+        registraChoque(grupos, a.code, b.code, nivel);
+        registraChoque(grupos, b.code, a.code, nivel);
+      }
+    }
+    const ordem = new Map([...grupos.keys()].map((code, i) => [code, i]));
+    return Object.fromEntries([...grupos].filter(([, pares]) => pares.size).map(([code, pares]) => [
+      code, [...pares].sort(([a], [b]) => ordem.get(a) - ordem.get(b)).map(([com, nivel]) => ({ com, nivel })),
+    ]));
   }
 
   return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo, semHorario, choquesEmNiveis };
