@@ -169,7 +169,7 @@
     cancela();
   }
   function consomeClique(ev) {
-    if (Date.now() >= semCliqueAte) return;
+    if (ev.detail <= 0 || Date.now() >= semCliqueAte) return;
     semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
   }
 

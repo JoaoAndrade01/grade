@@ -5605,7 +5605,7 @@ def t_e6_arrastar_toque(b):
     e6_ptr(pg, "pointerup", tx, ty)
     assert e6_onde(pg, code) == "2027/1"; expect(e6_fantasma(pg)).to_have_count(0); assert not e6_touchmove(pg)
     assert f"{code} movida para 2027/1" in e6_anuncio(pg), e6_anuncio(pg)
-    e6_card(pg, code).evaluate("e => e.click()"); e6_sem_detalhes(pg)                           # o clique fantasma é consumido
+    e6_card(pg, code).dispatch_event("click", {"detail": 1}); e6_sem_detalhes(pg)                # clique de ponteiro da soltura
     e6_card(pg, code).tap(); expect(pg.locator("#detalhes")).to_be_visible()                    # o toque curto seguinte abre
     ctx.close()
     if b.browser_type.name != "chromium": return
@@ -5712,6 +5712,24 @@ def t_e8_ace_com_codigo(b):
     expect(cab(pg)).to_contain_text(texto)
     abre_conquistas(pg)
     expect(pg.locator(".selo", has_text="Extensão em dia").locator(".marca-declarado")).to_have_text("· declarado")
+    ctx.close()
+
+@e8
+@caso("E8 · 10s: Enter abre os Detalhes imediatamente após soltar um arraste por toque")
+def t_e8_enter_apos_arraste(b):
+    ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e8-enter", toque=True)
+    code = e6_primeira_a_alocar(pg)
+    card = e6_card(pg, code)
+    card.scroll_into_view_if_needed()
+    x, y = e6_centro(card)
+    e6_ptr(pg, "pointerdown", x, y)
+    expect(e6_fantasma(pg)).to_be_visible()
+    tx, ty = e6_topo(pg, "2027/2")
+    e6_ptr(pg, "pointermove", tx, ty)
+    e6_ptr(pg, "pointerup", tx, ty)
+    assert e6_onde(pg, code) == "2027/2"
+    pg.keyboard.press("Enter")
+    expect(pg.locator("#detalhes")).to_be_visible(timeout=2500)
     ctx.close()
 
 # ==== fim E8 ====
