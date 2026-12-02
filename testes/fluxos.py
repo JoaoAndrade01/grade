@@ -5526,7 +5526,211 @@ def t_e6_arrastar_toque(b):
     ctx.close()
 # ==== fim E6 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6
+# ==== v3.1 · E7 · compatibilidade ====
+CASOS_E7 = []
+
+
+def e7(f):
+    CASOS_E7.append(f)
+    return f
+
+
+def e7_site_antigo():
+    from runner import acesso, exporta_site
+
+    site = OUT / "v2.1.1" / "grade"
+    if not site.exists():
+        exporta_site("v2.1.1", site)
+    return acesso(site, "file" if URL.startswith("file:") else "http")
+
+
+def e7_abre(b, endereco, nome, dados=None):
+    ctx = b.new_context(viewport=D, color_scheme="light", accept_downloads=True)
+    ctx.clock.set_fixed_time(RELOGIO)
+    if dados is not None:
+        # file:// pode isolar caminhos e os servidores HTTP usam portas distintas.
+        # Copia os valores brutos antes do primeiro script, sem emular gravações do app.
+        ctx.add_init_script(
+            f"for (const [k, v] of Object.entries({json.dumps(dados)})) localStorage.setItem(k, v);"
+        )
+    observa(ctx, endereco, nome, eventos, avisos)
+    pg = ctx.new_page()
+    pg.goto(endereco)
+    pronto(pg, nome)
+    return ctx, pg
+
+
+def e7_cria_perfil_e_plano(pg):
+    alterna_modo(pg)
+    pg.click("#btn-perfil")
+    pg.fill("#perfil-nome", "Perfil fictício E7")
+    pg.fill("#perfil-semestre", "2026/2")
+    pg.click("#perfil-salvar")
+    expect(pg.locator("#dlg-perfil")).to_be_hidden()
+    pg.click('[data-vista="cronograma"]')
+    pg.click("#novo-periodo")
+    pg.fill("#periodo-nome", "2027/1")
+    pg.press("#periodo-nome", "Enter")
+    pg.click('[data-vista="grade"]')
+    pg.click('#painel .card[data-code="COS110"]')
+    pg.click('#detalhes [data-plan="2027/1"][data-pcode="COS110"]')
+    pg.keyboard.press("Escape")
+
+
+def e7_cria_tags_e_preferencias(pg):
+    pg.click("#editar-tags")
+    pg.click("#tag-nova")
+    pg.locator("[data-tagnome]").last.fill("Tag fictícia E7")
+    pg.locator("#detalhes h3").click()
+    pg.keyboard.press("Escape")
+    tag = ls(pg, "tags")[-1]
+    assert tag["nome"] == "Tag fictícia E7", tag
+    e2_pinta(pg, tag["id"], "COS242")
+    e2_pinta(pg, "", "MAC248")
+    pg.click("#cadeado")
+    pg.click("#btn-tema")
+    pg.click('[data-vista="cronograma"]')
+
+
+def e7_confere_estado(pg):
+    expect(pg.locator("#titulo")).to_have_text("Grade ECI — Perfil fictício E7")
+    expect(pg.locator("html")).to_have_attribute("data-tema", "escuro")
+    expect(pg.locator("#modo-planejador")).to_be_checked()
+    expect(pg.locator('[data-vista="cronograma"]')).to_have_attribute("aria-selected", "true")
+    expect(pg.locator('[data-cperiodo="2027/1"]')).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator('[data-csel="COS110"]')).to_be_visible()
+    pg.click('[data-vista="grade"]')
+    expect(pg.locator("#cadeado")).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator("#paleta")).to_contain_text("Tag fictícia E7")
+    expect(pg.locator('#painel .card[data-code="COS242"]')).to_have_attribute("title", "Tag fictícia E7")
+    pg.click('[data-vista="cronograma"]')
+
+
+def e7_confere_chaves(antes, depois):
+    antes = {k: json.loads(v) for k, v in antes.items()}
+    depois = {k: json.loads(v) for k, v in depois.items()}
+    diferentes = {k: (antes.get(k), depois.get(k))
+                  for k in antes.keys() | depois.keys() if antes.get(k) != depois.get(k)}
+    assert not diferentes, diferentes
+
+
+@e7
+@caso("12f · PC-27: dados salvos pela interface vão da v2.1.1 à v3.1 e voltam sem perda")
+def t_e7_armazenamento(b):
+    with e7_site_antigo() as (antigo, _):
+        ctx, pg = e7_abre(b, antigo, "e7-armazenamento-antigo")
+        expect(pg.locator("#versao")).to_have_text("v2.1.1")
+        e7_cria_perfil_e_plano(pg)
+        e7_cria_tags_e_preferencias(pg)
+        e7_confere_estado(pg)
+        dados = snapshot(pg)
+        marcacoes = ls(pg, "marcacoes")
+        assert marcacoes == {"COS242": ls(pg, "tags")[-1]["id"], "MAC248": ""}, marcacoes
+        ctx.close()
+
+        ctx, pg = e7_abre(b, URL, "e7-armazenamento-atual", dados)
+        e7_confere_estado(pg)
+        migrados = snapshot(pg)
+        del marcacoes["MAC248"]  # PC-27: a marcação vazia sai na carga.
+        e7_confere_chaves({**dados, CHAVE + "marcacoes": json.dumps(marcacoes)}, migrados)
+        ctx.close()
+
+        ctx, pg = e7_abre(b, antigo, "e7-armazenamento-volta", migrados)
+        e7_confere_estado(pg)
+        e7_confere_chaves(migrados, snapshot(pg))
+        ctx.close()
+
+
+def e7_importa_perfil(pg, arquivo):
+    alterna_modo(pg)
+    aciona_importar(pg)
+    pg.set_input_files("#importar", {
+        "name": "perfil.js",
+        "mimeType": "application/javascript",
+        "buffer": arquivo,
+    })
+    expect(pg.locator("#detalhes")).to_be_hidden()
+    expect(pg.locator("#titulo")).to_have_text(f"Grade ECI — {PERFIL['nome']}")
+
+
+def e7_exporta_perfil(pg):
+    pg.click('[data-vista="cronograma"]')
+    with pg.expect_download() as arquivo:
+        pg.click("#exportar")
+    return pathlib.Path(arquivo.value.path()).read_bytes()
+
+
+def e7_le_perfil(arquivo):
+    conteudo = arquivo.decode("utf-8").split("window.PERFIL = ", 1)[1]
+    return json.loads(conteudo.strip().removesuffix(";"))
+
+
+@e7
+@caso("12f · PC-27: perfil.js fictício vai da v2.1.1 à v3.1 e volta pelos controles de importar e exportar")
+def t_e7_perfil_js(b):
+    tag = {"id": "teste-e7", "nome": "Tag fictícia E7", "cor": "#0891b2", "status": "planejado"}
+    perfil = {**PERFIL, "tags": [tag], "marcacoes": {"COS471": tag["id"], "MAC248": ""}}
+    arquivo = f"window.PERFIL = {json.dumps(perfil, ensure_ascii=False)};\n".encode("utf-8")
+    with e7_site_antigo() as (antigo, _):
+        for endereco, nome in ((antigo, "antigo"), (URL, "atual"), (antigo, "volta")):
+            ctx, pg = e7_abre(b, endereco, f"e7-perfil-js-{nome}")
+            e7_importa_perfil(pg, arquivo)
+            expect(cartao_na_coluna(pg, "2027/1", "COS360")).to_be_visible()
+            pg.click('[data-vista="grade"]')
+            expect(pg.locator("#paleta")).to_contain_text(tag["nome"])
+            expect(pg.locator('#painel .card[data-code="COS471"]')).to_have_attribute("title", tag["nome"])
+            arquivo = e7_exporta_perfil(pg)
+            if nome == "atual":
+                del perfil["marcacoes"]["MAC248"]
+            obtido = e7_le_perfil(arquivo)
+            assert obtido == perfil, obtido
+            ctx.close()
+
+
+def e7_urls_locais(pagina):
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit
+
+    urls = []
+
+    class Recursos(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "script":
+                url = attrs.get("src")
+            elif tag == "link" and "stylesheet" in (attrs.get("rel") or "").lower().split():
+                url = attrs.get("href")
+            else:
+                return
+            if url:
+                partes = urlsplit(url)
+                if not partes.scheme and not partes.netloc:
+                    urls.append((url, partes.query))
+
+    Recursos().feed(pagina.read_text(encoding="utf-8"))
+    return urls
+
+
+@e7
+@caso("12g · PC-27: scripts e estilos locais usam a versão da publicação em ?v=")
+def t_e7_cache(b):
+    from urllib.parse import parse_qs
+
+    ctx, pg = e7_abre(b, URL, "e7-cache")
+    rodape = pg.locator("#versao").inner_text().strip().removeprefix("v")
+    # O rodapé ainda mostra a versão publicada. A integração troca para v3.1.0.
+    versao = "3.1.0" if rodape == "2.1.1" else rodape
+    site = OUT / "site" / "grade"
+    index = e7_urls_locais(site / "index.html")
+    assert index, "index.html sem scripts ou estilos locais"
+    for nome, recursos in (("index.html", index), ("classico.html", e7_urls_locais(site / "classico.html"))):
+        divergentes = [url for url, query in recursos if parse_qs(query, keep_blank_values=True).get("v") != [versao]]
+        assert not divergentes, (nome, versao, divergentes)
+    ctx.close()
+
+# ==== fim E7 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
