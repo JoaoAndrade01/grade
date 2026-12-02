@@ -34,19 +34,21 @@
     });
     const resto = Math.max(0, total - ok - prev - cur - pl - analise);
     const pc = (v) => (total ? (v / total) * 100 : 0);
+    // PC-22: o número na tela arredonda para baixo (100% só quando completo); a largura do trecho continua exata.
+    const pct = (v) => window.PROGRESSO.percentualNaTela(v, total);
     const cor = (status) => { const c = corNaBarra(status); return c ? `background:${esc(c)};` : ""; };
     const trechos = [["ok", ok, "Concluída", "aprovado"], ["prev", prev, "Prevista", "previsto"], ["cur", cur, "Cursando", "cursando"],
       ["plan", pl, "Planejada", "planejado"], ["analise", analise, "Em análise", null], ["resto", resto, "Não planejada", null]];
     const naLegenda = trechos.filter(([cls, v]) => !(cls === "prev" || cls === "analise") || v > 0);
     const T5 = t[5];
     const mini = minimalista();
-    const numeros = `${naLegenda.map(([, v, nome]) => `${nome} ${pc(v).toFixed(0)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
+    const numeros = `${naLegenda.map(([, v, nome]) => `${nome} ${pct(v)}%`).join(", ")}. ${fmt(ok)} de ${fmt(total)} cr${T5.total ? `. Extensão/ACE ${fmt(T5.ok)} de ${fmt(T5.total)} h` : ""}`;
     // No Minimalista a linha de números some da tela, mas continua lida: a barra recebe foco (e toque) e diz os números.
     $("#barra-geral").innerHTML = `
       <div class="bg-barra"${mini ? ` tabindex="0" role="img" aria-label="Progresso geral: ${esc(numeros)}" title="Toque ou foque para ver os números"` : ""}>${trechos.map(([cls, v, nome, st]) =>
-        `<span class="seg-${cls}" style="width:${pc(v)}%;${st ? cor(st) : ""}" title="${nome}: ${fmt(v)} cr (${pc(v).toFixed(0)}%)"></span>`).join("")}</div>
+        `<span class="seg-${cls}" style="width:${pc(v)}%;${st ? cor(st) : ""}" title="${nome}: ${fmt(v)} cr (${pct(v)}%)"></span>`).join("")}</div>
       <div class="bg-legenda"${mini ? ' aria-hidden="true"' : ""}>
-        ${naLegenda.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pc(v).toFixed(0)}%</b></span>`).join("")}
+        ${naLegenda.map(([cls, v, nome, st]) => `<span><i class="seg-${cls}"${st && cor(st) ? ` style="${cor(st)}"` : ""}></i>${nome} <b>${pct(v)}%</b></span>`).join("")}
         <span class="bg-total">${fmt(ok)} de ${fmt(total)} cr${T5.total ? ` · Extensão/ACE ${fmt(T5.ok)}/${fmt(T5.total)} h${T5.aConfirmar ? ` ${textoAConfirmar(T5)}` : ""}` : ""}</span>
         ${mini ? "" : `<button type="button" class="link" id="bg-detalhes">${S.progressoAberto ? `ocultar detalhes ${icone("seta-cima", 14)}` : `detalhes ${icone("seta-baixo", 14)}`}</button>`}
       </div>`;

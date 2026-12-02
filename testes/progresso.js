@@ -526,6 +526,49 @@ caso("Etapas: Ciclo básico, Metade, Extensão em dia, Créditos completos (com 
   assert.equal(selo(tudo, "acabou").estado, "obtido");
 });
 
+caso("PC-22 (01i): percentual na tela arredonda para baixo; 100 só quando completo", () => {
+  assert.equal(P.percentualNaTela(225, 226), 99);              // antes: toFixed(0) mostrava 100
+  assert.equal(P.percentualNaTela(226, 226), 100);
+  assert.equal(P.percentualNaTela(230, 226), 100);             // nunca passa de 100
+  assert.deepEqual([P.percentualNaTela(0, 226), P.percentualNaTela(1, 226), P.percentualNaTela(113, 226)], [0, 0, 50]);
+  assert.deepEqual([P.percentualNaTela(5, 0), P.percentualNaTela(-1, 226)], [0, 0]);
+  // fração (progresso de um selo): 0,57 * 100 dá 56,99999999999999 no ponto flutuante e continua 57
+  assert.deepEqual([P.percentualNaTela(0.57), P.percentualNaTela(225 / 226), P.percentualNaTela(1)], [57, 99, 100]);
+  // nenhum valor incompleto chega a 100, e o inteiro exato não cai um ponto
+  for (let n = 0; n < 226; n++) assert.ok(P.percentualNaTela(n, 226) <= 99, String(n));
+  for (let p = 0; p <= 100; p++) assert.equal(P.percentualNaTela(p, 100), p, String(p));
+});
+
+caso("PC-22 (20q): \"faltam\" é a conta exata, sem resíduo de ponto flutuante", () => {
+  assert.equal(P.faltaNaTela(43, 113), 70);
+  assert.equal(P.faltaNaTela(0.1 + 0.2, 1), 0.7);              // 1 - 0.30000000000000004 dá 0,7, sem resíduo
+  assert.equal(P.faltaNaTela(42.5, 113), 70.5);                // só é inteiro quando a conta é inteira
+  assert.deepEqual([P.faltaNaTela(113, 113), P.faltaNaTela(120, 113)], [0, 0]);   // nunca negativo
+  // os selos de créditos, de 0 a 112 cr em passos de 1, contra a conta exata (com 43 cr: "faltam 70 cr", não 71)
+  const txt = (n, um) => `${n === 1 ? "falta" : "faltam"} ${n} ${um}`;
+  for (let n = 0; n <= 112; n++) {
+    const s = C.avaliaSelos(ctx({ creditos: { 1: { importado: n } } }));
+    assert.equal(selo(s, "metade").falta, txt(113 - n, "cr"), `metade com ${n} cr`);
+    assert.equal(selo(s, "creditos-completos").falta, txt(226 - n, "cr"), `créditos completos com ${n} cr`);
+    assert.ok(selo(s, "acabou").falta.startsWith(`falta ${226 - n} cr, `), `acabou com ${n} cr: ${selo(s, "acabou").falta}`);
+  }
+  assert.equal(selo(C.avaliaSelos(ctx({ creditos: { 1: { importado: 43 } } })), "metade").falta, "faltam 70 cr");
+  // o grupo que passa do total não desconta do que falta nos outros; a declarada conta, a prevista não
+  const misto = C.avaliaSelos(ctx({ creditos: { 1: { importado: 30, declarado: 10, previsto: 50 }, 3: { importado: 11 } } }));
+  assert.equal(selo(misto, "metade").falta, "faltam 65 cr");                       // 113 - (40 + 8)
+  assert.equal(selo(C.avaliaSelos(ctx({ creditos: { 1: { importado: 42.5 } } })), "metade").falta, "faltam 70,5 cr");
+});
+
+caso("PC-23 (01j): Extensão em dia só com horas declaradas por você sai com \"· declarado\"; importada, sem a marca", () => {
+  const E = require(path.join(RAIZ, "js", "regras", "equivalencias.js"));
+  const digitada = E.resumoExtensao([{ code: "", nome: "Projeto fictício", horas: 405, semestre: null, origem: "importado" }]);
+  const d = selo(C.avaliaSelos(ctx({ ace: E.horasPorOrigem(digitada.confirmadas) })), "extensao");
+  assert.deepEqual([d.estado, d.declarado], ["obtido", true]);
+  const boa = E.resumoExtensao([{ code: "XYZ001", nome: "ACE fictícia", horas: 405, semestre: 4051, historico: true, origem: "importado" }]);
+  const i = selo(C.avaliaSelos(ctx({ ace: E.horasPorOrigem(boa.confirmadas) })), "extensao");
+  assert.deepEqual([i.estado, i.declarado], ["obtido", false]);
+});
+
 caso("Extras: Receba!, Colecionador, É tetra! e o selo do Notion (só o plano das disciplinas; ACE não entra)", () => {
   assert.equal(selo(C.avaliaSelos(ctx({ aprov: todos(["MAC118"]) })), "receba").estado, "obtido");     // MAC118 libera 3 ou mais
   assert.equal(selo(C.avaliaSelos(ctx({ aprov: todos(["COS480"]) })), "receba").estado, "falta");

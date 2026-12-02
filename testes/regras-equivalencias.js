@@ -112,6 +112,26 @@ caso("Extensão: ocorrência sem data entra no grupo de maior valor; empate fica
   assert.deepEqual([so.confirmadas.length, so.aConfirmar], [1, 0]);
 });
 
+caso("PC-23 (01j): atividade digitada, sem código, conta como declarada por você; a importada continua confirmada", () => {
+  const digitada = { code: "", nome: "Projeto fictício", horas: 405, semestre: null, origem: "importado" };
+  const r = E.resumoExtensao([digitada]);
+  assert.deepEqual(r.confirmadas.map((a) => [a.horas, a.origem]), [[405, "declarado"]]);   // as horas continuam contando (RA-16)
+  assert.equal(digitada.origem, "importado");                                              // a entrada não é alterada
+  assert.deepEqual(E.horasPorOrigem(r.confirmadas), { importado: 0, declarado: 405, pincel: 0 });   // "0 h confirmadas · 405 h declaradas por você"
+  // ACE do Histórico (BOA) e entrada com código: confirmadas, como antes
+  const misto = E.resumoExtensao([
+    { code: "XYZ001", nome: "ACE fictícia", horas: 30, semestre: 10, historico: true, origem: "importado" },
+    { code: "XYZ002", nome: "Com código", horas: 20, semestre: 10, origem: "importado" },
+    { code: "XYZ003", nome: "Registrada por você", horas: 15, semestre: 10, historico: true, origem: "declarado" },
+    { code: "XYZ004", nome: "Pincel", horas: 10, semestre: null, historico: true, origem: "pincel" },
+    digitada,
+  ]);
+  assert.deepEqual(E.horasPorOrigem(misto.confirmadas), { importado: 50, declarado: 420, pincel: 10 });
+  assert.equal(misto.aConfirmar, 0);
+  assert.deepEqual(E.horasPorOrigem([]), { importado: 0, declarado: 0, pincel: 0 });
+  assert.deepEqual(E.horasPorOrigem([{ horas: 5 }]), { importado: 5, declarado: 0, pincel: 0 });   // sem origem: importado
+});
+
 caso("A alocar e contas: pedidos pendentes descontam do que falta; sobra conta o planejado", () => {
   const T = { total: 40, ok: 10, prev: 5, plan: 10, analise: 5, cur: 0 };
   assert.equal(E.restaAAlocar(T), 10);

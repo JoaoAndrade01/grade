@@ -10,14 +10,14 @@
  * "quase lá", com a origem. Regras de "mesmo período" usam só períodos do Histórico (semestre declarado não vale).
  */
 (function (raiz, fabrica) {
-  if (typeof module === "object" && module.exports) module.exports = fabrica();
-  else raiz.CONQUISTAS = fabrica();
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = fabrica(require("./progresso.js"));
+  else raiz.CONQUISTAS = fabrica(raiz.PROGRESSO);
+})(typeof self !== "undefined" ? self : this, function (P) {
   "use strict";
 
   const FONTES = ["importado", "declarado", "previsto", "pincel"];
   /** "falta 1 obrigatória" / "faltam 3 obrigatórias" (concordância com N variável). */
-  const faltam = (n, um, varios = um) => `${n === 1 ? "falta" : "faltam"} ${n} ${n === 1 ? um : varios}`.trimEnd();
+  const faltam = (n, um, varios = um) => `${n === 1 ? "falta" : "faltam"} ${fmtN(n)} ${n === 1 ? um : varios}`.trimEnd();
   const rank = (f) => { const i = FONTES.indexOf(f); return i < 0 ? 99 : i; };
 
   // ---------- Fase do curso ----------
@@ -36,15 +36,18 @@
     const f = fase(pctComDeclaradas, semestres);
     return { fase: f, pct: pctComDeclaradas, declarado: f !== fase(pctImportado, semestres) };
   }
-  /** Percentual do curso até a fonte de índice `n` (0 = só importado), com cada grupo limitado ao seu total. */
-  function percentual(creditos, totais, n) {
-    let feito = 0, total = 0;
-    Object.keys(totais).forEach((k) => {
+  /** Créditos feitos até a fonte de índice `n` (0 = só importado), com cada grupo limitado ao seu total. */
+  function creditosFeitos(creditos, totais, n) {
+    return Object.keys(totais).reduce((feito, k) => {
       const c = creditos[k] || {};
       const soma = FONTES.slice(0, n + 1).reduce((a, f) => a + (c[f] || 0), 0);
-      feito += Math.min(soma, totais[k]); total += totais[k];
-    });
-    return total ? feito / total : 0;
+      return feito + Math.min(soma, totais[k]);
+    }, 0);
+  }
+  /** Percentual do curso até a fonte de índice `n`: os créditos feitos sobre o total do currículo. */
+  function percentual(creditos, totais, n) {
+    const total = Object.values(totais).reduce((a, b) => a + b, 0);
+    return total ? creditosFeitos(creditos, totais, n) / total : 0;
   }
 
   // ---------- Selos ----------
@@ -82,7 +85,9 @@
     const ok = (code, n) => rank(c.fonte(code)) <= n;
     const nome = (code) => (c.nomeDe ? c.nomeDe(code) : code);
     const pct = (n) => percentual(c.creditos, c.totais, n);
-    const ace = (n) => FONTES.slice(0, n + 1).reduce((a, f) => a + (c.ace[f] || 0), 0);
+    // PC-22: o que falta para a fração `alvo` do currículo é a conta exata sobre os créditos, não sobre o percentual.
+    const faltaCr = (alvo) => P.faltaNaTela(creditosFeitos(c.creditos, c.totais, 1), alvo * totalCr(c));
+    const ace =(n) => FONTES.slice(0, n + 1).reduce((a, f) => a + (c.ace[f] || 0), 0);
     const cred = (k, n) => FONTES.slice(0, n + 1).reduce((a, f) => a + ((c.creditos[k] || {})[f] || 0), 0);
     const aprovadas = (n) => c.codigos.filter((code) => ok(code, n));
     const duras = (n, min) => aprovadas(n).filter((code) => (c.nivel(code) || 0) >= min);
@@ -111,15 +116,15 @@
         passa: (n) => basico.every((x) => ok(x, n)), progresso: () => (basico.length - falta(basico).length) / basico.length,
         falta: () => `${faltam(falta(basico).length, "obrigatória", "obrigatórias")} do 1º ao 4º` },
       { id: "metade", emoji: "⛰️", titulo: "Metade do caminho", grupo: "etapas", regra: "50% do curso",
-        passa: (n) => pct(n) >= 0.5, progresso: () => Math.min(pct(1) / 0.5, 1), falta: () => faltam(Math.ceil((0.5 - pct(1)) * totalCr(c)), "cr") },
+        passa: (n) => pct(n) >= 0.5, progresso: () => Math.min(pct(1) / 0.5, 1), falta: () => faltam(faltaCr(0.5), "cr") },
       { id: "extensao", emoji: "🌍", titulo: "Extensão em dia", grupo: "etapas", regra: `${c.aceTotal} h de ACE`,
         passa: (n) => ace(n) >= c.aceTotal, progresso: () => Math.min(ace(1) / c.aceTotal, 1), falta: () => faltam(c.aceTotal - ace(1), "h de ACE") },
       { id: "creditos-completos", emoji: "🏁", titulo: "Créditos completos", grupo: "etapas", regra: `Os ${totalCr(c)} cr do currículo`,
-        passa: (n) => pct(n) >= 1, progresso: () => pct(1), falta: () => faltam(Math.ceil((1 - pct(1)) * totalCr(c)), "cr"),
+        passa: (n) => pct(n) >= 1, progresso: () => pct(1), falta: () => faltam(faltaCr(1), "cr"),
         nota: () => (ace(1) < c.aceTotal ? `falta ACE: ${c.aceTotal - ace(1)} h` : "") },
       { id: "acabou", emoji: "🎓", titulo: "Acabou! Acabou!", grupo: "etapas", regra: "Créditos, ACE, Projeto de Graduação e Estágio",
         passa: (n) => pct(n) >= 1 && ace(n) >= c.aceTotal && ok(PG, n) && ok(ESTAGIO, n), progresso: () => (pct(1) + Math.min(ace(1) / c.aceTotal, 1)) / 2,
-        falta: () => [pct(1) < 1 ? `${Math.ceil((1 - pct(1)) * totalCr(c))} cr` : "", ace(1) < c.aceTotal ? `${c.aceTotal - ace(1)} h de ACE` : "",
+        falta: () => [pct(1) < 1 ? `${fmtN(faltaCr(1))} cr` : "", ace(1) < c.aceTotal ? `${c.aceTotal - ace(1)} h de ACE` : "",
           !ok(PG, 1) ? "Projeto de Graduação" : "", !ok(ESTAGIO, 1) ? "Estágio" : ""].filter(Boolean).join(", ").replace(/^/, "falta ") },
       { id: "ta-pago", emoji: "💪", titulo: "Tá pago", grupo: "extras", regra: "Um período do Histórico inteiro aprovado",
         fixo: true, passa: () => taPago, progresso: () => 0, falta: () => "um período do Histórico todo aprovado" },
