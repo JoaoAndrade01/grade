@@ -526,6 +526,18 @@ caso("Etapas: Ciclo básico, Metade, Extensão em dia, Créditos completos (com 
   assert.equal(selo(tudo, "acabou").estado, "obtido");
 });
 
+caso("Selo final: 99% enquanto falta Projeto de Graduação ou Estágio, mesmo com créditos e ACE completos", () => {
+  const creditos = { 1: { importado: 174 }, 2: { importado: 40 }, 3: { importado: 8 }, 4: { importado: 4 } };
+  const ace = { importado: 405 };
+  for (const code of [C.PG, C.ESTAGIO]) {
+    const faltando = selo(C.avaliaSelos(ctx({ creditos, ace, aprov: todos([code]) })), "acabou");
+    assert.deepEqual([faltando.estado, P.percentualNaTela(faltando.progresso)], ["falta", 99]);
+    const previsto = code === C.PG ? C.ESTAGIO : C.PG;
+    const quase = selo(C.avaliaSelos(ctx({ creditos, ace, aprov: { [code]: "importado", [previsto]: "previsto" } })), "acabou");
+    assert.deepEqual([quase.estado, P.percentualNaTela(quase.progresso)], ["quase", 99]);
+  }
+});
+
 caso("PC-22 (01i): percentual na tela arredonda para baixo; 100 só quando completo", () => {
   assert.equal(P.percentualNaTela(225, 226), 99);              // antes: toFixed(0) mostrava 100
   assert.equal(P.percentualNaTela(226, 226), 100);
