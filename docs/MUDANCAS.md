@@ -4,7 +4,40 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
-## Próxima versão — Refatoração v3 (branch `refatoracao/v3`, ainda não publicada)
+## Próxima versão — v3.1.0: dados certos e planejamento amarrado (branch `planejamento/v3.1`, ainda não publicada)
+
+Inclui a refatoração v3 (abaixo). Perfis, marcações, tags, preferências e períodos salvos na v2.1.1 continuam valendo
+e voltam à v2.1.1 sem perda (PC-27, casos 12f e 12g).
+
+### O que mudou para quem usa
+
+- **Quadro de planejamento na Linha do tempo (PC-26).** "Mover para…" em cada cartão que pode mudar de período, nos
+  Detalhes, nas Optativas e nas pendências do Cronograma: leva entre "A alocar" e os períodos planejados, ou para um
+  "Novo período…". "+ Período" no fim do quadro e "Escolher optativa…" no cartão de um grupo. Arrastar com mouse ou
+  toque (segurar ~0,3 s e mover; Esc ou soltar fora cancela). Mover não grava horário. Períodos cursados e o atual não
+  aceitam nem cedem disciplinas.
+- **Planejada sem período (PC-24).** A disciplina pintada "Planejada" que não está em período nenhum aparece na "A
+  alocar" e nas pendências do Cronograma com "planejada sem período ✎".
+- **Avisos de horário no quadro (PC-25).** "sem horário" (com "usar horário de referência" quando a referência tem
+  turma), "choque com X" (dois horários gravados) e "possível choque com X" (algum vem da referência).
+- **Números certos (PC-22).** "Faltam" com a conta exata (com 43 cr, "faltam 70 cr") e percentuais arredondados para
+  baixo: 100% só quando completa de fato.
+- **Extensão digitada é declarada (PC-23).** Atividade criada na interface soma as horas como "declaradas por você", e o
+  selo "Extensão em dia" sai com "· declarado". A ACE do Histórico continua confirmada.
+- **Limpar e Borracha voltam ao que o perfil diz (14aa).** A marcação é apagada (antes ficava vazia e escondia a
+  aprovação importada). "Sem tag" nos Detalhes faz o mesmo. Para tirar uma aprovada do perfil, pinte com uma tag que
+  não conta.
+
+### Para quem contribui
+
+- Novos: `js/recursos/mover.js` (menu "Mover para…"), `js/recursos/quadro.js` (arrastar), `static/css/quadro.css` e
+  `static/css/arrastar.css`. Regras puras novas: `planejadasSemPeriodo`, `choquesEmNiveis`, `semHorario`,
+  `faltaNaTela`, `percentualNaTela`.
+- Todo script e estilo leva `?v=3.1.0`. Uma chave salva nunca muda sem migração, teste e decisão (PC-27, AGENTS.md).
+- Execução com vários agentes de IA em ondas, cada um dono dos seus arquivos, e duas revisões independentes; registro
+  em `_colab` (fora do Git).
+
+## Refatoração v3 (incluída na v3.1.0)
 
 ### O que mudou para quem usa
 

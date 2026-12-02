@@ -19,6 +19,9 @@ Visão em [docs/VISAO.md](docs/VISAO.md); arquitetura em [docs/ARQUITETURA.md](d
   requisito registra uma decisão nova.
 - **A Grade orienta, não confirma.** Estimativa e marcação manual aparecem como tais, nunca como dado oficial.
 - **Idioma:** português do Brasil, frases curtas, datas AAAA-MM-DD. Commits em português.
+- **Dados salvos são contrato.** Uma chave do armazenamento do navegador ou do `perfil.js` nunca muda de nome ou de
+  formato sem migração, teste de ida e volta com a versão publicada e decisão registrada (PC-27). Todo script e estilo
+  do `index.html` leva `?v=<versão>`.
 - **Seja pequeno.** Mudanças focadas, sem refatorar fora do pedido. Declare o uso de IA no Pull Request.
 
 ## Onde mexer
@@ -29,7 +32,7 @@ Mapa de donos: cada mudança mora num lugar só. Detalhes em [docs/ARQUITETURA.m
 | --- | --- | --- |
 | Uma regra acadêmica (créditos, requisitos, pedidos, filtros, choques) | `js/progresso.js`, `js/conquistas.js`, `js/regras/*.js` (UMD, sem DOM) | `node testes/progresso.js`, `node testes/regras-*.js` |
 | Uma aba | `js/vistas/<aba>.js` | `testes/fluxos.py` |
-| Detalhes, importar, perfil, marcações, Configurações, paleta, Trilha, Foco | `js/recursos/<recurso>.js` | `testes/fluxos.py` |
+| Detalhes, importar, perfil, marcações, Configurações, paleta, Trilha, Foco, "Mover para…" (`mover.js`), arrastar no quadro (`quadro.js`) | `js/recursos/<recurso>.js` | `testes/fluxos.py` |
 | Estado, modelo, topo e barra, rotas `#/…`, despacho de cliques | `js/nucleo/*.js` (só um agente por vez) | `testes/fluxos.py` |
 | Leitura dos PDFs do SIGA | `js/siga.js` e `ferramentas/gerar_perfil.py` juntos | paridade e `testes/importador.py` |
 | Aparência | `static/css/<parte>.css` (a ordem dos `<link>` no `index.html` é a cascata) | matriz |
