@@ -70,12 +70,27 @@
   }
   /** Seção com título e lista; some quando não há linhas. */
   const secaoLista = (titulo, linhas) => linhas ? `<h4>${titulo}</h4><ul class="lista">${linhas}</ul>` : "";
+  /**
+   * Onde `code` está no plano: o nome do período planejado, "" (em nenhum: "A alocar") ou null quando está no período
+   * atual, que não cede disciplinas (PC-26).
+   */
+  function periodoNoPlano(code) {
+    const p = G.periodosPlanejaveis().find((q) => q.itens.some((it) => it.alvo === code && it.status !== "reprovado"));
+    return !p ? "" : p.tipo === "planejado" ? p.nome : null;
+  }
+  const MOVE = new Set(["pendente", "reprovado", "planejado"]);
+  /** "Mover para…" da planejada ou pendente (caso 10q): abre o menu do quadro (js/recursos/mover.js). */
+  function htmlMover(code, s) {
+    const de = S.M.periodos.length && MOVE.has(s) ? periodoNoPlano(code) : null;   // sem períodos não há quadro
+    return de == null ? "" : `<button type="button" class="mini-btn" data-mover-det="${esc(code)}" data-de="${esc(de)}">Mover para…</button>`;
+  }
   function htmlPlanejar(code, s, futuros) {
-    if (concluido(s) || !futuros.length) return "";
-    return `<h4>Planejar</h4><div class="chips">${futuros.map((p) => {
+    const mover = htmlMover(code, s);
+    const chips = concluido(s) ? "" : futuros.map((p) => {
       const dentro = p.itens.some((it) => it.alvo === code);
       return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
-    }).join("")}</div>`;
+    }).join("");
+    return chips || mover ? `<h4>Planejar</h4><div class="chips">${chips}${mover}</div>` : "";
   }
   function htmlTags(code) {
     const prot = G.protegida(code), desab = prot ? " disabled" : "";
@@ -152,6 +167,7 @@
 
   function abreDetalhes(alvo) {
     const box = $("#detalhes");
+    moverDaqui = false;
     let html = "";
     if (alvo.code) {
       html = htmlDetalhesCurso(alvo, box);
@@ -288,7 +304,8 @@
     });
     if (midiaFolha.addEventListener) midiaFolha.addEventListener("change", aplicaFolha);
     // Clique fora (decidido no pointerdown) fecha os detalhes da disciplina e o editor de tags; o fundo da folha também.
-    // Não fecham: importador, Privacidade e Referências; nem cliques em cartões (abrem outro), na paleta e em diálogos.
+    // Não fecham: importador, Privacidade e Referências; nem cliques em cartões (abrem outro), na paleta, em diálogos e
+    // no menu "Mover para…".
     // O fundo da folha fecha no clique, não no pointerdown: assim o fundo continua cobrindo a página até o fim do toque e
     // o clique não atravessa para o cartão de baixo (que abriria outros detalhes).
     $("#detalhes-fundo").addEventListener("click", (ev) => {
@@ -298,7 +315,7 @@
     document.addEventListener("pointerdown", (ev) => {
       const box = $("#detalhes"), t = ev.target;
       if (box.hidden || !fechaComCliqueFora() || !t.isConnected || box.contains(t) || t.id === "detalhes-fundo") return;
-      if (t.closest && t.closest(".card, [data-abrir], #paleta, dialog")) return;
+      if (t.closest && t.closest(".card, [data-abrir], #paleta, dialog, .menu-mover")) return;
       fechaDetalhes();
     });
   });
@@ -306,6 +323,23 @@
     if (t.classList.contains("fechar")) return fechaDetalhes();
     return SEGUE;
   });
+  // "Mover para…" (PC-26, caso 10q). O menu é de js/recursos/mover.js e redesenha só o #painel: quando o plano da
+  // disciplina aberta muda (pelo menu, daqui ou do quadro, ou pelo arraste), os Detalhes são redesenhados; se o menu
+  // partiu daqui, o foco volta ao botão.
+  let moverDaqui = false;
+  G.acoes.naCadeia("detalhes:click", 45, (ev, t) => {
+    if (t.dataset.moverDet == null) return SEGUE;
+    moverDaqui = true;
+    G.abreMenuMover({ code: t.dataset.moverDet, de: t.dataset.de, ancora: t });
+  });
+  function acompanhaPlano() {
+    const b = $("#detalhes [data-mover-det]");
+    if ($("#detalhes").hidden || !b || periodoNoPlano(b.dataset.moverDet) === b.dataset.de) return;
+    const foca = moverDaqui; moverDaqui = false;
+    reabreDetalhes();
+    if (foca) $("#detalhes [data-mover-det]")?.focus();
+  }
+  G.acoes.aoLigar(345, () => new MutationObserver(acompanhaPlano).observe($("#painel"), { childList: true }));
   G.acoes.naCadeia("detalhes:click", 50, (ev, t) => {
     if (t.dataset.settag != null) return G.marca(t.dataset.settag, t.dataset.tag);
     if (t.dataset.reset) return G.marca(t.dataset.reset, null);

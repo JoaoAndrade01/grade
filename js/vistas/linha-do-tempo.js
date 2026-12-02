@@ -10,10 +10,10 @@
 // ====================================================================================================================
 (() => {
   "use strict";
-  const G = window.Grade, S = G.estado;
-  const { esc, fmt, CATS, FORCA, semestreValido, semIdx, anoDoBloco, concluido, focoAtivo, statusDe, avisos,
-    avisoOferta, totais, NOTA_RA19, notaRA20, notaHtml, metaDe, ORIGEM_DECL, ICONE_DECLARADA, iconeEstado, card,
-    coluna, semPerfil, valorCat, cursadasDe } = G;
+  const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
+  const { esc, fmt, formataHorarios, focaTitulo, CATS, GRUPOS_OPT, FORCA, semestreValido, semIdx, anoDoBloco, parseHorarios,
+    concluido, focoAtivo, statusDe, avisos, ofertaDe, avisoOferta, totais, NOTA_RA19, notaRA20, notaHtml, metaDe,
+    ORIGEM_DECL, ICONE_MARCACAO, ICONE_DECLARADA, iconeEstado, card, coluna, semPerfil, valorCat, cursadasDe } = G;
 
   /**
    * Colunas da linha do tempo. A transferida com semestre original conhecido (`aprovadaEm`) aparece nele, com etiqueta;
@@ -88,20 +88,73 @@
    * Contrato do quadro (PC-26): o cartão que pode mover fica num `.quadro-item[data-mover=<código>][data-de=<período>]`
    * (data-de="" na "A alocar"); a coluna que recebe tem `data-destino=<período>` ("" na "A alocar"). Só os planejados
    * cedem e recebem; atual, cursados, transferidas e registradas por você ficam fora.
+   * Os botões do quadro são irmãos do cartão (nunca ficam dentro dele: o arraste só começa no `.card`) e levam
+   * `data-quadro-acao`: "mover", "ref", "optativa" ou "novo". O cartão que não move mas tem botão fica num `.quadro-fixo`.
    */
-  const movel = (html, code, de) => `<div class="quadro-item" data-mover="${esc(code)}" data-de="${esc(de)}">${html}</div>`;
+  const botaoQuadro = (acao, texto, nome, attrs = "") =>
+    `<button type="button" class="mini-btn quadro-btn" data-quadro-acao="${acao}"${attrs} aria-label="${esc(nome)}">${esc(texto)}</button>`;
+  const botaoMover = (code) => botaoQuadro("mover", "Mover para…", `Mover para… (${code})`);
+  const movel = (html, code, de, extra = "") =>
+    `<div class="quadro-item" data-mover="${esc(code)}" data-de="${esc(de)}">${html}${extra}${botaoMover(code)}</div>`;
+  const fixo = (html, extra) => (extra ? `<div class="quadro-fixo">${html}${extra}</div>` : html);
   const podeMover = (col, bloco, decl, it) => col.p && col.p.tipo === "planejado" && bloco == null && !decl && it.status !== "reprovado";
 
-  function cartaoTimeline({ it, bloco, decl }, col, p, marcas) {
+  /**
+   * Horários de um período atual ou planejado (PC-25, casos 10l e 10m); null nos outros períodos.
+   * `sem`: códigos sem horário gravado · `ref`: os sem horário que a referência lista naquele semestre (entram na conta
+   * dos choques com o horário dela) · `igual`: os que gravaram o próprio horário da referência · `choques`: código →
+   * [{ com, nivel }]. Regras em js/regras/horarios-choques.js; a reprovada não ocupa horário.
+   */
+  function horariosDoPeriodo(p) {
+    if (!p || (p.tipo !== "atual" && p.tipo !== "planejado")) return null;
+    const H = G.regras.horariosChoques;
+    const vale = p.itens.filter((it) => it.status !== "reprovado").map((it) => ({ it, of: ofertaDe(it.code, p.nome) }));
+    const daRef = ({ it, of }) => !!of && !it.cel.size;
+    const mesmo = ({ it, of }) => !!of && formataHorarios(parseHorarios(of)).join() === formataHorarios(it.cel).join();
+    const itens = vale.map((x) => (daRef(x) ? { code: x.it.code, celulas: parseHorarios(x.of), origem: "referencia" }
+      : { code: x.it.code, celulas: x.it.cel, origem: "gravado" }));
+    const codigos = (filtro) => new Set(vale.filter(filtro).map((x) => x.it.code));
+    return { sem: new Set(H.semHorario(vale.map((x) => ({ code: x.it.code, celulas: x.it.cel })))),
+      ref: codigos(daRef), igual: codigos(mesmo), choques: H.choquesEmNiveis(itens) };
+  }
+  /** Textos de choque de um cartão: "choque com X" (os dois gravados) e "possível choque com X" (algum da referência). */
+  function textosDeChoque(code, hor) {
+    const com = (nivel) => (hor.choques[code] || []).filter((x) => x.nivel === nivel).map((x) => x.com).join(", ");
+    const certo = com("certo"), possivel = com("possivel");
+    return [certo && `choque com ${certo}`, possivel && `possível choque com ${possivel}`].filter(Boolean);
+  }
+  /**
+   * Avisos de horário de um cartão. `sub`: o texto visível, que entra no nome acessível (cada aviso é um bloco, depois
+   * das outras linhas); os choques vão também para `aviso` (o "!" e o título). `extra`: o botão "usar horário de
+   * referência", quando a referência lista turma naquele semestre.
+   */
+  function horarioNoCartao({ it, bloco, decl }, p, hor, aviso, marcas) {
+    if (!hor || bloco != null || decl || it.status === "reprovado") return { sub: "", extra: "" };
+    const choques = textosDeChoque(it.code, hor), daRef = hor.ref.has(it.code);
+    aviso.push(...choques);
+    if (daRef || hor.igual.has(it.code)) marcas.temRef = true;   // horário da referência em uso: a coluna leva a nota (RA-20)
+    return {
+      sub: (hor.sem.has(it.code) ? `<span class="aviso-horario">sem horário</span>` : "")
+        + choques.map((t) => `<span class="aviso-horario aviso-choque">${esc(t)}</span>`).join(""),
+      extra: daRef ? botaoQuadro("ref", "usar horário de referência", `usar horário de referência (${it.code})`,
+        ` data-ref="${esc(it.code)}" data-alvo="${esc(it.alvo)}" data-no="${esc(p.nome)}"`) : "",
+    };
+  }
+
+  /** Cartão de um item e, à parte, os botões que o acompanham (`extra`). */
+  function cartaoTimeline(x, col, p, marcas, hor) {
+    const { it, bloco, decl } = x;
     const subs = subsDoItem(it, bloco, decl);
     const { aviso, oferta } = alertasDoItem(it, bloco, decl, p);
     if (oferta) { marcas.temOferta = true; aviso.push(oferta.texto); subs.push(`<span class="aviso-oferta">${esc(oferta.curto)}</span>`); }
-    return card({
+    const horario = horarioNoCartao(x, p, hor, aviso, marcas);
+    const html = card({
       code: it.alvo, name: it.name, cat: it.category, status: it.status, nota: it.nota, origem: decl ? ORIGEM_DECL : "perfil", periodo: col.nome, ri: it.ri, transferida: bloco != null,
       declarada: !!decl, ...(decl ? { icone: ICONE_DECLARADA } : {}),
-      meta: metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category), sub: subs.join("<br>"), aviso,
+      meta: metaDe(it.code, it.category == 5 ? it.horas : it.credits, it.category), sub: subs.join("<br>") + horario.sub, aviso,
       ...(bloco != null ? { classe: "transferida", titulo: `transferida do curso anterior (bloco ${bloco})` } : {}),
     });
+    return { html, extra: horario.extra };
   }
 
   function chipsDoPeriodo(p, cr) {
@@ -110,19 +163,22 @@
     return `${tipoChip}${p.nota ? `<span class="chip">${esc(p.nota)}</span>` : ""}<span class="chip">${fmt(cr)} cr</span>${p.editado ? `<span class="chip chip-alerta" title="Editado no navegador — exporte o perfil para salvar">editado</span>` : ""}`;
   }
 
+  const notasDaColuna = (p, marcas) => (p.tipo === "atual" && p.deduzido ? notaHtml(NOTA_RA19) : "")
+    + (marcas.temOferta || marcas.temRef ? notaHtml(notaRA20()) : "");
+
   function htmlColunaTimeline(colOriginal) {
     const p = colOriginal.p || colOriginal;
     if (someDaTela(colOriginal)) return "";
     const col = aplicaFoco(colOriginal);
     if (!col) return "";
     const cr = G.regras.planejamento.creditosDoPeriodo(col.itens.map(({ it }) => it));
-    const marcas = { temOferta: false };
+    const marcas = { temOferta: false, temRef: false }, hor = horariosDoPeriodo(colOriginal.p);
     const cards = col.itens.map((x) => {
-      const html = cartaoTimeline(x, col, p, marcas);
-      return podeMover(col, x.bloco, x.decl, x.it) ? movel(html, x.it.alvo, col.nome) : html;
+      const { html, extra } = cartaoTimeline(x, col, p, marcas, hor);
+      return podeMover(col, x.bloco, x.decl, x.it) ? movel(html, x.it.alvo, col.nome, extra) : fixo(html, extra);
     }).join("");
     const chips = chipsDoPeriodo(p, cr);
-    const notas = (p.tipo === "atual" && p.deduzido ? notaHtml(NOTA_RA19) : "") + (marcas.temOferta ? notaHtml(notaRA20()) : "");
+    const notas = notasDaColuna(p, marcas);
     const destino = p.tipo === "planejado" && !col.so ? `data-destino="${esc(col.nome)}"` : "";
     return coluna(p.nome, chips, cards, `col-${p.tipo}${col.so ? " col-original" : ""}`, notas, destino);
   }
@@ -132,21 +188,42 @@
     let html = "";
     colunasTimeline().forEach((colOriginal) => { html += htmlColunaTimeline(colOriginal); });
 
+    html += colunaPedidos();
+    return html + colunaAAlocar() + htmlNovoPeriodo();
+  }
+
+  /** Planejada sem período (PC-24, caso 10j): pintada como "Planejada", fora do atual e dos planejados. É marcação sua. */
+  function cartaoSemPeriodo(code) {
+    const i = S.M.info(code);
+    return movel(card({
+      code, name: i.name, cat: i.category, status: "planejado", origem: "marcação", icone: ICONE_MARCACAO,
+      meta: metaDe(code, valorCat(i), i.category), sub: `<span class="etq-sem-periodo">planejada sem período ✎</span>`,
+    }), code, "");
+  }
+  /** O que falta de um grupo, sem período; com catálogo de optativas, leva "Escolher optativa…" (PC-26). */
+  function cartaoDoGrupo(k, resta) {
+    const html = card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
+    return fixo(html, GRUPOS_OPT[k] ? botaoQuadro("optativa", "Escolher optativa…", `Escolher optativa… (${CATS[k].nome})`, ` data-grupo="${k}"`) : "");
+  }
+  /** Coluna "A alocar": as pendentes, as planejadas sem período e o que falta de cada grupo. */
+  function colunaAAlocar() {
     const tot = totais();
     const falta = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
+    const semPeriodo = G.regras.planejamento.planejadasSemPeriodo(S.M.periodos, statusDe, Object.keys(S.marcacoes)).filter((code) => S.M.info(code));
     let cards = falta.map((c) => movel(card({
       code: c.code, name: c.name, cat: c.category, status: "pendente",
       meta: metaDe(c.code, c.credits, c.category), sub: `recomendada no ${c.semester}º período`,
-    }), c.code, "")).join("");
+    }), c.code, "")).join("") + semPeriodo.map(cartaoSemPeriodo).join("");
     for (const k of ["2", "4", "3", "5"]) {
       // A pedida de um pedido pendente sai do "sem período": fica na coluna "Pedidos de equivalência" (PC-20).
-      const T = tot[k]; const resta = G.regras.equivalencias.restaAAlocar(T);
-      if (resta > 0) cards += card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
+      const resta = G.regras.equivalencias.restaAAlocar(tot[k]);
+      if (resta > 0) cards += cartaoDoGrupo(k, resta);
     }
-    html += colunaPedidos();
-    html += coluna("A alocar", `<span class="chip chip-alerta">${falta.length} disciplinas</span>`, cards, "col-alocar", "", 'data-destino=""');
-    return html;
+    return coluna("A alocar", `<span class="chip chip-alerta">${falta.length + semPeriodo.length} disciplinas</span>`, cards, "col-alocar", "", 'data-destino=""');
   }
+  /** "+ Período" no fim do quadro (PC-26, caso 10o). Não é `.coluna`: não recebe arraste. */
+  const htmlNovoPeriodo = () => `<div class="quadro-novo"><button type="button" class="btn btn-sm" id="quadro-novo-periodo" data-quadro-acao="novo"`
+    + ` title="Adicionar período" aria-label="Adicionar período">${icone("mais", 16)} Período</button></div>`;
 
   /** Coluna "Pedidos de equivalência": um cartão por pedida "a pedir"/"em análise"; some quando não há nenhuma (PC-20). */
   function colunaPedidos() {
@@ -164,4 +241,30 @@
     return coluna("Pedidos de equivalência", `<span class="chip chip-analise">${n} ${n === 1 ? "pedido" : "pedidos"}</span>${cr ? `<span class="chip chip-analise">${fmt(cr)} cr em análise</span>` : ""}`, cards, "col-pedidos");
   }
   G.vistas.registra("timeline", { rotulo: "Linha do tempo", noFoco: true, render: renderTimeline });
+
+  // ---------- Botões do quadro (PC-25 e PC-26) ----------
+  /** Grava o horário da referência pela mesma função do Cronograma e devolve o foco ao cartão (o botão some). */
+  function usaReferenciaNoQuadro(b) {
+    const { ref, alvo, no } = b.dataset;
+    G.usaReferencia(no, ref);
+    document.querySelector(`#painel .card[data-code="${CSS.escape(alvo)}"][data-periodo="${CSS.escape(no)}"]`)?.focus();
+    G.anuncia(`Horário de referência gravado para ${ref} em ${no}. É uma estimativa: confira no SIGA.`);
+  }
+  /** Depois de criar o período pelo "+ Período", o foco vai ao título da coluna nova. */
+  function focaColuna(nome) {
+    const h = [...document.querySelectorAll("#painel .coluna h2")].find((x) => x.textContent === nome);
+    if (h) focaTitulo(h).focus();
+    G.anuncia(`Período ${nome} criado.`);
+  }
+  const ACOES_DO_QUADRO = {
+    mover: (b) => { const item = b.closest(".quadro-item"); G.abreMenuMover({ code: item.dataset.mover, de: item.dataset.de, ancora: b }); },
+    ref: usaReferenciaNoQuadro,
+    optativa: (b) => G.abreOptativasDoGrupo(b.dataset.grupo),
+    novo: () => G.abreDialogoPeriodo(G.regras.planejamento.sugestaoNovoPeriodo(S.M.periodos), focaColuna),
+  };
+  G.acoes.naCadeia("painel:click", 15, (ev, t) => {
+    const b = t.closest("[data-quadro-acao]"), acao = b && ACOES_DO_QUADRO[b.dataset.quadroAcao];
+    if (!acao) return SEGUE;
+    acao(b);
+  });
 })();
