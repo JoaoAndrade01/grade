@@ -5732,6 +5732,21 @@ def t_e8_enter_apos_arraste(b):
     expect(pg.locator("#detalhes")).to_be_visible(timeout=2500)
     ctx.close()
 
+@e8
+@caso("E8 · 20q: a fase mostra créditos fracionários no primeiro marco e na reta final")
+def t_e8_fase_creditos_exatos(b):
+    ctx, pg = abre(b, perfil={"periodos": []}, nome="e8-fase-obrigatorias", relogio=HOJE)
+    obr = [c for c, _, _ in obrigatorias(pg)]
+    ctx.close()
+    extra = {"vista": "conquistas", "conquistasFora": True}
+    ctx, pg = abre(b, perfil=e1_perfil_creditos(obr, 3.5), extra=extra, nome="e8-fase-final", relogio=HOJE)
+    expect(pg.locator(".cartao-fase")).to_contain_text("Faltam 0,5 cr", timeout=2500)
+    expect(pg.locator(".selo", has_text="Créditos completos")).to_contain_text("faltam 0,5 cr")
+    ctx.close()
+    ctx, pg = abre(b, perfil={"periodos": [{"nome": "2026/2", "atual": True, "disciplinas": []}]},
+                   extra=extra, nome="e8-fase-primeiro-marco", relogio=HOJE)
+    expect(pg.locator(".cartao-fase")).to_contain_text("Faltam 22,6 cr para 10%")
+    ctx.close()
 # ==== fim E8 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E8
