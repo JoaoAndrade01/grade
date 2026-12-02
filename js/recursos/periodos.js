@@ -72,10 +72,15 @@
     const plan = (nome) => S.M.periodos.find((p) => p.nome === nome && p.tipo === "planejado");
     const origem = de ? plan(de) : null, destino = para ? plan(para) : null;
     if ((de && !origem) || (para && !destino) || de === para) return false;
+    const i = origem ? origem.itens.findIndex((x) => x.alvo === code || x.code === code) : -1;
+    if (origem && i < 0) return false;
+    const item = origem?.itens[i];
+    if (destino && destino.itens.some((x) => x.alvo === (item?.alvo ?? code) || x.code === (item?.code ?? code))) {
+      G.anuncia(`${code} já está em ${para}.`);
+      return false;
+    }
     let registro = { code };
     if (origem) {
-      const i = origem.itens.findIndex((x) => x.alvo === code || x.code === code);
-      if (i < 0) return false;
       const arr = itensBrutos(de);
       [registro] = arr.splice(i, 1);
       delete registro.horarios;   // horário gravado vale para o período de origem
@@ -83,7 +88,7 @@
     }
     if (destino) {
       const arr = itensBrutos(para);
-      if (!destino.itens.some((x) => x.alvo === code || x.code === code)) arr.push(registro);
+      arr.push(registro);
       S.plano.periodos[para] = arr;
     }
     save("plano", S.plano); montaModelo(); render();

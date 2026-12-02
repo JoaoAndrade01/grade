@@ -5670,6 +5670,16 @@ def t_e8_move_equivalencia(b):
     expect(pg.locator("#anuncio")).to_contain_text("COS110 movida para 2027/2")
     ctx.close()
 
+@e8
+@caso("E8 · 10r: soltar em período que já tem a disciplina preserva as duas ocorrências")
+def t_e8_recusa_duplicata(b):
+    ctx, pg, _ = e8_quadro(b, ["COS110"])
+    plano = ls(pg, "plano")
+    e8_arrasta_equivalencia(pg)
+    assert ls(pg, "plano") == plano, ls(pg, "plano")
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/2")
+    ctx.close()
+
 # ==== fim E8 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E8
