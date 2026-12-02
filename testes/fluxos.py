@@ -6427,6 +6427,33 @@ def t_e10_foco_duplicata(b):
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E9 + CASOS_E10
 
 
+# --- Revisão v3.1: bloco reservado R1 (só o executor R1 edita) ---
+
+CASOS_R1 = []
+
+
+# --- Revisão v3.1: bloco reservado R2 (só o executor R2 edita) ---
+
+CASOS_R2 = []
+
+
+# --- Revisão v3.1: bloco reservado R3 (só o executor R3 edita) ---
+
+CASOS_R3 = []
+
+
+# --- Revisão v3.1: bloco reservado R4 (só o executor R4 edita) ---
+
+CASOS_R4 = []
+
+
+# --- Revisão v3.1: bloco reservado R5 (só o executor R5 edita) ---
+
+CASOS_R5 = []
+
+CASOS += CASOS_R1 + CASOS_R2 + CASOS_R3 + CASOS_R4 + CASOS_R5
+
+
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
     global URL, OUT, PDFS
     URL, OUT, PDFS = url, pasta, fixtures_pdf
