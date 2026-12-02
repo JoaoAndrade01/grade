@@ -5196,7 +5196,7 @@ def t_e1_arredondamento_barra(b):
 
 @caso("01j · PC-23: atividade de extensão digitada (sem código, validada) soma na barra como declarada por você; 'Extensão em dia' sai com '· declarado'; ACE do Histórico continua confirmada")
 def t_e1_extensao_digitada(b):
-    extra = {"modoClassico": False, "vista": "pedidos", "foco": True}
+    extra = {"modoClassico": False, "vista": "pedidos", "conquistasFora": True}     # a aba de Extensão fica fora do Foco
     cab = lambda pg: pg.locator("#painel .pedidos .sec h2", has_text="Extensão / ACE").locator("small")
     selo_ext = lambda pg: pg.locator("#painel .estante .selo", has_text="Extensão em dia")
     # digitada na interface: + Atividade, nome, 405 h, "validada", sem código
