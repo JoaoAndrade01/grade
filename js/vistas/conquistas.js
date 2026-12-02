@@ -62,7 +62,7 @@
     const obtidos = m.selos.filter((x) => x.estado === "obtido");
     S.selosNaTela = true;
     const prox = m.proximo;
-    const pc = (x) => (x.estado === "obtido" ? 100 : Math.round(Math.max(0, Math.min(1, Number(x.progresso) || 0)) * 100));
+    const pc = (x) => (x.estado === "obtido" ? 100 : window.PROGRESSO.percentualNaTela(Math.max(0, Math.min(1, Number(x.progresso) || 0))));   // PC-22
     const item = (x) => `<li class="selo s-${x.estado}${S.selosNovos.has(x.id) ? " novo" : ""}">
       <span class="selo-emoji" aria-hidden="true">${x.emoji}</span>
       <span class="selo-texto"><b>${esc(x.titulo)}</b>${x.estado === "obtido" && x.declarado ? ` <span class="marca-declarado">· declarado</span>` : ""}
