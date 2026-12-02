@@ -5296,6 +5296,7 @@ def t_e4_planejada_sem_periodo(b):
     ctx, pg = abre(b, vp=E4_D, perfil=perfil, extra={"vista": "timeline", "marcacoes": {"EEL878": "planejada", "MAC238": "planejada"}}, nome="e4-10j")
     item = pg.locator('#painel .col-alocar .quadro-item[data-mover="EEL878"]')
     expect(item).to_have_count(1); assert item.get_attribute("data-de") == ""
+    assert pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover") == "EEL878"   # no alto da coluna, antes das pendentes
     card = item.locator(".card")
     expect(card).to_have_class(re.compile(r"\bs-planejado\b"))
     assert card.locator(".sub").inner_text().strip() == "planejada sem período ✎", card.locator(".sub").inner_text()

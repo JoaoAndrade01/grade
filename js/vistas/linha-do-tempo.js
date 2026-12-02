@@ -206,15 +206,15 @@
     const html = card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
     return fixo(html, GRUPOS_OPT[k] ? botaoQuadro("optativa", "Escolher optativa…", `Escolher optativa… (${CATS[k].nome})`, ` data-grupo="${k}"`) : "");
   }
-  /** Coluna "A alocar": as pendentes, as planejadas sem período e o que falta de cada grupo. */
+  /** Coluna "A alocar": as planejadas sem período (no alto, para não se perderem), as pendentes e o que falta de cada grupo. */
   function colunaAAlocar() {
     const tot = totais();
     const falta = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
     const semPeriodo = G.regras.planejamento.planejadasSemPeriodo(S.M.periodos, statusDe, Object.keys(S.marcacoes)).filter((code) => S.M.info(code));
-    let cards = falta.map((c) => movel(card({
+    let cards = semPeriodo.map(cartaoSemPeriodo).join("") + falta.map((c) => movel(card({
       code: c.code, name: c.name, cat: c.category, status: "pendente",
       meta: metaDe(c.code, c.credits, c.category), sub: `recomendada no ${c.semester}º período`,
-    }), c.code, "")).join("") + semPeriodo.map(cartaoSemPeriodo).join("");
+    }), c.code, "")).join("");
     for (const k of ["2", "4", "3", "5"]) {
       // A pedida de um pedido pendente sai do "sem período": fica na coluna "Pedidos de equivalência" (PC-20).
       const resta = G.regras.equivalencias.restaAAlocar(tot[k]);
