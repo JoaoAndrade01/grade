@@ -101,8 +101,8 @@
 
   /**
    * Horários de um período atual ou planejado (PC-25, casos 10l e 10m); null nos outros períodos.
-   * `sem`: códigos sem horário gravado · `ref`: os sem horário que a referência lista naquele semestre (entram na conta
-   * dos choques com o horário dela) · `igual`: os que gravaram o próprio horário da referência · `choques`: código →
+   * `ref`: ocorrências sem horário que a referência lista naquele semestre (entram na conta
+   * dos choques com o horário dela) · `igual`: as que gravaram o próprio horário da referência · `choques`: código →
    * [{ com, nivel }]. Regras em js/regras/horarios-choques.js; a reprovada não ocupa horário.
    */
   function horariosDoPeriodo(p) {
@@ -113,9 +113,8 @@
     const mesmo = ({ it, of }) => !!of && formataHorarios(parseHorarios(of)).join() === formataHorarios(it.cel).join();
     const itens = vale.map((x) => (daRef(x) ? { code: x.it.code, celulas: parseHorarios(x.of), origem: "referencia" }
       : { code: x.it.code, celulas: x.it.cel, origem: "gravado" }));
-    const codigos = (filtro) => new Set(vale.filter(filtro).map((x) => x.it.code));
-    return { sem: new Set(H.semHorario(vale.map((x) => ({ code: x.it.code, celulas: x.it.cel })))),
-      ref: codigos(daRef), igual: codigos(mesmo), choques: H.choquesEmNiveis(itens) };
+    const ocorrencias = (filtro) => new Set(vale.filter(filtro).map((x) => x.it));
+    return { ref: ocorrencias(daRef), igual: ocorrencias(mesmo), choques: H.choquesEmNiveis(itens) };
   }
   /** Textos de choque de um cartão: "choque com X" (os dois gravados) e "possível choque com X" (algum da referência). */
   function textosDeChoque(code, hor) {
@@ -133,12 +132,12 @@
     if (!hor || bloco != null || decl || it.status === "reprovado") return { sub: "", extra: "" };
     const choques = textosDeChoque(it.code, hor);
     aviso.push(...choques.map((t) => (t.startsWith("possível") ? `${t} (pelo horário de referência, que é estimativa)` : t)));
-    if (hor.igual.has(it.code)) marcas.temRef = true;
+    if (hor.igual.has(it)) marcas.temRef = true;
     return {
-      sub: (hor.sem.has(it.code) ? `<span class="aviso-horario">sem horário</span>` : "")
+      sub: (!it.cel.size ? `<span class="aviso-horario">sem horário</span>` : "")
         + choques.map((t) => `<span class="aviso-horario aviso-choque">${esc(t)}</span>`).join(""),
-      extra: hor.ref.has(it.code) ? botaoQuadro("ref", "usar horário de referência", `usar horário de referência (${it.code})`,
-        ` data-ref="${esc(it.code)}" data-alvo="${esc(it.alvo)}" data-no="${esc(p.nome)}" title="${esc(notaRA20())}"`) : "",
+      extra: hor.ref.has(it) ? botaoQuadro("ref", "usar horário de referência", `usar horário de referência (${it.code})`,
+        ` data-ref="${esc(it.code)}" data-alvo="${esc(it.alvo)}" data-no="${esc(p.nome)}" data-reg="${it.ri}" title="${esc(notaRA20())}"`) : "",
     };
   }
 
@@ -246,9 +245,9 @@
   // ---------- Botões do quadro (PC-25 e PC-26) ----------
   /** Grava o horário da referência pela mesma função do Cronograma e devolve o foco ao cartão (o botão some). */
   function usaReferenciaNoQuadro(b) {
-    const { ref, alvo, no } = b.dataset;
-    G.usaReferencia(no, ref);
-    document.querySelector(`#painel .card[data-code="${CSS.escape(alvo)}"][data-periodo="${CSS.escape(no)}"]`)?.focus();
+    const { ref, alvo, no, reg } = b.dataset;
+    if (!G.usaReferencia(no, ref, { alvo, reg: Number(reg) })) return;
+    document.querySelector(`#painel .card[data-code="${CSS.escape(alvo)}"][data-periodo="${CSS.escape(no)}"][data-reg="${reg}"]`)?.focus();
     G.anuncia(`Horário de referência gravado para ${ref} em ${no}. É uma estimativa: confira no SIGA.`);
   }
   /** Depois de criar o período pelo "+ Período", o foco vai ao título da coluna nova. */

@@ -38,12 +38,20 @@
   function removeDoPeriodo(nome, code) {
     gravaItens(nome, itensBrutos(nome).filter((x) => x.code !== code));
   }
-  function usaReferencia(nome, code) {
+  function usaReferencia(nome, code, ocorrencia) {
     const of = ofertaDe(code, nome); if (!of) return;
     const arr = itensBrutos(nome);
-    const it = arr.find((x) => x.code === code); if (!it) return;
+    const it = ocorrencia ? itemSemHorario(nome, arr, ocorrencia) : arr.find((x) => x.code === code);
+    if (it?.code !== code) return;
     it.horarios = of.slice();
     gravaItens(nome, arr);
+    return true;
+  }
+  function itemSemHorario(nome, arr, { alvo, reg }) {
+    const p = S.M.periodos.find((x) => x.nome === nome);
+    const i = indiceDaOcorrencia(p, alvo, reg);
+    const it = p?.itens[i];
+    return it && !it.cel.size ? arr[i] : null;
   }
   function alteraCelula(nome, code, cel, adicionar) {
     const arr = itensBrutos(nome);

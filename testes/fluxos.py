@@ -6283,6 +6283,22 @@ def t_e10_mover_repetida(b):
         expect(e6_card(pg, "COS360")).to_be_focused()
         ctx.close()
 
+@e10
+@caso("E10c · Referência avisa e grava só na ocorrência sem horário e devolve o foco à segunda")
+def t_e10_horario_repetido(b):
+    gravada = {"code": "EEL878", "horarios": ["seg 08-10"]}
+    perfil = e4_perfil(("2027/1", [gravada, "EEL878"]))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e10-horarios")
+    cards = e6_card(pg, "EEL878")
+    assert ["sem horário" in e4_avisos(c) for c in cards.all()] == [False, True]
+    expect(e4_ref(pg, "2027/1", "EEL878")).to_have_count(1)
+    e4_ref(pg, "2027/1", "EEL878").click()
+    itens = ls(pg, "plano")["periodos"]["2027/1"]
+    assert itens == [gravada, {"code": "EEL878", "horarios": pg.evaluate("window.horarios[1].impar.EEL878")}], itens
+    expect(cards.nth(1)).to_be_focused()
+    expect(e4_ref(pg, "2027/1", "EEL878")).to_have_count(0)
+    ctx.close()
+
 # ==== fim E10 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E10
