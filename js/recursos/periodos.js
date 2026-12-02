@@ -71,10 +71,15 @@
     return destino?.itens.some((x) => x.alvo === alvo || x.code === alvo || x.code === bruto);
   }
 
-  function validaMovimento(code, de, para) {
+  // Os itens do modelo mantêm a ordem dos registros brutos do período.
+  function indiceDaOcorrencia(p, code, reg) {
+    return p?.itens.findIndex((it) => it.alvo === code && it.ri === reg) ?? -1;
+  }
+
+  function validaMovimento(code, de, para, reg) {
     const origem = periodoPlanejado(de), destino = periodoPlanejado(para);
     if ((de && !origem) || (para && !destino) || de === para) return null;
-    const i = origem?.itens.findIndex((x) => x.alvo === code || x.code === code);
+    const i = reg == null ? origem?.itens.findIndex((x) => x.alvo === code || x.code === code) : indiceDaOcorrencia(origem, code, reg);
     if (i === -1) return null;
     if (jaEstaNoDestino(destino, origem?.itens[i], code)) {
       G.anuncia(`${code} já está em ${para}.`);
@@ -97,10 +102,11 @@
 
   /**
    * Quadro (PC-26): move a disciplina `code` (alvo) de `de` para `para`; "" é a "A alocar". Só períodos planejados
-   * cedem e recebem (atual e cursados ficam travados). Mover não grava horário. Devolve true se moveu.
+   * cedem e recebem (atual e cursados ficam travados). `reg` identifica a ocorrência no período, quando informado.
+   * Mover não grava horário. Devolve true se moveu.
    */
-  function movePara(code, de, para) {
-    const movimento = validaMovimento(code, de, para);
+  function movePara(code, de, para, reg) {
+    const movimento = validaMovimento(code, de, para, reg);
     if (!movimento) return false;
     gravaMovimento(code, movimento);
     G.anuncia(`${code} ${para ? `movida para ${para}` : "de volta à A alocar"}.`);

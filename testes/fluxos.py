@@ -6240,7 +6240,52 @@ def t_e8_fase_creditos_exatos(b):
     ctx.close()
 # ==== fim E8 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8
+# ==== v3.1 · E10 · correções R2 ====
+CASOS_E10 = []
+def e10(f): CASOS_E10.append(f); return f
+
+@e10
+@caso("E10a · Detalhes movem a ocorrência exibida, mesmo quando há outra antes dela no plano")
+def t_e10_mover_detalhes(b):
+    primeira = {"code": "COS360", "horarios": ["seg 08-10"]}
+    perfil = e4_perfil(("2027/1", [primeira]), ("2027/2", ["COS360"]), ("2028/1", []))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e10-detalhes")
+    cartao_na_coluna(pg, "2027/2", "COS360").click()
+    mover = pg.locator("#detalhes [data-mover-det]")
+    mover.click()
+    expect(e5_destino(pg, "2027/2 · aqui")).to_be_disabled(timeout=2000)
+    e4_escolhe(pg, "2028/1")
+    plano = ls(pg, "plano")["periodos"]
+    assert plano == {"2027/2": [], "2028/1": [{"code": "COS360"}]}, plano
+    expect(cartao_na_coluna(pg, "2027/1", "COS360")).to_be_visible()
+    expect(pg.locator("#detalhes .det-ocorrencia")).to_contain_text("2028/1")
+    expect(mover).to_be_focused()
+    ctx.close()
+
+@e10
+@caso("E10b · Menu e arraste movem a planejada sem levar a reprovação do mesmo código")
+def t_e10_mover_repetida(b):
+    reprovada = {"code": "COS360", "status": "reprovado", "nota": 3}
+    perfil = e4_perfil(("2027/1", [reprovada, "COS360"]), ("2027/2", []))
+    for acao in ("menu", "arraste"):
+        ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome=f"e10-move-{acao}")
+        if acao == "menu":
+            e4_mover(pg, "COS360").click()
+            e4_escolhe(pg, "2027/2")
+        else:
+            e6_card(pg, "COS360").hover()
+            pg.mouse.down()
+            expect(e6_fantasma(pg)).to_be_visible()
+            e6_leva(pg, "2027/2")
+            pg.mouse.up()
+        plano = ls(pg, "plano")["periodos"]
+        assert plano == {"2027/1": [reprovada], "2027/2": [{"code": "COS360"}]}, (acao, plano)
+        expect(e6_card(pg, "COS360")).to_be_focused()
+        ctx.close()
+
+# ==== fim E10 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E10
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):

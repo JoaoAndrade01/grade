@@ -258,7 +258,11 @@
     G.anuncia(`Período ${nome} criado.`);
   }
   const ACOES_DO_QUADRO = {
-    mover: (b) => { const item = b.closest(".quadro-item"); G.abreMenuMover({ code: item.dataset.mover, de: item.dataset.de, ancora: b }); },
+    mover: (b) => {
+      const item = b.closest(".quadro-item");
+      const reg = item.querySelector(".card").dataset.reg;
+      G.abreMenuMover({ code: item.dataset.mover, de: item.dataset.de, reg: reg == null ? undefined : Number(reg), ancora: b });
+    },
     ref: usaReferenciaNoQuadro,
     optativa: (b) => G.abreOptativasDoGrupo(b.dataset.grupo),
     novo: () => G.abreDialogoPeriodo(G.regras.planejamento.sugestaoNovoPeriodo(S.M.periodos), focaColuna),

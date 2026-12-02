@@ -1,7 +1,7 @@
 /*
  * Grade ECI · recursos/mover.js · menu "Mover para…" do quadro de planejamento (PC-26).
  *
- *   G.abreMenuMover({ code, de, ancora })   abre o menu junto de `ancora` (o botão que o chamou)
+ *   G.abreMenuMover({ code, de, reg, ancora, aoMover })   abre o menu junto do botão; reg e aoMover são opcionais
  *   G.fechaMenuMover()                      fecha, se aberto
  *
  * Destinos: os períodos planejados, "A alocar" (quando a disciplina está num período) e "Novo período…". O período
@@ -33,26 +33,30 @@
   }
 
   /** Depois do desenho, devolve o foco ao cartão movido (ou à âncora, se ela ainda existe). */
-  function focaMovido(code, ancora) {
-    const alvo = document.querySelector(`.quadro-item[data-mover="${CSS.escape(code)}"] .card`)
-      || [...document.querySelectorAll(`[data-mover="${CSS.escape(code)}"]`)].map((el) => el.querySelector("button")).find(Boolean);
+  function focaMovido(code, para, ancora) {
+    const item = `[data-mover="${CSS.escape(code)}"]`;
+    const alvo = document.querySelector(`.quadro-item${item}[data-de="${CSS.escape(para)}"] .card`)
+      || document.querySelector(`${item}:not(.quadro-item) button`);
     const painel = document.querySelector("#painel");
     if (!alvo && painel && !painel.hasAttribute("tabindex")) painel.setAttribute("tabindex", "-1");   // último recurso focável
     (alvo || (ancora && ancora.isConnected ? ancora : null) || painel)?.focus();
   }
 
-  function escolhe(code, de, destino, ancora) {
+  function escolhe({ code, de, reg, ancora, aoMover }, destino) {
     fecha(false);
+    const move = (para) => {
+      if (G.movePara(code, de, para, reg)) {
+        if (aoMover) aoMover(para); else focaMovido(code, para, ancora);
+      }
+    };
     if (destino === null) {
-      G.abreDialogoPeriodo(G.regras.planejamento.sugestaoNovoPeriodo(G.estado.M.periodos), (nome) => {
-        G.movePara(code, de, nome); focaMovido(code, ancora);
-      });
+      G.abreDialogoPeriodo(G.regras.planejamento.sugestaoNovoPeriodo(G.estado.M.periodos), move);
       return;
     }
-    if (G.movePara(code, de, destino)) focaMovido(code, ancora);
+    move(destino);
   }
 
-  function teclado(ev, code, de) {
+  function teclado(ev) {
     const botoes = [...aberto.menu.querySelectorAll("button:not([disabled])")];
     const i = botoes.indexOf(document.activeElement);
     const vai = (k) => { ev.preventDefault(); botoes[(k + botoes.length) % botoes.length]?.focus(); };
@@ -74,7 +78,7 @@
     menu.style.top = `${y + window.scrollY}px`;
   }
 
-  function abreMenuMover({ code, de = "", ancora }) {
+  function abreMenuMover({ code, de = "", reg, ancora, aoMover }) {
     fecha(false);
     const menu = document.createElement("div");
     menu.className = "menu-mover";
@@ -88,9 +92,9 @@
     aberto = { menu, ancora, code };
     menu.addEventListener("click", (ev) => {
       const b = ev.target.closest("button"); if (!b || b.disabled) return;
-      escolhe(code, de, b.hasAttribute("data-novo") ? null : b.dataset.destino, ancora);
+      escolhe({ code, de, reg, ancora, aoMover }, b.hasAttribute("data-novo") ? null : b.dataset.destino);
     });
-    menu.addEventListener("keydown", (ev) => teclado(ev, code, de));
+    menu.addEventListener("keydown", teclado);
     document.addEventListener("pointerdown", foraDoMenu, true);
     menu.querySelector("button:not([disabled])")?.focus();
   }

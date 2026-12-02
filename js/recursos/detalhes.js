@@ -71,21 +71,34 @@
   /** Seção com título e lista; some quando não há linhas. */
   const secaoLista = (titulo, linhas) => linhas ? `<h4>${titulo}</h4><ul class="lista">${linhas}</ul>` : "";
   /**
-   * Onde `code` está no plano: o nome do período planejado, "" (em nenhum: "A alocar") ou null quando está no período
-   * atual, que não cede disciplinas (PC-26).
+   * Origem do movimento: a ocorrência aberta no quadro ou a primeira planejável nos Detalhes gerais.
+   * "A alocar" usa um período vazio. Ocorrências de períodos protegidos não cedem disciplinas.
    */
-  function periodoNoPlano(code) {
-    const p = G.periodosPlanejaveis().find((q) => q.itens.some((it) => it.alvo === code && it.status !== "reprovado"));
-    return !p ? "" : p.tipo === "planejado" ? p.nome : null;
+  function origemNoPlano(code) {
+    const item = (p) => p.itens.find((it) => it.alvo === code && it.status !== "reprovado");
+    const p = G.periodosPlanejaveis().find((q) => item(q));
+    if (!p) return { de: "" };
+    return p.tipo === "planejado" ? { de: p.nome, reg: item(p).ri } : null;
   }
   const MOVE = new Set(["pendente", "reprovado", "planejado"]);
-  /** "Mover para…" da planejada ou pendente (caso 10q): abre o menu do quadro (js/recursos/mover.js). */
-  function htmlMover(code, s) {
-    const de = S.M.periodos.length && MOVE.has(s) ? periodoNoPlano(code) : null;   // sem períodos não há quadro
-    return de == null ? "" : `<button type="button" class="mini-btn" data-mover-det="${esc(code)}" data-de="${esc(de)}">Mover para…</button>`;
+  function origemDoMover(alvo, s, oc) {
+    if (oc) {
+      const p = S.M.periodos[oc.pi];
+      if (p.tipo !== "planejado" || oc.status === "reprovado") return null;
+      return { de: p.nome, reg: S.M.regs[alvo.code].indexOf(oc) };
+    }
+    return S.M.periodos.length && MOVE.has(s) ? origemNoPlano(alvo.code) : null;
   }
-  function htmlPlanejar(code, s, futuros) {
-    const mover = htmlMover(code, s);
+  /** "Mover para…" da planejada ou pendente (caso 10q): abre o menu do quadro (js/recursos/mover.js). */
+  function htmlMover(alvo, s, oc) {
+    const origem = origemDoMover(alvo, s, oc);
+    if (!origem) return "";
+    const reg = origem.reg == null ? "" : ` data-reg="${origem.reg}"`;
+    return `<button type="button" class="mini-btn" data-mover-det="${esc(alvo.code)}" data-de="${esc(origem.de)}"${reg}>Mover para…</button>`;
+  }
+  function htmlPlanejar(alvo, s, futuros, oc) {
+    const { code } = alvo;
+    const mover = htmlMover(alvo, s, oc);
     const chips = concluido(s) ? "" : futuros.map((p) => {
       const dentro = p.itens.some((it) => it.alvo === code);
       return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
@@ -140,7 +153,7 @@
         ${secaoLista("Pré-requisitos", i.req.map((r) => linhaCurso(r, true)).join(""))}
         ${secaoLista("Co-requisitos", i.coreq.map((r) => linhaCurso(r, true)).join(""))}
         ${secaoLista("Libera", ds.map((r) => linhaCurso(r)).join(""))}
-        ${htmlPlanejar(code, s, futuros)}
+        ${htmlPlanejar(alvo, s, futuros, oc)}
         ${htmlTags(code)}`;
     guardaAlvoCurso(box, alvo, oc);
     return html;
@@ -167,7 +180,6 @@
 
   function abreDetalhes(alvo) {
     const box = $("#detalhes");
-    moverDaqui = false;
     let html = "";
     if (alvo.code) {
       html = htmlDetalhesCurso(alvo, box);
@@ -323,21 +335,26 @@
     if (t.classList.contains("fechar")) return fechaDetalhes();
     return SEGUE;
   });
-  // "Mover para…" (PC-26, caso 10q). O menu é de js/recursos/mover.js e redesenha só o #painel: quando o plano da
-  // disciplina aberta muda (pelo menu, daqui ou do quadro, ou pelo arraste), os Detalhes são redesenhados; se o menu
-  // partiu daqui, o foco volta ao botão.
-  let moverDaqui = false;
+  // Se o menu partiu daqui, a ocorrência aberta e o foco acompanham a mudança.
+  function detalhaMovimento(code, para) {
+    const aberto = alvoGuardado($("#detalhes"));
+    const destino = aberto.periodo && S.M.periodos.find((p) => p.nome === para);
+    const it = destino && destino.itens.at(-1);
+    abreDetalhes(it ? { code, periodo: para, reg: it.ri, status: it.status } : { code });
+    $("#detalhes [data-mover-det]")?.focus();
+  }
   G.acoes.naCadeia("detalhes:click", 45, (ev, t) => {
-    if (t.dataset.moverDet == null) return SEGUE;
-    moverDaqui = true;
-    G.abreMenuMover({ code: t.dataset.moverDet, de: t.dataset.de, ancora: t });
+    const { moverDet: code, de, reg } = t.dataset;
+    if (code == null) return SEGUE;
+    G.abreMenuMover({ code, de, reg: reg == null ? undefined : Number(reg), ancora: t, aoMover: (para) => detalhaMovimento(code, para) });
   });
   function acompanhaPlano() {
-    const b = $("#detalhes [data-mover-det]");
-    if ($("#detalhes").hidden || !b || periodoNoPlano(b.dataset.moverDet) === b.dataset.de) return;
-    const foca = moverDaqui; moverDaqui = false;
-    reabreDetalhes();
-    if (foca) $("#detalhes [data-mover-det]")?.focus();
+    const box = $("#detalhes"), b = box.querySelector("[data-mover-det]");
+    if (box.hidden || !b) return;
+    const alvo = alvoGuardado(box);
+    const oc = ocorrenciaDo(alvo, S.M.regs[alvo.code] || []);
+    const origem = origemDoMover(alvo, statusDe(alvo.code), oc);
+    if (origem?.de !== b.dataset.de || origem?.reg !== (b.dataset.reg == null ? undefined : Number(b.dataset.reg))) reabreDetalhes();
   }
   G.acoes.aoLigar(345, () => new MutationObserver(acompanhaPlano).observe($("#painel"), { childList: true }));
   G.acoes.naCadeia("detalhes:click", 50, (ev, t) => {

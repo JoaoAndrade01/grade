@@ -54,10 +54,12 @@
    * O período atual não cede disciplina: nele, sem botão. O `data-mover` é o gancho de foco do menu.
    */
   function htmlMoverOpt(i, futuros) {
-    const tem = (p) => p.itens.some((it) => it.alvo === i.code);
+    const item = (p) => p.itens.find((it) => it.alvo === i.code && it.status !== "reprovado");
+    const tem = (p) => !!item(p);
     if (G.periodosPlanejaveis().some((p) => p.tipo === "atual" && tem(p))) return "";
-    const de = (futuros.find(tem) || { nome: "" }).nome;
-    return `<span data-mover="${esc(i.code)}"><button type="button" class="mini-btn" data-optmover="${esc(i.code)}" data-de="${esc(de)}" aria-haspopup="menu" aria-label="Mover para… (${esc(i.code)})">Mover para…</button></span>`;
+    const p = futuros.find(tem);
+    const reg = p ? ` data-reg="${item(p).ri}"` : "";
+    return `<span data-mover="${esc(i.code)}"><button type="button" class="mini-btn" data-optmover="${esc(i.code)}" data-de="${esc(p?.nome ?? "")}"${reg} aria-haspopup="menu" aria-label="Mover para… (${esc(i.code)})">Mover para…</button></span>`;
   }
 
   function seloAtividade(pars) {
@@ -160,7 +162,7 @@
     const plan = t.closest("[data-plan]");
     if (plan) return G.alternaPlano(plan.dataset.plan, plan.dataset.pcode);
     const mv = t.closest("[data-optmover]");
-    if (mv) return G.abreMenuMover({ code: mv.dataset.optmover, de: mv.dataset.de, ancora: mv });
+    if (mv) return G.abreMenuMover({ code: mv.dataset.optmover, de: mv.dataset.de, reg: mv.hasAttribute("data-reg") ? Number(mv.dataset.reg) : undefined, ancora: mv });
     const abrir = t.closest("[data-abrir]");
     if (abrir) {
       if (S.pincel !== null) { S.consultado = null; return G.pinta(abrir.dataset.abrir); }
