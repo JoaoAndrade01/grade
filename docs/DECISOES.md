@@ -618,6 +618,9 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   interface na v2.1.1 abrem na v3.1 e voltam à v2.1.1 sem perda; o `perfil.js` vale nos dois sentidos. Uma chave salva
   nunca muda sem migração, teste e decisão (regra no AGENTS.md).
 - **Consequências:** casos 12f e 12g.
+- **Primeira migração (14aa):** marcação vazia (`""`, "sem tag") de versões anteriores sai na carga e ao abrir um
+  perfil por arquivo. Limpar e Borracha agora apagam a marcação, voltando ao que o perfil diz; a v2.1.1 lê a ausência
+  como "sem marcação", então a volta não perde dado. "Sem tag" nos Detalhes passa a ser "voltar ao perfil".
 
 ## Publicação e processo
 

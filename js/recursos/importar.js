@@ -359,7 +359,7 @@
     S.perfilImportado = S.perfil = novo;
     S.plano = { periodos: {}, novos: [] };
     S.tags = normalizaTags(novo.tags) ?? S.tags;
-    S.marcacoes = novo.marcacoes ?? S.marcacoes;
+    S.marcacoes = novo.marcacoes ? Object.fromEntries(Object.entries(novo.marcacoes).filter(([, v]) => v !== "")) : S.marcacoes;   // 14aa
     if (opcoes.irParaLinhaDoTempo !== false) S.vistaAtual = "timeline";
     try {
       montaModelo();
