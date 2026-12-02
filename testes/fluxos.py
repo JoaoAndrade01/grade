@@ -5197,6 +5197,178 @@ CASOS_E5 = []
 # ==== v3.1 · E6 · arrastar ====
 # Cenários do executor E6 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E6.
 CASOS_E6 = []
+def e6(f): CASOS_E6.append(f); return f
+
+E6_D = {"width": 1700, "height": 900}   # largo: todas as colunas do perfil fictício cabem sem rolar o painel
+# Ponteiro de toque sintético (PointerEvent), igual nos três motores. Depois do pointerdown os eventos saem no cartão de
+# origem, como na captura implícita do toque; se ele sumiu (redesenho), saem no elemento sob o ponto.
+E6_PTR_JS = """([tipo, x, y]) => { const sob = document.elementFromPoint(x, y) || document.body;
+    if (tipo === 'pointerdown') window.__e6origem = sob;
+    const alvo = window.__e6origem && window.__e6origem.isConnected ? window.__e6origem : sob;
+    alvo.dispatchEvent(new PointerEvent(tipo, { bubbles: true, cancelable: true, composed: true, pointerId: 9, pointerType: 'touch', isPrimary: true,
+        button: tipo === 'pointermove' ? -1 : 0, buttons: tipo === 'pointerup' || tipo === 'pointercancel' ? 0 : 1, clientX: x, clientY: y })); }"""
+def e6_ptr(pg, tipo, x, y): pg.evaluate(E6_PTR_JS, [tipo, x, y])
+def e6_touchmove(pg):
+    """Devolve True se o app barra o touchmove (a rolagem pelo dedo) neste instante."""
+    return pg.evaluate("""() => { const ev = new Event('touchmove', { bubbles: true, cancelable: true });
+        document.querySelector('#painel .quadro-item .card').dispatchEvent(ev); return ev.defaultPrevented; }""")
+def e6_card(pg, code): return pg.locator(f'#painel .quadro-item[data-mover="{code}"] .card')
+def e6_onde(pg, code):
+    """Coluna do cartão móvel: "" é a "A alocar"; None se ele não está no quadro."""
+    return pg.evaluate("""(c) => { const e = document.querySelector(`#painel .quadro-item[data-mover="${c}"]`); return e ? e.dataset.de : null; }""", code)
+def e6_centro(loc): c = loc.bounding_box(); return c["x"] + c["width"] / 2, c["y"] + c["height"] / 2
+def e6_topo(pg, nome):
+    """Centro do cabeçalho da coluna `nome`."""
+    return e6_centro(pg.locator("#painel .coluna").filter(has=pg.locator("h2", has_text=re.compile(f"^{re.escape(nome)}$"))).locator(".col-topo"))
+def e6_fantasma(pg): return pg.locator(".arrasto-fantasma")
+def e6_alvos(pg): return pg.evaluate("[...document.querySelectorAll('#painel .coluna.alvo-arrasto')].map((c) => c.querySelector('h2').textContent)")
+def e6_anuncio(pg): return pg.locator("#anuncio").inner_text()
+def e6_arrastando(pg): return pg.evaluate("document.documentElement.classList.contains('arrastando')")
+def e6_pega(pg, code, ms=450):
+    """Mouse: pressiona o cartão e segura até o arraste começar."""
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(ms)
+def e6_leva(pg, nome): x, y = e6_topo(pg, nome); pg.mouse.move(x, y, steps=8)
+def e6_sem_detalhes(pg): pg.wait_for_timeout(120); expect(pg.locator("#detalhes")).to_be_hidden()
+def e6_fim_do_painel(pg):
+    """Rola o painel até a "A alocar" (última coluna) e a página até o alto, sem animação."""
+    pg.evaluate("() => { document.querySelector('#painel').scrollTo({ left: 1e6, behavior: 'instant' }); window.scrollTo({ top: 0, behavior: 'instant' }); }")
+def e6_rolagem(pg): return pg.evaluate("[document.querySelector('#painel').scrollLeft, window.scrollY]")
+def e6_primeira_a_alocar(pg): return pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover")
+
+@e6
+@caso("10r · arrastar com o mouse (PC-26): segurar e arrastar da A alocar para 2027/1 move sem horário; fantasma, realce só na coluna que aceita e anúncios; cursado e atual não aceitam; soltar fora e Esc cancelam; nenhum arraste abre os Detalhes; na Grade segurar continua sendo a Trilha (14z)")
+def t_e6_arrastar_mouse(b):
+    ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e6-mouse")
+    code = e6_primeira_a_alocar(pg); assert code and e6_onde(pg, code) == ""
+    # segurar ~0,3 s: o arraste começa, com fantasma, origem esmaecida e anúncio
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(120)
+    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)                    # ainda é só um clique
+    pg.wait_for_timeout(330)
+    expect(e6_fantasma(pg)).to_be_visible(); assert e6_arrastando(pg)
+    assert pg.locator(f'#painel .quadro-item.arrastando[data-mover="{code}"]').count() == 1
+    assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
+    assert e6_fantasma(pg).get_attribute("aria-hidden") == "true" and pg.locator(f'.card[data-code="{code}"]').count() == 1
+    # cursado, atual e a própria coluna não realçam; o planejado realça e é anunciado; o fantasma segue o ponteiro
+    for nome in ("2025/1", "2026/2", "A alocar"):
+        e6_leva(pg, nome); assert e6_alvos(pg) == [], (nome, e6_alvos(pg))
+    e6_leva(pg, "2027/1"); assert e6_alvos(pg) == ["2027/1"], e6_alvos(pg)
+    assert "2027/1" in e6_anuncio(pg), e6_anuncio(pg)
+    x, y = e6_topo(pg, "2027/1"); f = e6_fantasma(pg).bounding_box()
+    assert f["x"] - 4 <= x <= f["x"] + f["width"] + 4 and f["y"] - 4 <= y <= f["y"] + f["height"] + 4, (x, y, f)
+    foto(pg, "e6-arrastando-mouse")
+    pg.mouse.up()
+    assert e6_onde(pg, code) == "2027/1"; expect(e6_fantasma(pg)).to_have_count(0)
+    assert e6_alvos(pg) == [] and not e6_arrastando(pg) and pg.locator("#painel .quadro-item.arrastando").count() == 0
+    assert {"code": code} in ls(pg, "plano")["periodos"]["2027/1"], ls(pg, "plano")           # sem horário
+    assert f"{code} movida para 2027/1" in e6_anuncio(pg), e6_anuncio(pg)
+    e6_sem_detalhes(pg)
+    # cursado e atual não aceitam: o cartão volta e o anúncio diz por quê
+    for nome in ("2025/1", "2026/2"):
+        e6_pega(pg, code); e6_leva(pg, nome); pg.mouse.up()
+        assert e6_onde(pg, code) == "2027/1", nome
+        assert "não recebe" in e6_anuncio(pg) and nome in e6_anuncio(pg), e6_anuncio(pg)
+        expect(e6_fantasma(pg)).to_have_count(0); e6_sem_detalhes(pg)
+    # soltar fora das colunas cancela
+    e6_pega(pg, code); pg.mouse.move(700, 20, steps=6); assert e6_alvos(pg) == []; pg.mouse.up()
+    assert e6_onde(pg, code) == "2027/1" and "cancelado" in e6_anuncio(pg).lower(), e6_anuncio(pg)
+    expect(e6_fantasma(pg)).to_have_count(0); e6_sem_detalhes(pg)
+    # Esc no meio cancela; soltar depois não move nem abre os Detalhes
+    e6_pega(pg, code); e6_leva(pg, "2027/2"); assert e6_alvos(pg) == ["2027/2"]
+    pg.keyboard.press("Escape")
+    expect(e6_fantasma(pg)).to_have_count(0); assert e6_alvos(pg) == [] and not e6_arrastando(pg)
+    assert "cancelado" in e6_anuncio(pg).lower(), e6_anuncio(pg)
+    pg.mouse.up(); assert e6_onde(pg, code) == "2027/1"; e6_sem_detalhes(pg)
+    # Esc e soltar em cima do próprio cartão: o clique da soltura não abre os Detalhes
+    e6_pega(pg, code); pg.keyboard.press("Escape"); pg.mouse.up(); e6_sem_detalhes(pg)
+    # segurar e soltar sem sair do lugar: não move nem abre os Detalhes; o clique curto seguinte abre
+    e6_pega(pg, code); pg.mouse.up(); assert e6_onde(pg, code) == "2027/1"; e6_sem_detalhes(pg)
+    e6_card(pg, code).click(); expect(pg.locator("#detalhes")).to_be_visible(); pg.keyboard.press("Escape")
+    expect(pg.locator("#detalhes")).to_be_hidden()
+    # entre planejados e de volta à "A alocar"
+    e6_pega(pg, code); e6_leva(pg, "2027/2"); pg.mouse.up(); assert e6_onde(pg, code) == "2027/2"
+    assert {"code": code} not in ls(pg, "plano")["periodos"]["2027/1"]
+    e6_pega(pg, code); e6_leva(pg, "A alocar"); assert e6_alvos(pg) == ["A alocar"]; pg.mouse.up()
+    assert e6_onde(pg, code) == "" and {"code": code} not in ls(pg, "plano")["periodos"]["2027/2"]
+    assert "A alocar" in e6_anuncio(pg), e6_anuncio(pg)
+    # mouse: mover logo depois de pressionar também arrasta (sem esperar os 0,3 s)
+    e6_card(pg, code).hover(); pg.mouse.down(); e6_leva(pg, "2027/1"); expect(e6_fantasma(pg)).to_be_visible()
+    pg.mouse.up(); assert e6_onde(pg, code) == "2027/1"; e6_sem_detalhes(pg)
+    # o botão direito não arrasta
+    e6_card(pg, code).hover(); pg.mouse.down(button="right"); pg.wait_for_timeout(450)
+    expect(e6_fantasma(pg)).to_have_count(0); pg.mouse.up(button="right"); pg.keyboard.press("Escape")
+    # 14z: na aba Grade não há quadro; segurar continua sendo a Trilha
+    pg.click('[data-vista="grade"]'); assert pg.locator("#painel .quadro-item").count() == 0
+    segura_mouse(pg, "MAC128"); assert destaque(pg)["self"] == ["MAC128"]
+    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)
+    pg.mouse.up(); assert destaque(pg) == APAGADO
+    ctx.close()
+
+@e6
+@caso("10s · arrastar com o toque (PC-26): rolar passando por cartões não arrasta nem move; segurar ~0,3 s e mover arrasta, barra a rolagem, rola o painel na borda e move; o clique fantasma não abre os Detalhes; no Chromium, com toque real")
+def t_e6_arrastar_toque(b):
+    ctx, pg = abre(b, vp=C, perfil=PERFIL, extra={"vista": "timeline"}, nome="e6-toque", toque=True)
+    e6_fim_do_painel(pg)
+    code = e6_primeira_a_alocar(pg); card = e6_card(pg, code); x, y = e6_centro(card)
+    assert pg.evaluate("getComputedStyle(document.querySelector('#painel .quadro-item .card')).touchAction") != "none"   # a rolagem continua
+    assert not e6_touchmove(pg)                                                                # parado: o dedo rola a tela
+    # rolar: o dedo anda antes dos ~0,3 s e o arraste nunca começa
+    e6_ptr(pg, "pointerdown", x, y); e6_ptr(pg, "pointermove", x, y - 30); pg.wait_for_timeout(450)
+    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_touchmove(pg)
+    e6_ptr(pg, "pointermove", x - 150, y - 60); e6_ptr(pg, "pointerup", x - 150, y - 60)
+    assert e6_onde(pg, code) == "" and e6_alvos(pg) == []
+    # a tela rolou durante a pressão (ou o navegador tomou o gesto: pointercancel): também não arrasta
+    e6_ptr(pg, "pointerdown", x, y); pg.evaluate("window.scrollBy({ top: 40, behavior: 'instant' })"); pg.wait_for_timeout(450)
+    expect(e6_fantasma(pg)).to_have_count(0); e6_ptr(pg, "pointerup", x, y); e6_fim_do_painel(pg)
+    e6_ptr(pg, "pointerdown", x, y); e6_ptr(pg, "pointercancel", x, y); pg.wait_for_timeout(450)
+    expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""
+    # segurar parado ~0,3 s: o arraste começa e a rolagem pelo dedo fica barrada
+    e6_ptr(pg, "pointerdown", x, y); assert not e6_touchmove(pg); pg.wait_for_timeout(450)
+    expect(e6_fantasma(pg)).to_be_visible(); assert e6_touchmove(pg) and e6_arrastando(pg)
+    assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
+    tx, ty = e6_topo(pg, "2027/2"); e6_ptr(pg, "pointermove", tx, ty); assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
+    foto(pg, "e6-arrastando-toque-390")
+    # na borda esquerda o painel rola sozinho e traz 2027/1
+    sl = e6_rolagem(pg)[0]; e6_ptr(pg, "pointermove", 6, ty)
+    pg.wait_for_function("s => document.querySelector('#painel').scrollLeft < s - 100", arg=sl, timeout=5000)
+    e6_ptr(pg, "pointermove", 195, ty); tx, ty = e6_topo(pg, "2027/1")
+    assert 48 < tx < 342, tx
+    e6_ptr(pg, "pointermove", tx, ty); assert e6_alvos(pg) == ["2027/1"], e6_alvos(pg)
+    e6_ptr(pg, "pointerup", tx, ty)
+    assert e6_onde(pg, code) == "2027/1"; expect(e6_fantasma(pg)).to_have_count(0); assert not e6_touchmove(pg)
+    assert f"{code} movida para 2027/1" in e6_anuncio(pg), e6_anuncio(pg)
+    e6_card(pg, code).evaluate("e => e.click()"); e6_sem_detalhes(pg)                           # o clique fantasma é consumido
+    e6_card(pg, code).tap(); expect(pg.locator("#detalhes")).to_be_visible()                    # o toque curto seguinte abre
+    ctx.close()
+    if b.browser_type.name != "chromium": return
+    # Chromium: toque real (CDP), com a rolagem e o pointercancel do próprio navegador
+    ctx, pg = abre(b, vp=C, perfil=PERFIL, extra={"vista": "timeline"}, nome="e6-toque-real", toque=True)
+    cdp = ctx.new_cdp_session(pg)
+    def dedo(tipo, px=0, py=0):
+        cdp.send("Input.dispatchTouchEvent", {"type": tipo, "touchPoints": [] if tipo == "touchEnd" else [{"x": round(px), "y": round(py)}]})
+    def desliza(x0, y0, x1, y1, n=8):
+        for i in range(1, n + 1): dedo("touchMove", x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)
+    e6_fim_do_painel(pg)
+    code = e6_primeira_a_alocar(pg); card = e6_card(pg, code); x, y = e6_centro(card)
+    # rolar passando pelo cartão: a página rola, nada arrasta nem move
+    dedo("touchStart", x, y); desliza(x, y, x, y - 220); dedo("touchEnd"); pg.wait_for_timeout(500)
+    assert e6_rolagem(pg)[1] > 50, e6_rolagem(pg)
+    expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""; e6_sem_detalhes(pg)
+    pg.wait_for_timeout(600); e6_fim_do_painel(pg)
+    # segurar e mover: arrasta, a tela não rola, soltar move e não abre os Detalhes
+    x, y = e6_centro(card); antes = e6_rolagem(pg)
+    dedo("touchStart", x, y); pg.wait_for_timeout(450); expect(e6_fantasma(pg)).to_be_visible()
+    tx, ty = e6_topo(pg, "2027/2"); desliza(x, y, tx, ty)
+    assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
+    assert e6_rolagem(pg) == antes, (antes, e6_rolagem(pg))
+    dedo("touchEnd")
+    assert e6_onde(pg, code) == "2027/2"; expect(e6_fantasma(pg)).to_have_count(0)
+    pg.wait_for_timeout(500); expect(pg.locator("#detalhes")).to_be_hidden()
+    # segurar e soltar sem mover: não move nem abre os Detalhes; o toque curto abre
+    x, y = e6_centro(e6_card(pg, code))
+    dedo("touchStart", x, y); pg.wait_for_timeout(450); dedo("touchEnd"); pg.wait_for_timeout(500)
+    assert e6_onde(pg, code) == "2027/2"; expect(pg.locator("#detalhes")).to_be_hidden()
+    dedo("touchStart", x, y); dedo("touchEnd"); expect(pg.locator("#detalhes")).to_be_visible()
+    ctx.close()
 # ==== fim E6 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6
