@@ -5331,6 +5331,8 @@ def t_e4_sem_horario(b):
     assert e4_avisos(cartao_na_coluna(pg, "2025/1", "COS110")) == []                                  # cursado não avisa
     ref = e4_ref(pg, "2027/1", "MAC238")
     expect(ref).to_be_visible(); expect(ref).to_have_text("usar horário de referência")
+    assert ref.get_attribute("title") == nota                                    # a nota de estimativa já vem com a oferta
+    assert pg.locator('#painel .coluna[data-destino="2027/1"] .nota-estimativa').count() == 0          # na coluna, só com horário da referência gravado
     expect(e4_ref(pg, "2027/1", "FIM240")).to_have_count(0)                     # a referência só lista FIM240 em /2: sem botão
     assert pg.locator("#painel .card [data-quadro-acao]").count() == 0          # botão nunca dentro do cartão
     # período atual: avisa e oferece a referência, mas não move
@@ -5368,8 +5370,10 @@ def t_e4_choques(b):
         assert e4_avisos(card) == textos, (code, e4_avisos(card))
         for texto in textos: expect(card).to_have_accessible_name(re.compile(re.escape(texto)))
         assert (card.locator(".aviso").count() == 1) == any("choque" in t for t in textos), code      # o "!" marca só quem choca
-    assert "choque com COS351" in e4_card(pg, "EEL871").get_attribute("title")
-    assert pg.locator('#painel .coluna[data-destino="2027/1"] .nota-estimativa').inner_text() == nota_ra20(pg)   # há horário da referência na conta
+    titulo = lambda code: e4_card(pg, code).get_attribute("title")
+    assert "choque com COS351" in titulo("EEL871") and "referência" not in titulo("EEL871"), titulo("EEL871")
+    assert "possível choque com COS351 (pelo horário de referência, que é estimativa)" in titulo("EEL878"), titulo("EEL878")   # RA-20: estimativa dita como tal
+    assert e4_ref(pg, "2027/1", "EEL878").get_attribute("title") == nota_ra20(pg)
     foto(pg, "e4-10m-choques")
     ctx.close()
     # 320 px: avisos e botões quebram a linha dentro da coluna

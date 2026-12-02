@@ -125,19 +125,20 @@
   }
   /**
    * Avisos de horário de um cartão. `sub`: o texto visível, que entra no nome acessível (cada aviso é um bloco, depois
-   * das outras linhas); os choques vão também para `aviso` (o "!" e o título). `extra`: o botão "usar horário de
-   * referência", quando a referência lista turma naquele semestre.
+   * das outras linhas); os choques vão também para `aviso` (o "!" e o título, que diz quando a conta usa a referência).
+   * `extra`: o botão "usar horário de referência", quando a referência lista turma naquele semestre; a nota de
+   * estimativa (RA-20) fica no título dele e, depois de gravado o horário, na coluna.
    */
   function horarioNoCartao({ it, bloco, decl }, p, hor, aviso, marcas) {
     if (!hor || bloco != null || decl || it.status === "reprovado") return { sub: "", extra: "" };
-    const choques = textosDeChoque(it.code, hor), daRef = hor.ref.has(it.code);
-    aviso.push(...choques);
-    if (daRef || hor.igual.has(it.code)) marcas.temRef = true;   // horário da referência em uso: a coluna leva a nota (RA-20)
+    const choques = textosDeChoque(it.code, hor);
+    aviso.push(...choques.map((t) => (t.startsWith("possível") ? `${t} (pelo horário de referência, que é estimativa)` : t)));
+    if (hor.igual.has(it.code)) marcas.temRef = true;
     return {
       sub: (hor.sem.has(it.code) ? `<span class="aviso-horario">sem horário</span>` : "")
         + choques.map((t) => `<span class="aviso-horario aviso-choque">${esc(t)}</span>`).join(""),
-      extra: daRef ? botaoQuadro("ref", "usar horário de referência", `usar horário de referência (${it.code})`,
-        ` data-ref="${esc(it.code)}" data-alvo="${esc(it.alvo)}" data-no="${esc(p.nome)}"`) : "",
+      extra: hor.ref.has(it.code) ? botaoQuadro("ref", "usar horário de referência", `usar horário de referência (${it.code})`,
+        ` data-ref="${esc(it.code)}" data-alvo="${esc(it.alvo)}" data-no="${esc(p.nome)}" title="${esc(notaRA20())}"`) : "",
     };
   }
 
