@@ -5561,6 +5561,7 @@ def e7_abre(b, endereco, nome, dados=None):
 
 
 def e7_cria_perfil_e_plano(pg):
+    pg.click("#btn-tema")  # No Clássico, o atalho está sempre disponível.
     alterna_modo(pg)
     pg.click("#btn-perfil")
     pg.fill("#perfil-nome", "Perfil fictício E7")
@@ -5588,7 +5589,6 @@ def e7_cria_tags_e_preferencias(pg):
     e2_pinta(pg, tag["id"], "COS242")
     e2_pinta(pg, "", "MAC248")
     pg.click("#cadeado")
-    pg.click("#btn-tema")
     pg.click('[data-vista="cronograma"]')
 
 
@@ -5609,8 +5609,8 @@ def e7_confere_estado(pg):
 def e7_confere_chaves(antes, depois):
     antes = {k: json.loads(v) for k, v in antes.items()}
     depois = {k: json.loads(v) for k, v in depois.items()}
-    diferentes = {k: (antes.get(k), depois.get(k))
-                  for k in antes.keys() | depois.keys() if antes.get(k) != depois.get(k)}
+    assert antes.keys() == depois.keys(), antes.keys() ^ depois.keys()
+    diferentes = {k: (antes[k], depois[k]) for k in antes if antes[k] != depois[k]}
     assert not diferentes, diferentes
 
 
@@ -5629,15 +5629,15 @@ def t_e7_armazenamento(b):
         ctx.close()
 
         ctx, pg = e7_abre(b, URL, "e7-armazenamento-atual", dados)
-        e7_confere_estado(pg)
-        migrados = snapshot(pg)
         del marcacoes["MAC248"]  # PC-27: a marcação vazia sai na carga.
+        migrados = snapshot(pg)
         e7_confere_chaves({**dados, CHAVE + "marcacoes": json.dumps(marcacoes)}, migrados)
+        e7_confere_estado(pg)
         ctx.close()
 
         ctx, pg = e7_abre(b, antigo, "e7-armazenamento-volta", migrados)
-        e7_confere_estado(pg)
         e7_confere_chaves(migrados, snapshot(pg))
+        e7_confere_estado(pg)
         ctx.close()
 
 
