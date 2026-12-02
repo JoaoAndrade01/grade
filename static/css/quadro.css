@@ -1,6 +1,25 @@
 /* Quadro de planejamento na Linha do tempo (PC-24 a PC-26): menu "Mover para…", item móvel e avisos de horário.
-   Dono na v3.1: executor E4. A F0 só deixa o menu usável. */
-.quadro-item { display: flex; flex-direction: column; min-width: 0; }
+   Dono na v3.1: executor E4. */
+
+/* Item do quadro: o cartão em cima e os botões embaixo (irmãos do cartão), quebrando a linha dentro da coluna, inclusive
+   a 320 px. `.quadro-item` move; `.quadro-fixo` só acompanha um botão (atual e cartão genérico da "A alocar"). */
+.quadro-item, .quadro-fixo { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.quadro-item > .card, .quadro-fixo > .card { flex: 1 0 100%; min-width: 0; }
+.quadro-btn { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: left; line-height: 1.25; background: var(--surface); }
+.quadro-btn:hover { background: var(--surface-2); }
+.quadro-btn:focus-visible, #quadro-novo-periodo:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+
+/* Avisos de horário no cartão (PC-25): "sem horário", "choque com X" e "possível choque com X". Texto, não só cor. */
+.card .sub .aviso-horario { display: block; margin-top: 2px; color: var(--dep-txt); font-weight: 600; }
+/* Planejada sem período (PC-24): etiqueta de marcação sua, no mesmo desenho da etiqueta de transferida. */
+.card .sub .etq-sem-periodo { display: inline-block; padding: 0 5px; border-radius: 6px; border: 1px solid var(--borda-forte);
+  color: var(--text); background: var(--surface); font-size: 10.5px; }
+
+/* "+ Período" no fim do quadro (caso 10o): não é coluna e não recebe arraste. */
+.quadro-novo { flex: 0 0 auto; align-self: flex-start; padding: 8px 0; }
+.quadro-novo .btn { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.coluna h2:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; border-radius: 4px; }
+
 .menu-mover { position: absolute; z-index: 60; display: flex; flex-direction: column; min-width: 180px; max-width: calc(100vw - 16px);
   padding: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--borda-forte); border-radius: var(--radius); box-shadow: var(--shadow); }
 .menu-mover-item { text-align: left; padding: 8px 10px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }

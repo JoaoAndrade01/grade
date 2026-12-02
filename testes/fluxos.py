@@ -5340,6 +5340,285 @@ CASOS_E3 = []
 # ==== v3.1 · E4 · quadro: Linha do tempo e Detalhes ====
 # Cenários do executor E4 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E4.
 CASOS_E4 = []
+def e4(f): CASOS_E4.append(f); return f
+
+E4_D = {"width": 1700, "height": 900}   # largo: todas as colunas cabem sem rolar o painel
+E4_BASE = [{"nome": "2025/1", "disciplinas": ["COS110"]}, {"nome": "2026/2", "atual": True, "disciplinas": ["MAC128"]}]
+def e4_perfil(*planejados):
+    """Um cursado, o atual e os períodos planejados dados como (nome, disciplinas)."""
+    return {"nome": "Ana", "curso": 1, "periodos": E4_BASE + [{"nome": n, "planejado": True, "disciplinas": d} for n, d in planejados]}
+def e4_item(pg, code): return pg.locator(f'#painel .quadro-item[data-mover="{code}"]')
+def e4_card(pg, code): return e4_item(pg, code).locator(".card")
+def e4_mover(pg, code): return e4_item(pg, code).locator('> button[data-quadro-acao="mover"]')
+def e4_ref(pg, periodo, code): return pg.locator(f'#painel button[data-quadro-acao="ref"][data-no="{periodo}"][data-ref="{code}"]')
+def e4_onde(pg, code):
+    """Coluna do cartão móvel: "" é a "A alocar"; None se ele não está no quadro."""
+    return pg.evaluate("""(c) => { const e = document.querySelector(`#painel .quadro-item[data-mover="${c}"]`); return e ? e.dataset.de : null; }""", code)
+def e4_menu(pg): return pg.locator(".menu-mover")
+def e4_destinos(pg): return pg.locator(".menu-mover [role=menuitem]").all_inner_texts()
+def e4_escolhe(pg, rotulo): pg.locator(".menu-mover [role=menuitem]", has_text=re.compile(f"^{re.escape(rotulo)}$")).click()
+def e4_foco(pg):
+    """Onde está o foco: 'mover', 'ref', 'mover-det', 'card:<código>', 'menu:<destino>' ou a etiqueta do elemento."""
+    return pg.evaluate("""() => { const a = document.activeElement; if (!a) return null;
+        if (a.dataset.quadroAcao) return a.dataset.quadroAcao;
+        if (a.dataset.moverDet != null) return 'mover-det';
+        if (a.classList.contains('card')) return 'card:' + a.dataset.code;
+        if (a.classList.contains('menu-mover-item')) return 'menu:' + a.textContent;
+        return a.tagName + ':' + a.textContent.trim().slice(0, 40); }""")
+def e4_avisos(card): return card.locator(".aviso-horario").all_inner_texts()
+def e4_planejada_cr(pg):
+    """Créditos do trecho "Planejada" da barra geral."""
+    return int(re.match(r"Planejada: (\d+) cr", pg.locator("#barra-geral .bg-barra .seg-plan").get_attribute("title")).group(1))
+def e4_creditos(pg, *codes): return pg.evaluate("(cs) => window.courses[1].filter((c) => cs.includes(c.code)).reduce((a, c) => a + c.credits, 0)", list(codes))
+def e4_no_plano(pg, periodo): return ls(pg, "plano")["periodos"].get(periodo, [])
+
+@e4
+@caso("10j · planejada sem período (PC-24): a pintada como Planejada que não está em período fica na A alocar com 'planejada sem período ✎' e 'Mover para…'; a barra continua somando em Planejada; ao entrar num período a etiqueta some")
+def t_e4_planejada_sem_periodo(b):
+    perfil = e4_perfil(("2027/1", ["MAC238"]))
+    ctx, pg = abre(b, vp=E4_D, perfil=perfil, extra={"vista": "timeline", "marcacoes": {"EEL878": "planejada", "MAC238": "planejada"}}, nome="e4-10j")
+    item = pg.locator('#painel .col-alocar .quadro-item[data-mover="EEL878"]')
+    expect(item).to_have_count(1); assert item.get_attribute("data-de") == ""
+    assert pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover") == "EEL878"   # no alto da coluna, antes das pendentes
+    card = item.locator(".card")
+    expect(card).to_have_class(re.compile(r"\bs-planejado\b"))
+    assert card.locator(".sub").inner_text().strip() == "planejada sem período ✎", card.locator(".sub").inner_text()
+    expect(card).to_have_accessible_name(re.compile(r"Planejada · marcação.*planejada sem período"))     # marcação sua, nunca dado oficial
+    expect(e4_mover(pg, "EEL878")).to_be_visible(); expect(e4_mover(pg, "EEL878")).to_have_text("Mover para…")
+    assert e4_onde(pg, "MAC238") == "2027/1"                                    # a pintada que já tem período não repete na A alocar
+    assert pg.locator('#painel .col-alocar [data-code="MAC238"]').count() == 0
+    n = pg.locator("#painel .col-alocar .quadro-item").count()
+    expect(pg.locator("#painel .col-alocar .col-topo .chip")).to_have_text(f"{n} disciplinas")
+    cr = e4_creditos(pg, "EEL878", "MAC238")
+    assert e4_planejada_cr(pg) == cr, (e4_planejada_cr(pg), cr)                 # a barra soma as duas em "Planejada"
+    foto(pg, "e4-10j-planejada-sem-periodo")
+    # entra num período: a etiqueta some e a barra não muda; de volta à A alocar, a etiqueta volta
+    e4_mover(pg, "EEL878").click(); e4_escolhe(pg, "2027/1")
+    assert e4_onde(pg, "EEL878") == "2027/1" and "sem período" not in e4_card(pg, "EEL878").inner_text()
+    assert e4_planejada_cr(pg) == cr
+    e4_mover(pg, "EEL878").click(); e4_escolhe(pg, "A alocar")
+    assert e4_onde(pg, "EEL878") == "" and "planejada sem período ✎" in e4_card(pg, "EEL878").inner_text()
+    assert ls(pg, "marcacoes") == {"EEL878": "planejada", "MAC238": "planejada"}                      # mover não mexe na marcação
+    ctx.close()
+
+@e4
+@caso("10l · sem horário (PC-25): cartões do atual e dos planejados avisam 'sem horário' no texto e no nome acessível; com turma na referência daquele semestre, 'usar horário de referência' grava o horário, mostra a nota de estimativa e o aviso some; cursado não avisa")
+def t_e4_sem_horario(b):
+    perfil = e4_perfil(("2027/1", ["MAC238", "FIM240", {"code": "IQG112", "horarios": ["seg 08-10"]}]))
+    ctx, pg = abre(b, vp=E4_D, perfil=perfil, extra={"vista": "timeline"}, nome="e4-10l")
+    nota = nota_ra20(pg)
+    assert pg.evaluate("() => [window.horarios[1].impar.MAC238, window.horarios[1].impar.FIM240 || null]") == [["ter 10-12", "qui 10-12"], None]
+    mac, fim = e4_card(pg, "MAC238"), e4_card(pg, "FIM240")
+    assert e4_avisos(mac) == ["sem horário"] and e4_avisos(fim) == ["sem horário"], (e4_avisos(mac), e4_avisos(fim))
+    expect(mac).to_have_accessible_name(re.compile("sem horário")); expect(fim).to_have_accessible_name(re.compile("sem horário"))
+    assert e4_avisos(e4_card(pg, "IQG112")) == []                                                      # com horário gravado, sem aviso
+    assert e4_avisos(cartao_na_coluna(pg, "2025/1", "COS110")) == []                                  # cursado não avisa
+    ref = e4_ref(pg, "2027/1", "MAC238")
+    expect(ref).to_be_visible(); expect(ref).to_have_text("usar horário de referência")
+    assert ref.get_attribute("title") == nota                                    # a nota de estimativa já vem com a oferta
+    assert pg.locator('#painel .coluna[data-destino="2027/1"] .nota-estimativa').count() == 0          # na coluna, só com horário da referência gravado
+    expect(e4_ref(pg, "2027/1", "FIM240")).to_have_count(0)                     # a referência só lista FIM240 em /2: sem botão
+    assert pg.locator("#painel .card [data-quadro-acao]").count() == 0          # botão nunca dentro do cartão
+    # período atual: avisa e oferece a referência, mas não move
+    atual = cartao_na_coluna(pg, "2026/2", "MAC128")
+    assert e4_avisos(atual) == ["sem horário"]; expect(e4_ref(pg, "2026/2", "MAC128")).to_be_visible()
+    assert pg.locator('#painel .col-atual [data-quadro-acao="mover"]').count() == 0
+    foto(pg, "e4-10l-sem-horario")
+    # pelo teclado: grava o horário da referência, com a nota de estimativa; o aviso e o botão somem; o foco vai ao cartão
+    ref.focus(); pg.keyboard.press("Enter")
+    assert {"code": "MAC238", "horarios": ["ter 10-12", "qui 10-12"]} in e4_no_plano(pg, "2027/1"), ls(pg, "plano")
+    assert e4_avisos(e4_card(pg, "MAC238")) == []; expect(e4_ref(pg, "2027/1", "MAC238")).to_have_count(0)
+    assert pg.locator('#painel .coluna[data-destino="2027/1"] .nota-estimativa').inner_text() == nota
+    assert e4_foco(pg) == "card:MAC238", e4_foco(pg)
+    assert "referência" in pg.locator("#anuncio").inner_text() and "MAC238" in pg.locator("#anuncio").inner_text()
+    e4_ref(pg, "2026/2", "MAC128").click()
+    assert {"code": "MAC128", "horarios": ["qua 13-15", "sex 13-15"]} in e4_no_plano(pg, "2026/2"), ls(pg, "plano")
+    assert e4_avisos(cartao_na_coluna(pg, "2026/2", "MAC128")) == []
+    assert nota in pg.locator("#painel .col-atual .nota-estimativa").all_inner_texts()
+    # é a mesma gravação do Cronograma
+    completo(pg, "cronograma"); pg.click('[data-cperiodo="2027/1"]')
+    assert "igual ao horário de referência" in pg.locator('.crono-item:has([data-csel="MAC238"])').inner_text()
+    ctx.close()
+
+E4_CHOQUES = e4_perfil(("2027/1", [{"code": "EEL871", "horarios": ["seg 08-10"]}, {"code": "COS351", "horarios": ["seg 09-11"]}, "EEL878",
+                                   {"code": "IQG112", "horarios": ["qua 13-17"]}]))
+@e4
+@caso("10m · choques (PC-25): 'choque com X' nas duas de horários gravados sobrepostos; 'possível choque com X' quando um dos horários vem só da referência; o aviso entra no nome acessível; a 320 px nada estoura a coluna")
+def t_e4_choques(b):
+    ctx, pg = abre(b, vp=E4_D, perfil=E4_CHOQUES, extra={"vista": "timeline"}, nome="e4-10m")
+    assert pg.evaluate("() => window.horarios[1].impar.EEL878") == ["seg 10-12", "qua 10-12"]         # sobrepõe COS351 (seg 10h), não EEL871
+    esperado = {"EEL871": ["choque com COS351"], "COS351": ["choque com EEL871", "possível choque com EEL878"],
+                "EEL878": ["sem horário", "possível choque com COS351"], "IQG112": []}
+    for code, textos in esperado.items():
+        card = e4_card(pg, code)
+        assert e4_avisos(card) == textos, (code, e4_avisos(card))
+        for texto in textos: expect(card).to_have_accessible_name(re.compile(re.escape(texto)))
+        assert (card.locator(".aviso").count() == 1) == any("choque" in t for t in textos), code      # o "!" marca só quem choca
+    titulo = lambda code: e4_card(pg, code).get_attribute("title")
+    assert "choque com COS351" in titulo("EEL871") and "referência" not in titulo("EEL871"), titulo("EEL871")
+    assert "possível choque com COS351 (pelo horário de referência, que é estimativa)" in titulo("EEL878"), titulo("EEL878")   # RA-20: estimativa dita como tal
+    assert e4_ref(pg, "2027/1", "EEL878").get_attribute("title") == nota_ra20(pg)
+    foto(pg, "e4-10m-choques")
+    ctx.close()
+    # 320 px: avisos e botões quebram a linha dentro da coluna
+    ctx, pg = abre(b, vp={"width": 320, "height": 700}, perfil=E4_CHOQUES, extra={"vista": "timeline"}, nome="e4-10m-320", toque=True)
+    pg.locator('#painel .coluna[data-destino="2027/1"]').scroll_into_view_if_needed()
+    medida = pg.evaluate("""() => { const col = document.querySelector('#painel .coluna[data-destino="2027/1"]'), r = col.getBoundingClientRect();
+        const dentro = [...col.querySelectorAll('.quadro-item, .quadro-item > *, .aviso-horario')].every((e) => { const x = e.getBoundingClientRect(); return x.left >= r.left - .5 && x.right <= r.right + .5; });
+        const botoes = [...col.querySelectorAll('.quadro-item > button:not(.card)')].map((e) => e.getBoundingClientRect()).map((x) => [Math.round(x.width), Math.round(x.height)]);
+        return { dentro, botoes, coluna: [col.scrollWidth, col.clientWidth], pagina: [document.documentElement.scrollWidth, window.innerWidth] }; }""")
+    assert medida["dentro"] and medida["coluna"][0] <= medida["coluna"][1] and medida["pagina"][0] <= medida["pagina"][1], medida
+    assert len(medida["botoes"]) == 5 and all(w >= 24 and h >= 24 for w, h in medida["botoes"]), medida     # 4 "Mover para…" e 1 referência, alvos ≥ 24 px
+    assert e4_avisos(e4_card(pg, "EEL878")) == esperado["EEL878"]
+    foto(pg, "e4-10m-choques-320")
+    ctx.close()
+
+@e4
+@caso("10n · Mover para… (PC-26): pelo teclado, a pendente vai da A alocar a 2027/1 (sem horário), a 2027/2 e de volta; o menu só lista planejados, A alocar e Novo período; o foco volta ao cartão e Esc devolve ao botão; barra e previsão acompanham; atual e cursados não têm o botão")
+def t_e4_mover_para(b):
+    ctx, pg = abre(b, vp=E4_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e4-10n")
+    # todo cartão móvel tem um "Mover para…" irmão do cartão; atual, cursados e pedidos não têm
+    itens = pg.locator("#painel .quadro-item").count()
+    assert itens > 0 and pg.locator('#painel .quadro-item > button[data-quadro-acao="mover"]').count() == itens
+    assert pg.locator('#painel [data-quadro-acao="mover"]').count() == itens and pg.locator("#painel .card [data-quadro-acao]").count() == 0
+    assert pg.locator('#painel .coluna:not([data-destino]) [data-quadro-acao="mover"]').count() == 0
+    assert pg.locator("#painel .col-atual .card").count() > 0 and pg.locator("#painel .col-cursado .card").count() > 0
+    code = pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover"); cr = e4_creditos(pg, code)
+    expect(e4_mover(pg, code)).to_have_accessible_name(re.compile(rf"^Mover para….*{code}"))
+    plan0, falta0 = e4_planejada_cr(pg), motivacao(pg)["previsao"]["cr"]
+    # A alocar → 2027/1: Enter no botão abre o menu com o foco no primeiro destino
+    e4_mover(pg, code).focus(); pg.keyboard.press("Enter")
+    expect(e4_menu(pg)).to_be_visible(); expect(e4_menu(pg)).to_have_attribute("role", "menu")
+    assert e4_destinos(pg) == ["2027/1", "2027/2", "Novo período…"], e4_destinos(pg)        # atual e cursados não são destino
+    assert e4_foco(pg) == "menu:2027/1", e4_foco(pg)
+    foto(pg, "e4-10n-menu-mover")
+    pg.keyboard.press("Enter")
+    expect(e4_menu(pg)).to_have_count(0)
+    assert e4_onde(pg, code) == "2027/1" and {"code": code} in e4_no_plano(pg, "2027/1"), ls(pg, "plano")   # sem horário
+    assert "sem horário" in e4_avisos(e4_card(pg, code))
+    assert e4_foco(pg) == f"card:{code}", e4_foco(pg)                                        # o foco volta ao cartão movido
+    assert e4_planejada_cr(pg) == plan0 + cr and motivacao(pg)["previsao"]["cr"] == falta0 - cr, (e4_planejada_cr(pg), motivacao(pg)["previsao"])
+    expect(pg.locator("#detalhes")).to_be_hidden()
+    # 2027/1 → 2027/2: Tab chega ao botão do mesmo cartão; a origem aparece marcada e desabilitada
+    for _ in range(2):
+        pg.keyboard.press("Tab")
+        if e4_foco(pg) == "mover": break
+    assert e4_foco(pg) == "mover" and pg.evaluate("document.activeElement.parentElement.dataset.mover") == code, e4_foco(pg)
+    pg.keyboard.press("Enter")
+    assert e4_destinos(pg) == ["2027/1 · aqui", "2027/2", "A alocar", "Novo período…"], e4_destinos(pg)
+    assert pg.locator(".menu-mover [role=menuitem]").first.is_disabled() and e4_foco(pg) == "menu:2027/2", e4_foco(pg)
+    pg.keyboard.press("Enter")
+    assert e4_onde(pg, code) == "2027/2" and {"code": code} in e4_no_plano(pg, "2027/2") and {"code": code} not in e4_no_plano(pg, "2027/1")
+    assert e4_foco(pg) == f"card:{code}" and e4_planejada_cr(pg) == plan0 + cr
+    # 2027/2 → A alocar: seta para baixo até "A alocar"
+    e4_mover(pg, code).focus(); pg.keyboard.press("Enter")
+    assert e4_foco(pg) == "menu:2027/1"; pg.keyboard.press("ArrowDown"); assert e4_foco(pg) == "menu:A alocar", e4_foco(pg)
+    pg.keyboard.press("Enter")
+    assert e4_onde(pg, code) == "" and {"code": code} not in e4_no_plano(pg, "2027/2") and e4_foco(pg) == f"card:{code}"
+    assert e4_planejada_cr(pg) == plan0 and motivacao(pg)["previsao"]["cr"] == falta0
+    assert "de volta à A alocar" in pg.locator("#anuncio").inner_text()
+    # Esc fecha o menu, devolve o foco ao botão e não move nem abre os Detalhes
+    e4_mover(pg, code).focus(); pg.keyboard.press("Enter"); expect(e4_menu(pg)).to_be_visible()
+    pg.keyboard.press("Escape")
+    expect(e4_menu(pg)).to_have_count(0); assert e4_foco(pg) == "mover" and e4_onde(pg, code) == ""
+    expect(pg.locator("#detalhes")).to_be_hidden()
+    # com o mouse: o botão não abre os Detalhes nem começa arraste; o clique no destino move
+    e4_mover(pg, code).click(); expect(pg.locator("#detalhes")).to_be_hidden(); e4_escolhe(pg, "2027/2")
+    assert e4_onde(pg, code) == "2027/2"
+    ctx.close()
+
+@e4
+@caso("10o · novo período (PC-26): '+ Período' no fim do quadro abre a janela do 10f com o semestre seguinte e cria a coluna; 'Novo período…' no menu de um cartão cria o período e leva a disciplina; cancelar não muda nada")
+def t_e4_novo_periodo(b):
+    ctx, pg = abre(b, vp=E4_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e4-10o")
+    btn = pg.locator("#painel #quadro-novo-periodo")
+    expect(btn).to_be_visible(); expect(btn).to_have_accessible_name(re.compile("período", re.I))
+    assert pg.evaluate("document.querySelector('#painel').lastElementChild.contains(document.querySelector('#quadro-novo-periodo'))")   # no fim do quadro
+    assert pg.evaluate("!document.querySelector('#quadro-novo-periodo').closest('.coluna')")           # não é coluna: não recebe arraste
+    dlg = pg.locator("#dlg-periodo")
+    # cancelar: nada muda e o foco volta ao botão
+    btn.focus(); pg.keyboard.press("Enter")
+    expect(dlg).to_be_visible(); expect(pg.locator("#periodo-nome")).to_have_value("2028/1")           # o semestre seguinte ao último
+    pg.keyboard.press("Escape"); expect(dlg).to_be_hidden()
+    assert pg.locator('#painel .coluna[data-destino="2028/1"]').count() == 0
+    pg.wait_for_function("document.activeElement && document.activeElement.id === 'quadro-novo-periodo'", timeout=3000)
+    # criar: a coluna nova aparece, recebe disciplinas e fica com o foco no título
+    btn.click(); expect(dlg).to_be_visible(); pg.press("#periodo-nome", "Enter"); expect(dlg).to_be_hidden()
+    expect(pg.locator('#painel .coluna[data-destino="2028/1"]')).to_have_count(1)
+    assert e4_no_plano(pg, "2028/1") == [] and {"nome": "2028/1", "planejado": True} in ls(pg, "plano")["novos"], ls(pg, "plano")
+    pg.wait_for_function("document.activeElement && document.activeElement.matches('#painel .coluna[data-destino=\"2028/1\"] h2')", timeout=3000)
+    expect(pg.locator("#painel #quadro-novo-periodo")).to_be_visible()
+    # "Novo período…" no menu de um cartão: a disciplina entra no período criado
+    code = pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover")
+    e4_mover(pg, code).click(); assert e4_destinos(pg)[-1] == "Novo período…"; e4_escolhe(pg, "Novo período…")
+    expect(dlg).to_be_visible(); expect(pg.locator("#periodo-nome")).to_have_value("2028/2")
+    pg.press("#periodo-nome", "Enter"); expect(dlg).to_be_hidden()
+    assert e4_onde(pg, code) == "2028/2" and e4_no_plano(pg, "2028/2") == [{"code": code}], ls(pg, "plano")
+    pg.wait_for_function("(c) => document.activeElement && document.activeElement.matches(`.quadro-item[data-mover=\"${c}\"] .card`)", arg=code, timeout=3000)
+    # cancelar a janela aberta pelo menu: a disciplina fica onde estava e nenhum período é criado
+    e4_mover(pg, code).click(); e4_escolhe(pg, "Novo período…"); expect(dlg).to_be_visible()
+    pg.click("#periodo-cancelar"); expect(dlg).to_be_hidden()
+    assert e4_onde(pg, code) == "2028/2" and pg.locator('#painel .coluna[data-destino="2029/1"]').count() == 0
+    ctx.close()
+
+@e4
+@caso("10p (quadro) · escolher optativa (PC-26): o cartão genérico de um grupo com catálogo, na A alocar, tem 'Escolher optativa…', que abre a aba Optativas no grupo do cartão; grupo sem catálogo não tem o botão")
+def t_e4_escolher_optativa(b):
+    ctx, pg = abre(b, vp=E4_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e4-10p")
+    fixo = pg.locator("#painel .col-alocar .quadro-fixo").filter(has=pg.locator(".card.resumo.cat-2"))
+    expect(fixo).to_have_count(1); assert "sem período" in fixo.locator(".card").inner_text()
+    btn = fixo.locator('> button[data-quadro-acao="optativa"]')
+    expect(btn).to_have_text("Escolher optativa…"); assert btn.get_attribute("data-grupo") == "2"
+    grupos = pg.locator('#painel .col-alocar [data-quadro-acao="optativa"]').evaluate_all("(bs) => bs.map((x) => x.dataset.grupo)")
+    assert "2" in grupos and "3" not in grupos, grupos                           # livre escolha não tem catálogo
+    assert pg.locator('#painel .col-alocar .quadro-fixo [data-quadro-acao="mover"]').count() == 0      # o genérico não move
+    assert pg.locator("#painel .card [data-quadro-acao]").count() == 0
+    btn.focus(); pg.keyboard.press("Enter")
+    expect(pg.locator("#aba-optativas")).to_have_attribute("aria-selected", "true")
+    expect(pg.locator('[data-fgrupo="2"]')).to_have_attribute("aria-pressed", "true")
+    assert ls(pg, "filtros")["grupo"] == "2" and pg.evaluate("location.hash") == "#/optativas", (ls(pg, "filtros"), pg.evaluate("location.hash"))
+    ctx.close()
+
+@e4
+@caso("10q (Detalhes) · Mover para… (PC-26): nos Detalhes da planejada em 2027/1, 'Mover para…' → 2027/2 tira de um e põe no outro, sem horário; o painel continua aberto, atualizado e com o foco no botão; a pendente parte da A alocar; cursada e em curso não têm o botão; vale na folha do celular")
+def t_e4_mover_detalhes(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade"}, nome="e4-10q")
+    det = pg.locator("#detalhes"); mover = det.locator("button[data-mover-det]")
+    pg.locator('#painel .card[data-code="COS360"]').click()                     # planejada em 2027/1 (perfil fictício)
+    expect(mover).to_be_visible(); expect(mover).to_have_text("Mover para…"); assert mover.get_attribute("data-de") == "2027/1"
+    mover.focus(); pg.keyboard.press("Enter")
+    assert e4_destinos(pg) == ["2027/1 · aqui", "2027/2", "A alocar", "Novo período…"], e4_destinos(pg)
+    assert e4_foco(pg) == "menu:2027/2"; pg.keyboard.press("Enter")
+    assert {"code": "COS360"} in e4_no_plano(pg, "2027/2") and all(x["code"] != "COS360" for x in e4_no_plano(pg, "2027/1")), ls(pg, "plano")   # sem horário
+    expect(det).to_be_visible(); expect(mover).to_have_attribute("data-de", "2027/2")                 # o painel mostra o plano novo
+    expect(det.locator('[data-plan="2027/2"]')).to_have_class(re.compile(r"\bon\b")); expect(det.locator('[data-plan="2027/1"]')).not_to_have_class(re.compile(r"\bon\b"))
+    assert e4_foco(pg) == "mover-det", e4_foco(pg)
+    # com o mouse: escolher no menu não fecha os Detalhes (o menu fica fora do painel)
+    mover.click(); e4_escolhe(pg, "A alocar")
+    expect(mover).to_have_attribute("data-de", ""); expect(det).to_be_visible()
+    assert e4_no_plano(pg, "2027/2") == [{"code": "EEL873"}], ls(pg, "plano")
+    expect(det.locator(".det-status")).to_contain_text("Pendente")
+    mover.click(); assert e4_destinos(pg) == ["2027/1", "2027/2", "Novo período…"], e4_destinos(pg)  # pendente: parte da A alocar
+    pg.keyboard.press("Escape"); expect(e4_menu(pg)).to_have_count(0); expect(det).to_be_visible(); assert e4_foco(pg) == "mover-det"
+    pg.keyboard.press("Escape"); expect(det).to_be_hidden()
+    # cursada e em curso não movem
+    for code in ("COS110", "MAC128"):
+        pg.locator(f'#painel .card[data-code="{code}"]').click(); expect(det).to_be_visible()
+        expect(det.locator("h3")).to_be_visible(); expect(mover).to_have_count(0)
+        pg.keyboard.press("Escape"); expect(det).to_be_hidden()
+    ctx.close()
+    # Linha do tempo no celular: os Detalhes são uma folha; o menu abre por cima dela e a folha continua aberta
+    ctx, pg = abre(b, vp=C, perfil=PERFIL, extra={"vista": "timeline"}, nome="e4-10q-folha", toque=True)
+    det = pg.locator("#detalhes"); mover = det.locator("button[data-mover-det]")
+    e4_card(pg, "COS360").click(); expect(det).to_have_class(re.compile(r"\bfolha\b"))
+    mover.scroll_into_view_if_needed(); mover.click(); expect(e4_menu(pg)).to_be_visible()
+    foto(pg, "e4-10q-folha-menu")
+    e4_escolhe(pg, "2027/2")
+    expect(mover).to_have_attribute("data-de", "2027/2"); expect(det).to_be_visible(); expect(det).to_have_class(re.compile(r"\bfolha\b"))
+    assert e4_foco(pg) == "mover-det", e4_foco(pg)
+    pg.keyboard.press("Escape"); expect(det).to_be_hidden()
+    assert e4_onde(pg, "COS360") == "2027/2"
+    ctx.close()
 # ==== fim E4 ====
 
 
