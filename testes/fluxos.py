@@ -5551,7 +5551,9 @@ def e7_abre(b, endereco, nome, dados=None):
         # file:// pode isolar caminhos e os servidores HTTP usam portas distintas.
         # Copia os valores brutos antes do primeiro script, sem emular gravações do app.
         ctx.add_init_script(
+            f"if (location.href === {json.dumps(endereco)}) {{"
             f"for (const [k, v] of Object.entries({json.dumps(dados)})) localStorage.setItem(k, v);"
+            "}"
         )
     observa(ctx, endereco, nome, eventos, avisos)
     pg = ctx.new_page()
