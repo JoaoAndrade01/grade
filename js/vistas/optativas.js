@@ -174,4 +174,9 @@
     if (ev.target.matches("[data-falvo]")) { S.filtros.alvo = ev.target.value; save("filtros", S.filtros); render(); }
     return SEGUE;
   });
+  /** Quadro (PC-26): "Escolher optativa…" abre esta aba já no grupo `k` do cartão genérico. */
+  G.abreOptativasDoGrupo = (k) => {
+    S.filtros.grupo = String(k); S.filtros.prefixo = ""; G.save("filtros", S.filtros);
+    location.hash = "#/optativas";
+  };
 })();

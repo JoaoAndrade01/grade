@@ -5164,6 +5164,44 @@ def t_rf11_sem_horario(b):
 CASOS += CASOS8
 
 
+# ==== v3.1 · E1 · dados: arredondamento e extensão digitada ====
+# Cenários do executor E1 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E1.
+CASOS_E1 = []
+# ==== fim E1 ====
+
+
+# ==== v3.1 · E2 · limpar ====
+# Cenários do executor E2 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E2.
+CASOS_E2 = []
+# ==== fim E2 ====
+
+
+# ==== v3.1 · E3 · regras do plano (só Node; bloco reservado) ====
+# Cenários do executor E3 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E3.
+CASOS_E3 = []
+# ==== fim E3 ====
+
+
+# ==== v3.1 · E4 · quadro: Linha do tempo e Detalhes ====
+# Cenários do executor E4 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E4.
+CASOS_E4 = []
+# ==== fim E4 ====
+
+
+# ==== v3.1 · E5 · pontas: Cronograma e Optativas ====
+# Cenários do executor E5 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E5.
+CASOS_E5 = []
+# ==== fim E5 ====
+
+
+# ==== v3.1 · E6 · arrastar ====
+# Cenários do executor E6 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E6.
+CASOS_E6 = []
+# ==== fim E6 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6
+
+
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
     global URL, OUT, PDFS
     URL, OUT, PDFS = url, pasta, fixtures_pdf

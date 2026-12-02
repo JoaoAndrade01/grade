@@ -80,8 +80,8 @@
     </button>`;
   }
 
-  function coluna(titulo, chips, cards, extraClasse = "", notas = "") {
-    return `<section class="coluna ${extraClasse}">
+  function coluna(titulo, chips, cards, extraClasse = "", notas = "", attrs = "") {
+    return `<section class="coluna ${extraClasse}"${attrs ? " " + attrs : ""}>
       <header class="col-topo"><h2>${esc(titulo)}</h2><div class="chips">${chips}</div></header>
       ${notas}
       <div class="col-cards">${cards || `<p class="vazio">—</p>`}</div>

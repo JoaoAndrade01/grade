@@ -64,8 +64,33 @@
     G.reabreDetalhes();
   }
 
+  /**
+   * Quadro (PC-26): move a disciplina `code` (alvo) de `de` para `para`; "" é a "A alocar". Só períodos planejados
+   * cedem e recebem (atual e cursados ficam travados). Mover não grava horário. Devolve true se moveu.
+   */
+  function movePara(code, de, para) {
+    const plan = (nome) => S.M.periodos.find((p) => p.nome === nome && p.tipo === "planejado");
+    const origem = de ? plan(de) : null, destino = para ? plan(para) : null;
+    if ((de && !origem) || (para && !destino) || de === para) return false;
+    if (origem) {
+      const it = origem.itens.find((x) => x.alvo === code || x.code === code);
+      const bruto = it ? it.code : code;
+      S.plano.periodos[de] = itensBrutos(de).filter((x) => x.code !== bruto);
+    }
+    if (destino) {
+      const arr = itensBrutos(para);
+      if (!destino.itens.some((x) => x.alvo === code || x.code === code)) arr.push({ code });
+      S.plano.periodos[para] = arr;
+    }
+    save("plano", S.plano); montaModelo(); render();
+    G.anuncia(`${code} ${para ? `movida para ${para}` : "de volta à A alocar"}.`);
+    return true;
+  }
+
   // ---------- Novo período planejado (janela central, como "Excluir período") ----------
-  function abreDialogoPeriodo(sugestao) {
+  let aoCriarPeriodo = null;   // quadro: "Novo período…" do menu move a disciplina para o período criado
+  function abreDialogoPeriodo(sugestao, aoCriar = null) {
+    aoCriarPeriodo = aoCriar;
     const d = $("#dlg-periodo"), campo = $("#periodo-nome");
     campo.value = sugestao; campo.removeAttribute("aria-invalid"); $("#periodo-msg").textContent = "";
     d.returnValue = "";
@@ -81,7 +106,8 @@
     else S.plano.novos = (S.plano.novos || []).concat([{ nome, planejado: true }]);
     S.plano.periodos[nome] = [];
     S.cronoPeriodo = nome; save("cronoPeriodo", nome); save("plano", S.plano); montaModelo(); render();
-    focaPeriodo(nome);
+    const cb = aoCriarPeriodo; aoCriarPeriodo = null;
+    if (cb) cb(nome); else focaPeriodo(nome);
   }
   const focaPeriodo = (nome) => {
     const b = nome && document.querySelector(`[data-cperiodo="${CSS.escape(nome)}"]`);
@@ -142,10 +168,11 @@
     $("#periodo-cancelar").addEventListener("click", () => $("#dlg-periodo").close());
     $("#form-periodo").addEventListener("submit", criaPeriodo);
     $("#dlg-periodo").addEventListener("close", () => {
+      if ($("#dlg-periodo").returnValue !== "ok") aoCriarPeriodo = null;
       const b = $("#novo-periodo"), a = document.activeElement;
       if ((!a || a === document.body || $("#dlg-periodo").contains(a)) && b) b.focus();
     });
   });
   Object.assign(G, { itensBrutos, gravaItens, adicionaAoPeriodo, removeDoPeriodo, usaReferencia, alteraCelula,
-    periodosPlanejaveis, periodosFuturos, alternaPlano, periodoDoPerfil });
+    periodosPlanejaveis, periodosFuturos, alternaPlano, periodoDoPerfil, movePara, abreDialogoPeriodo });
 })();

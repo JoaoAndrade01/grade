@@ -557,6 +557,68 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Consequências:** casos 23a a 23i. Código em `js/nucleo/rotas.js`; `js/nucleo/casca.js` só avisa a troca de aba
   e o fim do desenho. A matriz passa a 166 cenários por `file://` e 167 por HTTP.
 
+### PC-22 · Arredondamento na tela
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J15). Corrige S-07 e S-17.
+- **Contexto:** "faltam" usava `Math.ceil` sobre resíduo de ponto flutuante (com 43 cr, "faltam 71 cr" no lugar de 70)
+  e o percentual da barra arredondava para cima (225 de 226 cr mostrava "Concluída 100%").
+- **Decisão:** uma regra para a tela. "Faltam" é a conta exata, sem resíduo de ponto flutuante (inteiro quando a conta
+  é inteira). Percentual arredonda para baixo: 100% só quando completa de fato. Vale para a barra, os selos e a fase.
+- **Consequências:** casos 01i e 20q. Regra em `js/progresso.js`, usada por `js/conquistas.js` e `js/nucleo/casca.js`.
+
+### PC-23 · Atividade de extensão digitada é declarada
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J15). Corrige S-06; aplica RA-23 e PC-13.
+- **Contexto:** uma atividade de extensão criada na interface, "validada", somava em "h confirmadas" e dava o selo
+  "Extensão em dia" como se viesse do SIGA.
+- **Decisão:** as horas continuam contando (RA-16), mas como **declaradas por você**: "0 h confirmadas · 405 h
+  declaradas por você", e o selo sai com "· declarado". Atividade importada do BOA continua confirmada.
+- **Consequências:** caso 01j.
+
+### PC-24 · Planejada sem período
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J14, opção A).
+- **Contexto:** a tag "Planejada" sem período fazia a disciplina contar como planejada e sumir da "A alocar" e das
+  pendências do Cronograma, enquanto a previsão de formatura a tratava como faltando. Nenhuma tela dizia isso.
+- **Decisão:** a disciplina marcada como planejada que não está em nenhum período atual ou planejado fica na "A alocar"
+  e nas pendências do Cronograma com a etiqueta "planejada sem período ✎" e "Mover para…". Continua somando em
+  "Planejada" na barra. A previsão de formatura não muda (já só conta o que está em período).
+- **Consequências:** casos 10j e 10k. A limpeza (caso 14a) não muda.
+
+### PC-25 · Avisos de horário no quadro
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J14).
+- **Contexto:** "sem horário" e choques só apareciam no Cronograma, um período por vez.
+- **Decisão:** na Linha do tempo, os cartões do período atual e dos planejados avisam: "sem horário", com "usar horário
+  de referência" quando a referência lista turma naquele semestre (com a nota de estimativa, RA-20); "choque com X"
+  quando os dois horários estão gravados; "possível choque com X" quando algum dos dois vem só da referência.
+- **Consequências:** casos 10l e 10m. Regra em `js/regras/horarios-choques.js`.
+
+### PC-26 · Quadro de planejamento na Linha do tempo
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J14 e J15).
+- **Contexto:** planejar exigia ir aos Detalhes ou ao Cronograma, um período por vez. Faltava ver e montar todos os
+  períodos juntos.
+- **Decisão:**
+  - **Mover para…** no cartão da Linha do tempo, nos Detalhes e nas Optativas: lista os períodos planejados, "A
+    alocar" e "Novo período…". Mover não grava horário. Períodos cursados e o atual não aceitam nem cedem disciplinas.
+  - **+ Período** no fim do quadro, com a mesma janela do Cronograma (10f).
+  - **Escolher optativa…** no cartão genérico da "A alocar": abre as Optativas filtradas pelo grupo.
+  - **Arrastar** na Linha do tempo, com mouse e toque: segurar (~0,3 s) e mover; soltar numa coluna que aceita move;
+    soltar fora ou Esc cancela; o leitor de tela é avisado. "Mover para…" é a alternativa sem arraste (WCAG 2.5.7).
+  - A Trilha "ao segurar" já age só na aba Grade (caso 14z), então não há conflito de gesto.
+- **Consequências:** casos 10n a 10s.
+
+### PC-27 · Compatibilidade entre versões
+
+- **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J15).
+- **Contexto:** depois de uma publicação, o navegador pode misturar arquivos novos e velhos do cache; e quem volta a uma
+  versão anterior não pode perder dados.
+- **Decisão:** todo script e estilo do `index.html` e do `classico.html` leva `?v=<versão>`. Dados criados pela
+  interface na v2.1.1 abrem na v3.1 e voltam à v2.1.1 sem perda; o `perfil.js` vale nos dois sentidos. Uma chave salva
+  nunca muda sem migração, teste e decisão (regra no AGENTS.md).
+- **Consequências:** casos 12f e 12g.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada

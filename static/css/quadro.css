@@ -1,0 +1,9 @@
+/* Quadro de planejamento na Linha do tempo (PC-24 a PC-26): menu "Mover para…", item móvel e avisos de horário.
+   Dono na v3.1: executor E4. A F0 só deixa o menu usável. */
+.quadro-item { display: flex; flex-direction: column; min-width: 0; }
+.menu-mover { position: absolute; z-index: 60; display: flex; flex-direction: column; min-width: 180px; max-width: calc(100vw - 16px);
+  padding: 4px; background: var(--surface); color: var(--text); border: 1px solid var(--borda-forte); border-radius: var(--radius); box-shadow: var(--shadow); }
+.menu-mover-item { text-align: left; padding: 8px 10px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.menu-mover-item:hover:not([disabled]), .menu-mover-item:focus-visible { background: var(--surface-2); }
+.menu-mover-item:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.menu-mover-item[disabled] { color: var(--muted); cursor: default; }

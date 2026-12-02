@@ -84,6 +84,14 @@
     return { aviso, oferta };
   }
 
+  /**
+   * Contrato do quadro (PC-26): o cartão que pode mover fica num `.quadro-item[data-mover=<código>][data-de=<período>]`
+   * (data-de="" na "A alocar"); a coluna que recebe tem `data-destino=<período>` ("" na "A alocar"). Só os planejados
+   * cedem e recebem; atual, cursados, transferidas e registradas por você ficam fora.
+   */
+  const movel = (html, code, de) => `<div class="quadro-item" data-mover="${esc(code)}" data-de="${esc(de)}">${html}</div>`;
+  const podeMover = (col, bloco, decl, it) => col.p && col.p.tipo === "planejado" && bloco == null && !decl && it.status !== "reprovado";
+
   function cartaoTimeline({ it, bloco, decl }, col, p, marcas) {
     const subs = subsDoItem(it, bloco, decl);
     const { aviso, oferta } = alertasDoItem(it, bloco, decl, p);
@@ -109,10 +117,14 @@
     if (!col) return "";
     const cr = G.regras.planejamento.creditosDoPeriodo(col.itens.map(({ it }) => it));
     const marcas = { temOferta: false };
-    const cards = col.itens.map((x) => cartaoTimeline(x, col, p, marcas)).join("");
+    const cards = col.itens.map((x) => {
+      const html = cartaoTimeline(x, col, p, marcas);
+      return podeMover(col, x.bloco, x.decl, x.it) ? movel(html, x.it.alvo, col.nome) : html;
+    }).join("");
     const chips = chipsDoPeriodo(p, cr);
     const notas = (p.tipo === "atual" && p.deduzido ? notaHtml(NOTA_RA19) : "") + (marcas.temOferta ? notaHtml(notaRA20()) : "");
-    return coluna(p.nome, chips, cards, `col-${p.tipo}${col.so ? " col-original" : ""}`, notas);
+    const destino = p.tipo === "planejado" && !col.so ? `data-destino="${esc(col.nome)}"` : "";
+    return coluna(p.nome, chips, cards, `col-${p.tipo}${col.so ? " col-original" : ""}`, notas, destino);
   }
 
   function renderTimeline() {
@@ -122,17 +134,17 @@
 
     const tot = totais();
     const falta = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
-    let cards = falta.map((c) => card({
+    let cards = falta.map((c) => movel(card({
       code: c.code, name: c.name, cat: c.category, status: "pendente",
       meta: metaDe(c.code, c.credits, c.category), sub: `recomendada no ${c.semester}º período`,
-    })).join("");
+    }), c.code, "")).join("");
     for (const k of ["2", "4", "3", "5"]) {
       // A pedida de um pedido pendente sai do "sem período": fica na coluna "Pedidos de equivalência" (PC-20).
       const T = tot[k]; const resta = G.regras.equivalencias.restaAAlocar(T);
       if (resta > 0) cards += card({ name: CATS[k].nome, cat: k, status: "pendente", classe: "resumo", meta: `faltam ${fmt(resta)} ${CATS[k].un} sem período` });
     }
     html += colunaPedidos();
-    html += coluna("A alocar", `<span class="chip chip-alerta">${falta.length} disciplinas</span>`, cards, "col-alocar");
+    html += coluna("A alocar", `<span class="chip chip-alerta">${falta.length} disciplinas</span>`, cards, "col-alocar", "", 'data-destino=""');
     return html;
   }
 
