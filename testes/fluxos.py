@@ -5244,7 +5244,90 @@ CASOS_E1 = [t_e1_arredondamento_barra, t_e1_extensao_digitada]
 
 # ==== v3.1 · E2 · limpar ====
 # Cenários do executor E2 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E2.
-CASOS_E2 = []
+def e2_importa_historico(pg):
+    """Importa o Histórico fictício (sem BOA), usa o perfil e devolve [totais, situação de COS110 no cartão da Grade]."""
+    gera(pg, ["historico-ficticio.pdf"]); pg.click("#siga-usar")
+    pg.wait_for_function("localStorage.getItem('gradeECI.v2.perfilImportado') !== null")
+    completo(pg, "grade")
+    return [e2_totais(pg), e2_situacao(pg, "COS110")]
+
+def e2_totais(pg): return pg.evaluate("JSON.stringify(GradeInterativa.totais())")
+def e2_situacao(pg, code): return pg.locator(f'#painel .card[data-code="{code}"]').get_attribute("title")   # tag ou rótulo do status
+
+def e2_pinta(pg, tag, code):
+    pg.click(f'#paleta [data-pincel="{tag}"]'); pg.locator(f'#painel .card[data-code="{code}"]').click()
+
+@caso("14aa: limpar depois de pintar apaga a marcação; o Histórico importado depois aparece em COS110 e o total não cai")
+def t_e2_limpar_e_importar(b):
+    ctx, pg = abre(b, extra={"vista": "grade"}, nome="e2-limpar-controle")              # controle: só importa
+    esperado = e2_importa_historico(pg)
+    ctx.close()
+    assert esperado[1] == "Cursada", esperado[1]
+    for modo, borracha in (("planejador", "Borracha"), ("classico", "Limpar")):
+        ctx, pg = abre(b, extra={"vista": "grade"}, nome=f"e2-limpar-{modo}", modo=modo)
+        vazio = [e2_totais(pg), e2_situacao(pg, "COS110")]
+        e2_pinta(pg, "cursando", "COS110")
+        assert ls(pg, "marcacoes") == {"COS110": "cursando"}, (modo, ls(pg, "marcacoes"))
+        expect(pg.locator('#paleta [data-pincel=""]')).to_have_accessible_name(borracha)
+        e2_pinta(pg, "", "COS110")                                                      # Limpar / Borracha
+        limpa = ls(pg, "marcacoes")
+        assert [e2_totais(pg), e2_situacao(pg, "COS110")] == vazio, modo               # a limpeza restaura o estado anterior
+        if modo == "classico": alterna_modo(pg)                                         # importar é no Planejador
+        obtido = e2_importa_historico(pg)
+        assert obtido[1] == esperado[1], (modo, obtido[1])                              # a aprovação importada aparece
+        assert obtido[0] == esperado[0], (modo, obtido[0], esperado[0])                 # o total não cai
+        assert "COS110" not in (limpa or {}), (modo, limpa)                             # limpar apaga a chave
+        assert "COS110" not in (ls(pg, "marcacoes") or {}), (modo, ls(pg, "marcacoes"))
+        ctx.close()
+
+@caso("14aa: tirar a tag com o mesmo pincel e apagar a tag em uso também apagam a marcação; com perfil, volta o status do perfil")
+def t_e2_outros_caminhos(b):
+    ctx, pg = abre(b, extra={"vista": "grade"}, nome="e2-mesma-tag")
+    e2_pinta(pg, "cursando", "COS110"); assert ls(pg, "marcacoes") == {"COS110": "cursando"}
+    pg.locator('#painel .card[data-code="COS110"]').click()                             # de novo com a mesma tag: tira
+    mesma = ls(pg, "marcacoes")
+    e2_pinta(pg, "planejada", "MAC118"); assert ls(pg, "marcacoes").get("MAC118") == "planejada"
+    pg.once("dialog", lambda d: d.accept())
+    pg.click("#editar-tags")
+    pg.locator('#detalhes [aria-label="Apagar a tag Planejada"]').click()                # apaga a tag em uso
+    pg.wait_for_function("(JSON.parse(localStorage.getItem('gradeECI.v2.tags') || '[{\"id\":\"planejada\"}]')).every((t) => t.id !== 'planejada')")
+    apagada = ls(pg, "marcacoes")
+    ctx.close()
+    assert "COS110" not in (mesma or {}), mesma
+    assert "MAC118" not in (apagada or {}), apagada
+    # com perfil: pintar por cima de uma aprovada do perfil e limpar devolve a aprovação do perfil
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade"}, nome="e2-limpar-com-perfil")
+    antes = [e2_totais(pg), e2_situacao(pg, "COS110")]
+    assert antes[1] == "Cursada", antes[1]
+    e2_pinta(pg, "cursando", "COS110"); assert e2_totais(pg) != antes[0] and e2_situacao(pg, "COS110") == "Cursando"
+    e2_pinta(pg, "", "COS110")
+    assert "COS110" not in (ls(pg, "marcacoes") or {}), ls(pg, "marcacoes")
+    assert [e2_totais(pg), e2_situacao(pg, "COS110")] == antes, (e2_situacao(pg, "COS110"), antes[1])
+    ctx.close()
+
+# DEPENDE DE js/nucleo/estado.js (orquestrador): fica vermelho até a carga remover as marcações vazias antigas.
+@caso("14aa: perfil salvo com marcação vazia antiga (\"\") é limpo ao abrir; as outras marcações ficam")
+def t_e2_marcacao_vazia_antiga(b):
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade"}, nome="e2-vazia-controle")  # controle: sem marcação vazia
+    esperado = e2_totais(pg)
+    assert e2_situacao(pg, "COS110") == "Cursada"
+    ctx.close()
+    ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade", "marcacoes": {"COS110": "", "MAC248": "cursando"}}, nome="e2-vazia-antiga")
+    assert e2_situacao(pg, "COS110") == "Cursada", e2_situacao(pg, "COS110")            # a aprovação do perfil volta a aparecer
+    assert ls(pg, "marcacoes") == {"MAC248": "cursando"}, ls(pg, "marcacoes")           # gravado sem a vazia; a outra fica
+    e2_pinta(pg, "", "MAC248")                                                          # sem a outra marcação, o total é o do controle
+    assert e2_totais(pg) == esperado, (e2_totais(pg), esperado)
+    ctx.close()
+    ctx, pg = abre(b, perfil={**PERFIL, "marcacoes": {"COS110": ""}}, extra={"vista": "grade"}, nome="e2-vazia-no-perfil")   # vazia dentro do perfil
+    assert [e2_totais(pg), e2_situacao(pg, "COS110")] == [esperado, "Cursada"], e2_situacao(pg, "COS110")
+    ctx.close()
+    ctx, pg = abre(b, extra={"vista": "grade", "marcacoes": {"COS110": ""}}, nome="e2-vazia-sem-perfil")   # sem perfil: some e não volta
+    assert (ls(pg, "marcacoes") or {}) == {}, ls(pg, "marcacoes")
+    obtido = e2_importa_historico(pg)
+    assert obtido[1] == "Cursada" and "COS110" not in (ls(pg, "marcacoes") or {}), (obtido[1], ls(pg, "marcacoes"))
+    ctx.close()
+
+CASOS_E2 = [t_e2_limpar_e_importar, t_e2_outros_caminhos, t_e2_marcacao_vazia_antiga]
 # ==== fim E2 ====
 
 
