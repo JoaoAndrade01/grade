@@ -5747,7 +5747,7 @@ def t_e5_optativas_mover(b):
 CASOS_E6 = []
 def e6(f): CASOS_E6.append(f); return f
 
-E6_D = {"width": 1700, "height": 900}   # largo: todas as colunas do perfil fictício cabem sem rolar o painel
+E6_D = {"width": 1700, "height": 1400}   # largo e alto: as colunas do perfil fictício cabem sem rolar o painel nem a página
 # Ponteiro de toque sintético (PointerEvent), igual nos três motores. Depois do pointerdown os eventos saem no cartão de
 # origem, como na captura implícita do toque; se ele sumiu (redesenho), saem no elemento sob o ponto.
 E6_PTR_JS = """([tipo, x, y]) => { const sob = document.elementFromPoint(x, y) || document.body;
@@ -5778,8 +5778,8 @@ def e6_pega(pg, code, ms=450):
 def e6_leva(pg, nome): x, y = e6_topo(pg, nome); pg.mouse.move(x, y, steps=8)
 def e6_sem_detalhes(pg): pg.wait_for_timeout(120); expect(pg.locator("#detalhes")).to_be_hidden()
 def e6_fim_do_painel(pg):
-    """Rola o painel até a "A alocar" (última coluna) e a página até o alto, sem animação."""
-    pg.evaluate("() => { document.querySelector('#painel').scrollTo({ left: 1e6, behavior: 'instant' }); window.scrollTo({ top: 0, behavior: 'instant' }); }")
+    """Rola o painel até a "A alocar" encostar na borda direita e a página até o alto, sem animação."""
+    pg.evaluate("() => { document.querySelector('#painel .col-alocar').scrollIntoView({ inline: 'end', block: 'nearest', behavior: 'instant' }); window.scrollTo({ top: 0, behavior: 'instant' }); }")
 def e6_rolagem(pg): return pg.evaluate("[document.querySelector('#painel').scrollLeft, window.scrollY]")
 def e6_primeira_a_alocar(pg): return pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover")
 
@@ -5916,7 +5916,8 @@ def t_e6_arrastar_toque(b):
     dedo("touchEnd")
     assert e6_onde(pg, code) == "2027/2"; expect(e6_fantasma(pg)).to_have_count(0)
     pg.wait_for_timeout(500); expect(pg.locator("#detalhes")).to_be_hidden()
-    # segurar e soltar sem mover: não move nem abre os Detalhes; o toque curto abre
+    # segurar e soltar sem mover: não move nem abre os Detalhes; o toque curto abre (cartão no meio da tela, longe da borda que rola)
+    e6_card(pg, code).evaluate("e => e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })")
     x, y = e6_centro(e6_card(pg, code))
     dedo("touchStart", x, y); expect(e6_fantasma(pg)).to_be_visible()
     dedo("touchEnd"); pg.wait_for_timeout(500)
