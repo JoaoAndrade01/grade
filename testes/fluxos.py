@@ -6299,6 +6299,27 @@ def t_e10_horario_repetido(b):
     expect(e4_ref(pg, "2027/1", "EEL878")).to_have_count(0)
     ctx.close()
 
+@e10
+@caso("E10d · Cronograma mostra a planejada sem período quando só há o atual")
+def t_e10_cronograma_sem_planejado(b):
+    perfil = {"periodos": [{"nome": "2026/2", "atual": True, "disciplinas": []}]}
+    extra = {"vista": "cronograma", "marcacoes": {"MAC238": "planejada"}}
+    ctx, pg = abre(b, perfil=perfil, extra=extra, nome="e10-cronograma-atual")
+    expect(pg.locator('.lista-plano li[data-mover="MAC238"]')).to_contain_text("planejada sem período", timeout=2000)
+    ctx.close()
+
+@e10
+@caso("E10e · Linha do tempo com perfil vazio oferece A alocar e o primeiro período")
+def t_e10_linha_sem_periodos(b):
+    extra = {"vista": "timeline", "marcacoes": {"MAC238": "planejada"}}
+    ctx, pg = abre(b, perfil={"periodos": []}, extra=extra, nome="e10-quadro-vazio", relogio=HOJE)
+    expect(pg.locator('.col-alocar .card[data-code="MAC238"]')).to_contain_text("planejada sem período", timeout=2000)
+    pg.locator("#quadro-novo-periodo").click()
+    expect(pg.locator("#dlg-periodo")).to_be_visible()
+    pg.locator("#form-periodo [type=submit]").click()
+    expect(pg.locator(".col-planejado h2")).to_be_focused()
+    ctx.close()
+
 # ==== fim E10 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E10

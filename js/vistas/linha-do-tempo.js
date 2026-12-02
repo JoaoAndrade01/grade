@@ -184,7 +184,7 @@
   }
 
   function renderTimeline() {
-    if (!S.M.periodos.length) return semPerfil("A linha do tempo mostra as disciplinas no período em que você cursou (ou planeja cursar).");
+    if (!S.perfil && !S.M.periodos.length) return semPerfil("A linha do tempo mostra as disciplinas no período em que você cursou (ou planeja cursar).");
     let html = "";
     colunasTimeline().forEach((colOriginal) => { html += htmlColunaTimeline(colOriginal); });
 

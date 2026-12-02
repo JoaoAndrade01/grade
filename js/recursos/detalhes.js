@@ -87,7 +87,7 @@
       if (p.tipo !== "planejado" || oc.status === "reprovado") return null;
       return { de: p.nome, reg: S.M.regs[alvo.code].indexOf(oc) };
     }
-    return S.M.periodos.length && MOVE.has(s) ? origemNoPlano(alvo.code) : null;
+    return (S.perfil || S.M.periodos.length) && MOVE.has(s) ? origemNoPlano(alvo.code) : null;
   }
   /** "Mover para…" da planejada ou pendente (caso 10q): abre o menu do quadro (js/recursos/mover.js). */
   function htmlMover(alvo, s, oc) {
