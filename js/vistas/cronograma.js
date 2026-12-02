@@ -98,6 +98,13 @@
         <button type="button" class="mini-btn" data-pendmover="${esc(code)}" aria-haspopup="menu" aria-label="Mover para… (${esc(code)})">Mover para…</button></li>`).join("");
   }
 
+  function pendenciasSemPeriodo() {
+    const itens = htmlPlanejadasSemPeriodo();
+    return itens ? `<section class="plano"><div class="plano-col">
+      <h3>Pendências para formar</h3><ul class="lista-plano">${itens}</ul>
+    </div></section>` : "";
+  }
+
   // pendências para formar
   function htmlPendencias(need, tot) {
     const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
@@ -322,7 +329,7 @@
     if (!ps.length && !S.perfil) return semPerfil("O cronograma usa os períodos atual e planejados do perfil.");
     const p = periodoEscolhido(ps);
     const topo = htmlTopoCrono(ps, p);
-    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p></div>`;
+    if (!p) return `<div class="crono">${topo}<p class="dica">Crie um período para começar.</p>${pendenciasSemPeriodo()}</div>`;
 
     const cor = {};
     p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
@@ -339,7 +346,7 @@
         ${lista}
         ${grade}
       </div>
-      ${p.tipo === "planejado" ? renderPlanejamento(p) : ""}
+      ${p.tipo === "planejado" ? renderPlanejamento(p) : pendenciasSemPeriodo()}
     </div>`;
   }
   G.vistas.registra("cronograma", { rotulo: "Cronograma", noFoco: true, render: renderCronograma });

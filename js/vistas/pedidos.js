@@ -242,8 +242,9 @@
     const linhasExt = getExt().map(htmlLinhaExtensao).join("");
     const aceOpc = S.M.catalogo.filter((o) => o.category == 5).map((o) => `<option value="${esc(o.code)}">${esc(o.code)} — ${esc(o.name)} (${o.horas} h)</option>`).join("");
     const h = G.regras.equivalencias.horasPorOrigem(resumo.confirmadas);   // PC-23: a digitada conta, mas como declarada
+    const declaradas = h.declarado + h.pincel;
     return `<section class="sec">
-        <h2>Extensão / ACE <small>${fmt(h.importado + h.pincel)} h confirmadas${h.declarado ? ` · ${fmt(h.declarado)} h declaradas por você` : ""}${T5.aConfirmar ? ` · ${textoAConfirmar(T5)}` : ""}${T5.plan ? ` · ${fmt(T5.plan)} h em andamento/planejadas` : ""} · exigido ${fmt(T5.total)} h</small></h2>
+        <h2>Extensão / ACE <small>${fmt(h.importado)} h confirmadas${declaradas ? ` · ${fmt(declaradas)} h declaradas por você` : ""}${T5.aConfirmar ? ` · ${textoAConfirmar(T5)}` : ""}${T5.plan ? ` · ${fmt(T5.plan)} h em andamento/planejadas` : ""} · exigido ${fmt(T5.total)} h</small></h2>
         <div class="barra"><span class="b-ok" style="width:${Math.min(100, (T5.ok / T5.total) * 100)}%;background:var(--cat5)"></span><span class="b-plan" style="width:${Math.min(100 - Math.min(100, (T5.ok / T5.total) * 100), (T5.plan / T5.total) * 100)}%;background:color-mix(in srgb, var(--cat5) 30%, transparent)"></span></div>
         ${T5.aConfirmar ? `<p class="ace-duplicidade alerta">Possível duplicidade em ${esc([...resumo.codigosDuvidosos].join(", "))}.
           ${fmt(T5.aConfirmar)} h a confirmar. Confira no SIGA ou com a coordenação.</p>` : ""}

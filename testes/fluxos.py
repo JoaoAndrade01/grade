@@ -907,6 +907,8 @@ def t_cr03_historico(b):
         largura = progresso.locator(".b-ok").evaluate("el => parseFloat(el.style.width)")
         pg_barra[nome] = pg.locator("#barra-geral .bg-total").inner_text()
         pg.click('[data-vista="pedidos"]')
+        if nome == "periodos-distintos":
+            expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("30 h confirmadas · 30 h declaradas por você")
         observado[nome] = (horas_ace(pg), bloco, pg.locator(".ace-duplicidade").count(), largura)
         ctx.close()
     esperados = {
@@ -921,7 +923,7 @@ def t_cr03_historico(b):
         assert avisos_ace == int(bool(pendentes)), observado
         assert abs(largura - confirmadas / 405 * 100) < 0.01, observado
 
-@caso("CR-03: duas entradas no mesmo período confirmam o maior valor e separam as demais horas")
+@caso("CR-03: duas entradas no mesmo período contam o maior valor e separam as demais horas")
 def t_cr03_lista(b):
     perfil = {"periodos": [], "extensao": [
         {"code": "EEW002", "horas": 20, "periodo": "2026/1", "status": "validada"},
@@ -933,6 +935,7 @@ def t_cr03_lista(b):
     completo(pg, "pedidos")
     observado = horas_ace(pg)
     assert observado == [35, 20, 15], observado
+    expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("0 h confirmadas · 35 h declaradas por você")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("Possível duplicidade")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("20 h a confirmar")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("EEW002")
@@ -3808,17 +3811,18 @@ def t_foco_ajustes(b):
     expect(card).not_to_contain_text("Devagar e sempre"); expect(card).to_contain_text("O período 2027/1 tem 2 matérias difíceis. Vale planejar com folga.")
     ctx.close()
 
-@caso("ACE com origens diferentes: 405 h validadas e 30 h registradas por você no mesmo código, em outro semestre, não deixam Extensão em dia nem Acabou! como declarado")
+@caso("ACE com origens diferentes: 405 h do Histórico e 30 h declaradas no mesmo código, em outro semestre, mantêm os selos sem a marca de declaração")
 def t_ace_origem(b):
     ctx, pg = abre(b, perfil={"periodos": []}, nome="ace-origem-obr", relogio=HOJE); obr = [c for c, _, _ in obrigatorias(pg)]; ctx.close()
     perfil = {"periodos": [{"nome": "2025/1", "disciplinas": obr + [{"code": "XYZ201", "name": "Optativa fictícia", "credits": 40, "category": 2},
                 {"code": "XYZ301", "name": "Livre fictícia", "credits": 8, "category": 3}, {"code": "XYZ401", "name": "Humanas fictícia", "credits": 4, "category": 4}]},
+                           {"nome": "2026/1", "disciplinas": [{"code": "ACE901", "name": "ACE fictícia do Histórico", "category": 5, "horas": 405}]},
                            {"nome": "2026/2", "atual": True, "disciplinas": []}],
-              "extensao": [{"code": "ACE901", "nome": "Atividade validada fictícia", "periodo": "2026/2", "horas": 405, "status": "validada"}],
-              "aprovacoesDeclaradas": [{"code": "ACE901", "name": "Atividade declarada fictícia", "semestre": "2025/1", "registradoEm": "2026-11-27", "horas": 30, "category": 5}]}
+              "extensao": [{"code": "ACE901", "nome": "Atividade declarada fictícia", "periodo": "2025/1", "horas": 30, "status": "validada", "origem": "declarado"}]}
     ctx, pg = abre(b, perfil=perfil, extra={"modoClassico": False, "vista": "grade", "foco": True}, nome="ace-origem", relogio=HOJE)
     s = {x["id"]: (x["estado"], x.get("declarado")) for x in motivacao(pg)["selos"]}
     assert s["extensao"] == ("obtido", False) and s["acabou"] == ("obtido", False), s
+    assert horas_ace(pg) == [435, 0, 0], horas_ace(pg)
     ctx.close()
 
 @caso("Previsão e selo do Notion só com o registrado e o plano: créditos manuais não cumprem; primeiro semestre coberto, sem repetir disciplina, com o semestre das horas de ACE")
@@ -5777,9 +5781,10 @@ def e6_fantasma(pg): return pg.locator(".arrasto-fantasma")
 def e6_alvos(pg): return pg.evaluate("[...document.querySelectorAll('#painel .coluna.alvo-arrasto')].map((c) => c.querySelector('h2').textContent)")
 def e6_anuncio(pg): return pg.locator("#anuncio").inner_text()
 def e6_arrastando(pg): return pg.evaluate("document.documentElement.classList.contains('arrastando')")
-def e6_pega(pg, code, ms=450):
+def e6_pega(pg, code):
     """Mouse: pressiona o cartão e segura até o arraste começar."""
-    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(ms)
+    e6_card(pg, code).hover(); pg.mouse.down()
+    expect(e6_fantasma(pg)).to_be_visible()
 def e6_leva(pg, nome): x, y = e6_topo(pg, nome); pg.mouse.move(x, y, steps=8)
 def e6_sem_detalhes(pg): pg.wait_for_timeout(120); expect(pg.locator("#detalhes")).to_be_hidden()
 def e6_fim_do_painel(pg):
@@ -5793,11 +5798,17 @@ def e6_primeira_a_alocar(pg): return pg.locator("#painel .col-alocar .quadro-ite
 def t_e6_arrastar_mouse(b):
     ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e6-mouse")
     code = e6_primeira_a_alocar(pg); assert code and e6_onde(pg, code) == ""
+    pg.clock.install(time="2026-12-02T12:00:00Z")
+    pg.clock.pause_at("2026-12-02T12:01:00Z")
+    # Soltar antes do limiar abre os Detalhes, mesmo se o executor atrasar.
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.clock.run_for(120)
+    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)
+    pg.mouse.up(); expect(pg.locator("#detalhes")).to_be_visible()
+    pg.keyboard.press("Escape"); expect(pg.locator("#detalhes")).to_be_hidden()
     # segurar ~0,3 s: o arraste começa, com fantasma, origem esmaecida e anúncio
-    e6_card(pg, code).hover(); pg.mouse.down(); pg.wait_for_timeout(120)
-    expect(e6_fantasma(pg)).to_have_count(0); assert not e6_arrastando(pg)                    # ainda é só um clique
-    pg.wait_for_timeout(330)
+    e6_card(pg, code).hover(); pg.mouse.down(); pg.clock.run_for(300)
     expect(e6_fantasma(pg)).to_be_visible(); assert e6_arrastando(pg)
+    pg.clock.resume()
     assert pg.locator(f'#painel .quadro-item.arrastando[data-mover="{code}"]').count() == 1
     assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
     assert e6_fantasma(pg).get_attribute("aria-hidden") == "true" and pg.locator(f'.card[data-code="{code}"]').count() == 1
@@ -6274,7 +6285,144 @@ def t_e9_miudos(b):
 CASOS_E9.append(t_e9_miudos)
 # ==== fim E9 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E9
+# ==== v3.1 · E10 · correções R2 ====
+CASOS_E10 = []
+def e10(f): CASOS_E10.append(f); return f
+
+@e10
+@caso("E10a · Detalhes movem a ocorrência exibida, mesmo quando há outra antes dela no plano")
+def t_e10_mover_detalhes(b):
+    primeira = {"code": "COS360", "horarios": ["seg 08-10"]}
+    perfil = e4_perfil(("2027/1", [primeira]), ("2027/2", ["COS360"]), ("2028/1", []))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e10-detalhes")
+    cartao_na_coluna(pg, "2027/2", "COS360").click()
+    mover = pg.locator("#detalhes [data-mover-det]")
+    mover.click()
+    expect(e5_destino(pg, "2027/2 · aqui")).to_be_disabled(timeout=2000)
+    e4_escolhe(pg, "2028/1")
+    plano = ls(pg, "plano")["periodos"]
+    assert plano == {"2027/2": [], "2028/1": [{"code": "COS360"}]}, plano
+    expect(cartao_na_coluna(pg, "2027/1", "COS360")).to_be_visible()
+    expect(pg.locator("#detalhes .det-ocorrencia")).to_contain_text("2028/1")
+    expect(mover).to_be_focused()
+    ctx.close()
+
+@e10
+@caso("E10b · Menu e arraste movem a planejada sem levar a reprovação do mesmo código")
+def t_e10_mover_repetida(b):
+    reprovada = {"code": "COS360", "status": "reprovado", "nota": 3}
+    perfil = e4_perfil(("2027/1", [reprovada, "COS360"]), ("2027/2", []))
+    for acao in ("menu", "arraste"):
+        ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome=f"e10-move-{acao}")
+        if acao == "menu":
+            e4_mover(pg, "COS360").click()
+            e4_escolhe(pg, "2027/2")
+        else:
+            e6_card(pg, "COS360").hover()
+            pg.mouse.down()
+            expect(e6_fantasma(pg)).to_be_visible()
+            e6_leva(pg, "2027/2")
+            pg.mouse.up()
+        plano = ls(pg, "plano")["periodos"]
+        assert plano == {"2027/1": [reprovada], "2027/2": [{"code": "COS360"}]}, (acao, plano)
+        expect(e6_card(pg, "COS360")).to_be_focused()
+        ctx.close()
+
+@e10
+@caso("E10c · Referência avisa e grava só na ocorrência sem horário e devolve o foco à segunda")
+def t_e10_horario_repetido(b):
+    gravada = {"code": "EEL878", "horarios": ["seg 08-10"]}
+    perfil = e4_perfil(("2027/1", [gravada, "EEL878"]))
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e10-horarios")
+    cards = e6_card(pg, "EEL878")
+    assert ["sem horário" in e4_avisos(c) for c in cards.all()] == [False, True]
+    expect(e4_ref(pg, "2027/1", "EEL878")).to_have_count(1)
+    e4_ref(pg, "2027/1", "EEL878").click()
+    itens = ls(pg, "plano")["periodos"]["2027/1"]
+    assert itens == [gravada, {"code": "EEL878", "horarios": pg.evaluate("window.horarios[1].impar.EEL878")}], itens
+    expect(cards.nth(1)).to_be_focused()
+    expect(e4_ref(pg, "2027/1", "EEL878")).to_have_count(0)
+    ctx.close()
+
+@e10
+@caso("E10d · Cronograma mostra a planejada sem período quando só há o atual")
+def t_e10_cronograma_sem_planejado(b):
+    perfil = {"periodos": [{"nome": "2026/2", "atual": True, "disciplinas": []}]}
+    extra = {"vista": "cronograma", "marcacoes": {"MAC238": "planejada"}}
+    ctx, pg = abre(b, perfil=perfil, extra=extra, nome="e10-cronograma-atual")
+    expect(pg.locator('.lista-plano li[data-mover="MAC238"]')).to_contain_text("planejada sem período", timeout=2000)
+    ctx.close()
+
+@e10
+@caso("E10e · Linha do tempo com perfil vazio oferece A alocar e o primeiro período")
+def t_e10_linha_sem_periodos(b):
+    extra = {"vista": "timeline", "marcacoes": {"MAC238": "planejada"}}
+    ctx, pg = abre(b, perfil={"periodos": []}, extra=extra, nome="e10-quadro-vazio", relogio=HOJE)
+    expect(pg.locator('.col-alocar .card[data-code="MAC238"]')).to_contain_text("planejada sem período", timeout=2000)
+    pg.locator("#quadro-novo-periodo").click()
+    expect(pg.locator("#dlg-periodo")).to_be_visible()
+    pg.locator("#periodo-nome").fill("2027/1")
+    pg.locator("#form-periodo [type=submit]").click()
+    expect(pg.locator(".col-planejado h2")).to_be_focused()
+    ctx.close()
+
+@e10
+@caso("E10f · ACE validada legada com código é declarada no plano e no perfil exportado")
+def t_e10_ace_legada(b):
+    ext = [{"code": "EEWZ52", "nome": "Projeto fictício", "horas": 405, "periodo": "2025/1", "status": "validada"}]
+    texto = "0 h confirmadas · 405 h declaradas por você"
+    for exportada in (False, True):
+        extra = {"vista": "pedidos", "conquistasFora": True}
+        perfil = {"periodos": []}
+        if exportada:
+            perfil["extensao"] = ext
+        else:
+            extra["plano"] = {"extensao": ext, "periodos": {}, "novos": []}
+        ctx, pg = abre(b, perfil=perfil, extra=extra, nome=f"e10-ace-{exportada}", relogio=HOJE)
+        expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text(texto, timeout=2000)
+        assert pg.evaluate("GradeInterativa.perfilExportado().extensao") == ext
+        abre_conquistas(pg)
+        expect(pg.locator(".selo", has_text="Extensão em dia").locator(".marca-declarado")).to_have_text("· declarado")
+        ctx.close()
+
+    extra = {"vista": "pedidos", "marcacoes": {"EEW002": "aprovada"}}
+    ctx, pg = abre(b, perfil={"periodos": []}, extra=extra, nome="e10-ace-pincel")
+    expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("0 h confirmadas · 30 h declaradas por você")
+    ctx.close()
+
+@e10
+@caso("E10g · Cancelar Novo período pelo teclado volta ao botão no quadro e na folha de 320 px")
+def t_e10_cancelar_novo(b):
+    perfil = e4_perfil(("2027/1", ["COS360"]))
+    for folha in (False, True):
+        vp = {"width": 320, "height": 700} if folha else E6_D
+        ctx, pg = abre(b, vp=vp, perfil=perfil, extra={"vista": "timeline"}, nome=f"e10-cancela-{folha}", toque=folha)
+        mover = e4_mover(pg, "COS360")
+        if folha:
+            cartao_na_coluna(pg, "2027/1", "COS360").click()
+            mover = pg.locator("#detalhes [data-mover-det]")
+        mover.press("Enter")
+        pg.keyboard.press("End")
+        pg.keyboard.press("Enter")
+        expect(pg.locator("#dlg-periodo")).to_be_visible()
+        pg.keyboard.press("Escape")
+        expect(pg.locator("#dlg-periodo")).to_be_hidden()
+        expect(mover).to_be_focused(timeout=2000)
+        ctx.close()
+
+@e10
+@caso("E10h · Destino recusado por duplicata devolve o foco ao botão Mover para…")
+def t_e10_foco_duplicata(b):
+    ctx, pg, _ = e8_quadro(b, ["COS110"])
+    mover = e4_mover(pg, "COS110").first
+    mover.press("Enter")
+    pg.keyboard.press("Enter")
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/2")
+    expect(mover).to_be_focused(timeout=2000)
+    ctx.close()
+# ==== fim E10 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E9 + CASOS_E10
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):

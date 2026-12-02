@@ -197,13 +197,13 @@ registro.
 | 01a | P1 | Abrir a Grade e o detalhe de progresso | Obrigatórias: concluídas 7 cr (6 + 1), cursando 4 cr, planejadas 5 cr; FIT112 soma 0. Demais grupos em 0. Referência de 226 cr; ACE 0 de 405 h, em horas e separada dos créditos |
 | 01b | P1 com a tag "aprovada" aplicada em FIT112 | Abrir a Grade e o detalhe de FIT112 | Concluídas passam a 11 cr. O detalhe e o detalhamento do progresso mostram que a aprovação é marcação manual, não registro importado (PC-02) |
 | 01c · CR-03 | P1 + `ACE901` (ACE de 30 h no catálogo de teste) aprovada em 2026/1 + entrada de extensão `ACE901`, 30 h, período 2026/1, "validada", sem marcação da pessoa | Abrir o progresso de Extensão / ACE | **30 h confirmadas** e 30 h "a confirmar", com aviso de possível duplicidade (PC-01) |
-| 01d · CR-03 | P1 + `ACE901` aprovada em 2025/2 + entrada `ACE901`, 30 h, período 2026/1, "validada" (duas ocorrências, períodos diferentes) | Abrir o progresso de ACE | **60 h** (PC-01) |
+| 01d · CR-03 | P1 + `ACE901` aprovada em 2025/2 + entrada `ACE901`, 30 h, período 2026/1, "validada" sem origem (duas ocorrências, períodos diferentes) | Abrir o progresso de ACE | **60 h** no total, 30 h confirmadas e 30 h declaradas por você (PC-01, PC-28) |
 | 01e · CR-03 | P1 + `ACE901` aprovada em 2026/1 + entrada `ACE901`, 30 h, **sem período**, "validada" | Abrir o progresso de ACE | Identidade incerta: **30 h confirmadas** e 30 h à parte como "a confirmar", com aviso de possível duplicidade. O total confirmado nunca é 60 h |
-| 01f · CR-03 | P1 + duas entradas `ACE901` no período 2026/1, uma de 30 h e outra de 20 h, sem marcação da pessoa | Abrir o progresso de ACE | Identidade incerta: **30 h confirmadas** (o maior valor) e 20 h "a confirmar", com aviso |
+| 01f · CR-03 | P1 + duas entradas `ACE901` sem origem no período 2026/1, uma de 30 h e outra de 20 h, sem marcação da pessoa | Abrir o progresso de ACE | Identidade incerta: **30 h declaradas por você** (o maior valor) e 20 h "a confirmar", com aviso (PC-28) |
 | 01h · barra | Disciplinas aprovadas, previstas, cursando e planejadas | Ler a barra de progresso do topo | Quatro trechos, nesta ordem: concluídas, previstas, cursando e planejadas, e o restante "não planejada". As somas são as mesmas de quando prevista e cursando formavam um só trecho. Sem tag escolhida, cada trecho usa a cor padrão |
 | 01i · arredondamento · PC-22 | Aprovadas somando 225 de 226 cr dos grupos | Ler a barra e o detalhamento | "Concluída 99%", nunca 100% antes de completar; com 226 de 226, 100% |
 | 01j · extensão digitada · PC-23 | Atividade de extensão criada na interface, sem código, 405 h, "validada"; nenhuma ACE importada | Abrir Extensão / ACE e as Conquistas | "0 h confirmadas · 405 h declaradas por você"; as horas somam na barra; o selo "Extensão em dia" sai com "· declarado" |
-| 01g · versão seguinte | O mesmo de 01f, com a pessoa marcando as duas como atividades distintas | Abrir o progresso de ACE | **50 h** confirmadas, sem aviso de duplicidade. A marcação persiste após recarga, exportação e reimportação |
+| 01g · versão seguinte | O mesmo de 01f, com a pessoa marcando as duas como atividades distintas | Abrir o progresso de ACE | **50 h** declaradas por você, sem aviso de duplicidade. A marcação persiste após recarga, exportação e reimportação |
 
 ### RF-02 · Requisitos e co-requisitos (RA-03, RA-04)
 

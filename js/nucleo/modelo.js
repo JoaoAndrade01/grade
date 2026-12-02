@@ -174,11 +174,13 @@
         semestre: semestreDoRegistro(r), historico: true, origem: r.origem === "declarado" ? "declarado" : "importado",
       }));
     });
+    // O BOA põe na lista só as atividades em andamento. Na v2.1.1, a interface também gravava
+    // atividades validadas com código, inclusive no perfil exportado, sem informar a origem.
     getExt().forEach((a) => {
       if (a.status !== "validada") return;
       itens.push({ code: (a.code || "").trim().toUpperCase(), nome: a.nome || a.code || "atividade",
         horas: Number(a.horas) || 0, semestre: semIdx(a.periodo),
-        origem: a.origem === "declarado" ? "declarado" : "importado" });
+        origem: a.origem === "importado" ? "importado" : "declarado" });
     });
     return G.regras.equivalencias.resumoExtensao(itens);
   }

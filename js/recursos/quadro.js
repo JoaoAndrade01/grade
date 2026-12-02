@@ -4,7 +4,7 @@
  * Contrato (gravado pela F0 em js/vistas/linha-do-tempo.js):
  *   .quadro-item[data-mover=<código>][data-de=<período>|""]   cartão que pode mover ("" = "A alocar")
  *   .coluna[data-destino=<período>|""]                         coluna que recebe
- *   G.movePara(code, de, para)                                  move (js/recursos/periodos.js); devolve true se moveu
+ *   G.movePara(code, de, para, reg)                             move a ocorrência; devolve true se moveu
  *   G.anuncia(texto)                                            aviso para o leitor de tela
  *
  * Gesto (eventos de ponteiro, mouse e toque): pressionar o cartão e segurar ~0,3 s começa o arraste. Com o mouse, mover
@@ -16,7 +16,7 @@
  * "Mover para…" (js/recursos/mover.js) é a alternativa sem arraste (WCAG 2.5.7).
  *
  * A Linha do tempo é redesenhada por inteiro: os ouvintes ficam em `document` e no `#painel`, e o gesto guarda só o
- * código e o período de origem, nunca nós do quadro.
+ * código, período de origem e índice da ocorrência, nunca nós do quadro.
  */
 (() => {
   "use strict";
@@ -104,13 +104,14 @@
   function comeca() {
     if (!g || g.fase !== "pressao") return;
     clearTimeout(g.timer);
-    const item = document.querySelector(seletorItem(g.code, g.de)), card = item && item.querySelector(".card");
+    const ocorrencia = g.reg == null ? "" : `[data-reg="${g.reg}"]`;
+    const card = document.querySelector(`${seletorItem(g.code, g.de)} .card${ocorrencia}`);
     if (!card) return encerra();
     const r = card.getBoundingClientRect();
     g.fase = "arrasto";
     g.dx = Math.min(Math.max(g.x - r.left, 0), r.width); g.dy = Math.min(Math.max(g.y - r.top, 0), r.height);
     g.fantasma = criaFantasma(card, r);
-    item.classList.add("arrastando");
+    card.closest(".quadro-item").classList.add("arrastando");
     document.documentElement.classList.add("arrastando");
     posiciona();
     G.anuncia(`Arrastando ${g.code}. Solte num período planejado ou na A alocar. Esc cancela.`);
@@ -120,14 +121,14 @@
 
   /** Solta: move se a coluna sob o ponteiro aceita; senão o cartão fica onde estava e o anúncio diz por quê. */
   function solta() {
-    const { code, de } = g, col = colunaSob(g.x, g.y);
+    const { code, de, reg } = g, col = colunaSob(g.x, g.y);
     encerra();
     const fica = `${code} continua em ${nomeDe(de)}.`;
     if (!col) return G.anuncia(`Arraste cancelado. ${fica}`);
     const para = col.dataset.destino;
     if (para === undefined) return G.anuncia(`${col.querySelector("h2").textContent} não recebe disciplinas. ${fica}`);
     if (para === de) return G.anuncia(fica);
-    if (!G.movePara(code, de, para)) return;
+    if (!G.movePara(code, de, para, reg)) return;
     const card = document.querySelector(`${seletorItem(code, para)} .card`);
     if (card) card.focus({ preventScroll: true });   // o quadro foi redesenhado: o foco segue o cartão movido
   }
@@ -139,8 +140,9 @@
     const card = ev.target.closest && ev.target.closest(".card");
     const item = card && card.closest("#painel .quadro-item[data-mover]");
     if (!item) return;
+    const reg = card.dataset.reg;
     g = { id: ev.pointerId, code: item.dataset.mover, de: item.dataset.de || "", toque: ev.pointerType === "touch",
-      x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, fase: "pressao", alvo: null };
+      reg: reg == null ? undefined : Number(reg), x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, fase: "pressao", alvo: null };
     g.timer = setTimeout(comeca, SEGURAR_MS);
   }
   function moveNaPressao(ev) {
