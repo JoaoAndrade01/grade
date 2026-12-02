@@ -43,7 +43,8 @@
   }
 
   function escolhe({ code, de, reg, ancora, aoMover }, destino) {
-    fecha(false);
+    // O diálogo nativo devolve o foco a quem o abriu. Em uma recusa o botão continua no mesmo lugar.
+    fecha(true);
     const move = (para) => {
       if (G.movePara(code, de, para, reg)) {
         if (aoMover) aoMover(para); else focaMovido(code, para, ancora);

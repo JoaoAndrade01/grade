@@ -6348,6 +6348,36 @@ def t_e10_ace_legada(b):
     expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("0 h confirmadas · 30 h declaradas por você")
     ctx.close()
 
+@e10
+@caso("E10g · Cancelar Novo período pelo teclado volta ao botão no quadro e na folha de 320 px")
+def t_e10_cancelar_novo(b):
+    perfil = e4_perfil(("2027/1", ["COS360"]))
+    for folha in (False, True):
+        vp = {"width": 320, "height": 700} if folha else E6_D
+        ctx, pg = abre(b, vp=vp, perfil=perfil, extra={"vista": "timeline"}, nome=f"e10-cancela-{folha}", toque=folha)
+        mover = e4_mover(pg, "COS360")
+        if folha:
+            cartao_na_coluna(pg, "2027/1", "COS360").click()
+            mover = pg.locator("#detalhes [data-mover-det]")
+        mover.press("Enter")
+        pg.keyboard.press("End")
+        pg.keyboard.press("Enter")
+        expect(pg.locator("#dlg-periodo")).to_be_visible()
+        pg.keyboard.press("Escape")
+        expect(pg.locator("#dlg-periodo")).to_be_hidden()
+        expect(mover).to_be_focused(timeout=2000)
+        ctx.close()
+
+@e10
+@caso("E10h · Destino recusado por duplicata devolve o foco ao botão Mover para…")
+def t_e10_foco_duplicata(b):
+    ctx, pg, _ = e8_quadro(b, ["COS110"])
+    mover = e4_mover(pg, "COS110").first
+    mover.press("Enter")
+    pg.keyboard.press("Enter")
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/2")
+    expect(mover).to_be_focused(timeout=2000)
+    ctx.close()
 # ==== fim E10 ====
 
 CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E10
