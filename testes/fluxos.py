@@ -5166,7 +5166,77 @@ CASOS += CASOS8
 
 # ==== v3.1 · E1 · dados: arredondamento e extensão digitada ====
 # Cenários do executor E1 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E1.
-CASOS_E1 = []
+def e1_perfil_creditos(pg_obr, humanas):
+    """Todas as obrigatórias (174 cr), 40 cr de optativas, 8 de livre escolha e `humanas` cr de humanas (4 completa)."""
+    return {"periodos": [{"nome": "2025/1", "disciplinas": pg_obr + [
+        {"code": "XYZ201", "name": "Optativa fictícia", "credits": 40, "category": 2},
+        {"code": "XYZ301", "name": "Livre fictícia", "credits": 8, "category": 3},
+        {"code": "XYZ401", "name": "Humanas fictícia", "credits": humanas, "category": 4}]},
+        {"nome": "2026/2", "atual": True, "disciplinas": []}]}
+
+@caso("01i · PC-22: com 225 de 226 cr a barra mostra 'Concluída 99%' na legenda, no título do trecho e no nome acessível; 100% só com 226 de 226")
+def t_e1_arredondamento_barra(b):
+    ctx, pg = abre(b, perfil={"periodos": []}, nome="e1-01i-obr", relogio=HOJE); obr = [c for c, _, _ in obrigatorias(pg)]; ctx.close()
+    def barra(humanas, mini=False):
+        extra = {"modoClassico": False, "vista": "grade", **({"aparencia": "minimalista"} if mini else {})}
+        ctx, pg = abre(b, perfil=e1_perfil_creditos(obr, humanas), extra=extra, nome=f"e1-01i-{humanas}{'-mini' if mini else ''}", relogio=HOJE)
+        r = (pg.locator("#barra-geral .bg-total").inner_text(), pg.locator("#barra-geral .bg-legenda span:has(.seg-ok) b").inner_text(),
+             pg.locator("#barra-geral .bg-barra .seg-ok").get_attribute("title"), pg.locator("#barra-geral .bg-barra").get_attribute("aria-label"),
+             pg.locator("#barra-geral .bg-barra .seg-ok").evaluate("el => parseFloat(el.style.width)"))
+        ctx.close(); return r
+    total, legenda, titulo, _, largura = barra(3)
+    assert total.startswith("225 de 226 cr"), total
+    assert legenda == "99%", legenda                                    # antes: 100% com 1 cr faltando
+    assert titulo == "Concluída: 225 cr (99%)", titulo
+    assert abs(largura - 225 / 226 * 100) < 0.01, largura              # o desenho do trecho continua proporcional
+    _, _, _, nome_acessivel, _ = barra(3, mini=True)                   # no Minimalista os números vão no nome acessível
+    assert "Concluída 99%" in nome_acessivel and "100%" not in nome_acessivel, nome_acessivel
+    total, legenda, titulo, _, _ = barra(4)
+    assert total.startswith("226 de 226 cr") and legenda == "100%" and titulo == "Concluída: 226 cr (100%)", (total, legenda, titulo)
+
+@caso("01j · PC-23: atividade de extensão digitada (sem código, validada) soma na barra como declarada por você; 'Extensão em dia' sai com '· declarado'; ACE do Histórico continua confirmada")
+def t_e1_extensao_digitada(b):
+    extra = {"modoClassico": False, "vista": "pedidos", "foco": True}
+    cab = lambda pg: pg.locator("#painel .pedidos .sec h2", has_text="Extensão / ACE").locator("small")
+    selo_ext = lambda pg: pg.locator("#painel .estante .selo", has_text="Extensão em dia")
+    # digitada na interface: + Atividade, nome, 405 h, "validada", sem código
+    ctx, pg = abre(b, perfil={"periodos": [{"nome": "2026/2", "atual": True, "disciplinas": []}]}, extra=extra, nome="e1-01j-digitada", relogio=HOJE)
+    expect(cab(pg)).to_have_text("0 h confirmadas · exigido 405 h")
+    pg.click("#ext-add")
+    def campo(nome, valor):
+        el = pg.locator(f'[data-ext="0"][data-campo="{nome}"]')
+        if nome == "status": el.select_option(valor)
+        else: el.fill(valor); el.dispatch_event("change")
+    campo("nome", "Projeto fictício"); campo("horas", "405"); campo("status", "validada")
+    expect(cab(pg)).to_have_text("0 h confirmadas · 405 h declaradas por você · exigido 405 h")
+    assert "Extensão/ACE 405/405 h" in pg.locator("#barra-geral .bg-total").inner_text()      # as horas somam na barra (RA-16)
+    assert horas_ace(pg) == [405, 0, 0], horas_ace(pg)
+    s = {x["id"]: (x["estado"], x.get("declarado")) for x in motivacao(pg)["selos"]}
+    assert s["extensao"] == ("obtido", True), s["extensao"]
+    abre_conquistas(pg)
+    expect(selo_ext(pg)).to_have_class(re.compile(r"\bs-obtido\b")); expect(selo_ext(pg).locator(".marca-declarado")).to_have_text("· declarado")
+    pg.reload(); pg.wait_for_load_state("load"); pronto(pg, "e1-01j-digitada")                # vale depois de recarregar
+    expect(selo_ext(pg).locator(".marca-declarado")).to_have_text("· declarado")
+    ctx.close()
+    # ACE aprovada no Histórico (vem do SIGA): confirmada, selo sem a marca
+    hist = {"periodos": [{"nome": "2025/1", "disciplinas": [{"code": "ACE901", "name": "ACE fictícia", "category": 5, "horas": 405}]},
+                         {"nome": "2026/2", "atual": True, "disciplinas": []}]}
+    ctx, pg = abre(b, perfil=hist, extra=extra, nome="e1-01j-historico", relogio=HOJE)
+    expect(cab(pg)).to_have_text("405 h confirmadas · exigido 405 h")
+    s = {x["id"]: (x["estado"], x.get("declarado")) for x in motivacao(pg)["selos"]}
+    assert s["extensao"] == ("obtido", False), s["extensao"]
+    abre_conquistas(pg)
+    expect(selo_ext(pg)).to_have_class(re.compile(r"\bs-obtido\b")); assert selo_ext(pg).locator(".marca-declarado").count() == 0
+    ctx.close()
+    # as duas juntas: cada origem no seu número
+    hist["periodos"][0]["disciplinas"][0]["horas"] = 30
+    hist["extensao"] = [{"nome": "Projeto fictício", "horas": 60, "status": "validada"}]
+    ctx, pg = abre(b, perfil=hist, extra=extra, nome="e1-01j-misto", relogio=HOJE)
+    expect(cab(pg)).to_have_text("30 h confirmadas · 60 h declaradas por você · exigido 405 h")
+    assert horas_ace(pg) == [90, 0, 0], horas_ace(pg)
+    ctx.close()
+
+CASOS_E1 = [t_e1_arredondamento_barra, t_e1_extensao_digitada]
 # ==== fim E1 ====
 
 
