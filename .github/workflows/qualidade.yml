@@ -4,7 +4,7 @@ name: Qualidade
 
 on:
   push:
-    branches: ["refatoracao/**"]
+    branches: ["refatoracao/**", "planejamento/**"]
   pull_request:
 
 permissions:
