@@ -5640,7 +5640,39 @@ def t_e6_arrastar_toque(b):
     ctx.close()
 # ==== fim E6 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6
+# ==== v3.1 · E8 · correções R1 ====
+CASOS_E8 = []
+def e8(f): CASOS_E8.append(f); return f
+
+def e8_quadro(b, destino):
+    item = {"code": "XYZ901", "name": "Optativa fictícia", "credits": 4, "category": 2,
+            "equivale": "COS110", "horarios": ["seg 08-10"]}
+    perfil = {"periodos": [{"nome": "2027/1", "planejado": True, "disciplinas": [item]},
+                           {"nome": "2027/2", "planejado": True, "disciplinas": destino}]}
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="e8-quadro", relogio=HOJE)
+    return ctx, pg, item
+
+def e8_arrasta_equivalencia(pg):
+    pg.locator('.quadro-item[data-de="2027/1"][data-mover="COS110"] .card').hover()
+    pg.mouse.down()
+    e6_leva(pg, "2027/2")
+    expect(e6_fantasma(pg)).to_be_visible()
+    pg.mouse.up()
+
+@e8
+@caso("E8 · 10n: mover uma equivalência conserva o registro de origem sem levar o horário")
+def t_e8_move_equivalencia(b):
+    ctx, pg, item = e8_quadro(b, [])
+    e8_arrasta_equivalencia(pg)
+    plano = ls(pg, "plano")["periodos"]
+    assert plano["2027/1"] == [], plano
+    assert plano["2027/2"] == [{k: v for k, v in item.items() if k != "horarios"}], plano
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 movida para 2027/2")
+    ctx.close()
+
+# ==== fim E8 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E8
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
