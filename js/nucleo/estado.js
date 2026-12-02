@@ -200,8 +200,19 @@
       Object.keys(antigo).filter(codigo).forEach((c) => { m[c] = antigo[c] === "aprovado" ? "aprovada" : ""; });
       return m;
     })();
+    tiraMarcacoesVazias();
     S.tags = normalizaTags(migraTags(S.tags, S.marcacoes));
     gravaTagsConvertidas();
+  }
+  /** Marcação vazia ("" = sem tag) de versões anteriores: sai na carga, para não esconder o que o perfil traz (14aa). */
+  function tiraMarcacoesVazias() {
+    const vazias = Object.keys(S.marcacoes).filter((c) => S.marcacoes[c] === "");
+    if (!vazias.length) return;
+    S.marcacoes = clone(S.marcacoes);   // pode ser o objeto do perfil carregado: a limpeza não mexe nele
+    vazias.forEach((c) => { delete S.marcacoes[c]; });
+    try {   // regrava só quando as marcações vieram do armazenamento deste navegador
+      if (load("marcacoes", null, marcacoesValidas)) localStorage.setItem(STORE + "marcacoes", JSON.stringify(S.marcacoes));
+    } catch (e) { /* armazenamento indisponível: a limpeza vale só nesta visita */ }
   }
   function gravaTagsConvertidas() {
     try {   // grava a conversão das tags salvas neste navegador (a marcação continua apontando para o mesmo id)
