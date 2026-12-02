@@ -198,7 +198,7 @@
     const i = S.M.info(code);
     return movel(card({
       code, name: i.name, cat: i.category, status: "planejado", origem: "marcação", icone: ICONE_MARCACAO,
-      meta: metaDe(code, valorCat(i), i.category), sub: `<span class="etq-sem-periodo">planejada sem período ✎</span>`,
+      meta: metaDe(code, valorCat(i), i.category), sub: `<span class="etq-sem-periodo">planejada sem período&nbsp;✎</span>`,
     }), code, "");
   }
   /** O que falta de um grupo, sem período; com catálogo de optativas, leva "Escolher optativa…" (PC-26). */
@@ -220,7 +220,8 @@
       const resta = G.regras.equivalencias.restaAAlocar(tot[k]);
       if (resta > 0) cards += cartaoDoGrupo(k, resta);
     }
-    return coluna("A alocar", `<span class="chip chip-alerta">${falta.length + semPeriodo.length} disciplinas</span>`, cards, "col-alocar", "", 'data-destino=""');
+    const n = falta.length + semPeriodo.length;
+    return coluna("A alocar", `<span class="chip chip-alerta">${n} ${n === 1 ? "disciplina" : "disciplinas"}</span>`, cards, "col-alocar", "", 'data-destino=""');
   }
   /** "+ Período" no fim do quadro (PC-26, caso 10o). Não é `.coluna`: não recebe arraste. */
   const htmlNovoPeriodo = () => `<div class="quadro-novo"><button type="button" class="btn btn-sm" id="quadro-novo-periodo" data-quadro-acao="novo"`

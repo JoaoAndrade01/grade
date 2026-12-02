@@ -4550,6 +4550,10 @@ def t_trilha_teclado_modificadores(b):
             segura(tecla, apaga)
             assert (ls(pg, "marcacoes") or {}) == {}, (tecla, apaga, ls(pg, "marcacoes"))
             expect(pg.locator("#detalhes")).to_be_hidden()
+            # No Firefox, a rolagem nativa das setas ou do Espaço fora do cartão pode continuar após scrollTo(0, 0).
+            # Recarrega a página depois de conferir o gesto para que essa rolagem não cancele o próximo Espaço.
+            if tecla in ("ArrowRight", "ArrowDown") or (tecla == "repeat" and apaga == "foco"):
+                pg.reload(); pronto(pg, "trilha-teclado")
     # o Espaço curto seguinte continua ativando (pinta com a tag padrão)
     pg.evaluate("window.scrollTo(0, 0)"); card.focus(); pg.keyboard.press(" ")
     assert ls(pg, "marcacoes") == {"MAC248": "aprovada"}, ls(pg, "marcacoes")
@@ -5382,7 +5386,7 @@ def t_e4_planejada_sem_periodo(b):
     assert pg.locator("#painel .col-alocar .quadro-item").first.get_attribute("data-mover") == "EEL878"   # no alto da coluna, antes das pendentes
     card = item.locator(".card")
     expect(card).to_have_class(re.compile(r"\bs-planejado\b"))
-    assert card.locator(".sub").inner_text().strip() == "planejada sem período ✎", card.locator(".sub").inner_text()
+    expect(card.locator(".sub")).to_have_text("planejada sem período ✎")
     expect(card).to_have_accessible_name(re.compile(r"Planejada · marcação.*planejada sem período"))     # marcação sua, nunca dado oficial
     expect(e4_mover(pg, "EEL878")).to_be_visible(); expect(e4_mover(pg, "EEL878")).to_have_text("Mover para…")
     assert e4_onde(pg, "MAC238") == "2027/1"                                    # a pintada que já tem período não repete na A alocar
@@ -5397,7 +5401,8 @@ def t_e4_planejada_sem_periodo(b):
     assert e4_onde(pg, "EEL878") == "2027/1" and "sem período" not in e4_card(pg, "EEL878").inner_text()
     assert e4_planejada_cr(pg) == cr
     e4_mover(pg, "EEL878").click(); e4_escolhe(pg, "A alocar")
-    assert e4_onde(pg, "EEL878") == "" and "planejada sem período ✎" in e4_card(pg, "EEL878").inner_text()
+    assert e4_onde(pg, "EEL878") == ""
+    expect(e4_card(pg, "EEL878").locator(".sub")).to_have_text("planejada sem período ✎")
     assert ls(pg, "marcacoes") == {"EEL878": "planejada", "MAC238": "planejada"}                      # mover não mexe na marcação
     ctx.close()
 
@@ -6240,7 +6245,36 @@ def t_e8_fase_creditos_exatos(b):
     ctx.close()
 # ==== fim E8 ====
 
-CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8
+# ==== v3.1 · E9 · miúdos ====
+CASOS_E9 = []
+
+@caso("E9 · no celular: lápis e numeral no fim do texto ficam juntos; A alocar usa singular e plural")
+def t_e9_miudos(b):
+    ctx, pg = abre(b, vp=C320, toque=True, nome="e9-curriculo")
+    cursadas = pg.evaluate("window.courses[1].map(c => c.code).filter(c => c && !['EEL878', 'EEL879'].includes(c))")
+    ctx.close()
+    perfil = {"periodos": [{"nome": "2025/1", "disciplinas": cursadas},
+                           {"nome": "2026/2", "atual": True, "disciplinas": []},
+                           {"nome": "2027/1", "planejado": True, "disciplinas": ["EEL879"]}]}
+    extra = {"vista": "timeline", "marcacoes": {"EEL878": "planejada"}}
+    ctx, pg = abre(b, vp=C320, toque=True, perfil=perfil, extra=extra, nome="e9-miudos", relogio=HOJE)
+    chip = pg.locator("#painel .col-alocar .chip")
+    vistos = {"singular": chip.text_content(),
+              "nome": e4_card(pg, "EEL878").locator(".nome").text_content(),
+              "quadro": e4_card(pg, "EEL878").locator(".etq-sem-periodo").text_content()}
+    e4_mover(pg, "EEL879").focus(); pg.keyboard.press("Enter")
+    e4_escolhe(pg, "A alocar")
+    vistos["plural"] = chip.text_content()
+    pg.locator('.abas [data-vista="cronograma"]').click()
+    vistos["cronograma"] = e5_pendencia(pg, "EEL878").locator("small").text_content()
+    assert vistos == {"singular": "1 disciplina", "plural": "2 disciplinas", "nome": "Redes de Computadores\u00a0I",
+                      "quadro": "planejada sem período\u00a0✎", "cronograma": "planejada sem período\u00a0✎"}, vistos
+    ctx.close()
+
+CASOS_E9.append(t_e9_miudos)
+# ==== fim E9 ====
+
+CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS_E7 + CASOS_E8 + CASOS_E9
 
 
 def rodar(navegador, url, pasta, fixtures_pdf, filtro=None):
