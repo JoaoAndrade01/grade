@@ -907,6 +907,8 @@ def t_cr03_historico(b):
         largura = progresso.locator(".b-ok").evaluate("el => parseFloat(el.style.width)")
         pg_barra[nome] = pg.locator("#barra-geral .bg-total").inner_text()
         pg.click('[data-vista="pedidos"]')
+        if nome == "periodos-distintos":
+            expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("30 h confirmadas · 30 h declaradas por você")
         observado[nome] = (horas_ace(pg), bloco, pg.locator(".ace-duplicidade").count(), largura)
         ctx.close()
     esperados = {
@@ -921,7 +923,7 @@ def t_cr03_historico(b):
         assert avisos_ace == int(bool(pendentes)), observado
         assert abs(largura - confirmadas / 405 * 100) < 0.01, observado
 
-@caso("CR-03: duas entradas no mesmo período confirmam o maior valor e separam as demais horas")
+@caso("CR-03: duas entradas no mesmo período contam o maior valor e separam as demais horas")
 def t_cr03_lista(b):
     perfil = {"periodos": [], "extensao": [
         {"code": "EEW002", "horas": 20, "periodo": "2026/1", "status": "validada"},
@@ -933,6 +935,7 @@ def t_cr03_lista(b):
     completo(pg, "pedidos")
     observado = horas_ace(pg)
     assert observado == [35, 20, 15], observado
+    expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("0 h confirmadas · 35 h declaradas por você")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("Possível duplicidade")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("20 h a confirmar")
     expect(pg.locator(".ace-duplicidade")).to_contain_text("EEW002")
@@ -3808,17 +3811,18 @@ def t_foco_ajustes(b):
     expect(card).not_to_contain_text("Devagar e sempre"); expect(card).to_contain_text("O período 2027/1 tem 2 matérias difíceis. Vale planejar com folga.")
     ctx.close()
 
-@caso("ACE com origens diferentes: 405 h validadas e 30 h registradas por você no mesmo código, em outro semestre, não deixam Extensão em dia nem Acabou! como declarado")
+@caso("ACE com origens diferentes: 405 h do Histórico e 30 h declaradas no mesmo código, em outro semestre, mantêm os selos sem a marca de declaração")
 def t_ace_origem(b):
     ctx, pg = abre(b, perfil={"periodos": []}, nome="ace-origem-obr", relogio=HOJE); obr = [c for c, _, _ in obrigatorias(pg)]; ctx.close()
     perfil = {"periodos": [{"nome": "2025/1", "disciplinas": obr + [{"code": "XYZ201", "name": "Optativa fictícia", "credits": 40, "category": 2},
                 {"code": "XYZ301", "name": "Livre fictícia", "credits": 8, "category": 3}, {"code": "XYZ401", "name": "Humanas fictícia", "credits": 4, "category": 4}]},
+                           {"nome": "2026/1", "disciplinas": [{"code": "ACE901", "name": "ACE fictícia do Histórico", "category": 5, "horas": 405}]},
                            {"nome": "2026/2", "atual": True, "disciplinas": []}],
-              "extensao": [{"code": "ACE901", "nome": "Atividade validada fictícia", "periodo": "2026/2", "horas": 405, "status": "validada"}],
-              "aprovacoesDeclaradas": [{"code": "ACE901", "name": "Atividade declarada fictícia", "semestre": "2025/1", "registradoEm": "2026-11-27", "horas": 30, "category": 5}]}
+              "extensao": [{"code": "ACE901", "nome": "Atividade declarada fictícia", "periodo": "2025/1", "horas": 30, "status": "validada", "origem": "declarado"}]}
     ctx, pg = abre(b, perfil=perfil, extra={"modoClassico": False, "vista": "grade", "foco": True}, nome="ace-origem", relogio=HOJE)
     s = {x["id"]: (x["estado"], x.get("declarado")) for x in motivacao(pg)["selos"]}
     assert s["extensao"] == ("obtido", False) and s["acabou"] == ("obtido", False), s
+    assert horas_ace(pg) == [435, 0, 0], horas_ace(pg)
     ctx.close()
 
 @caso("Previsão e selo do Notion só com o registrado e o plano: créditos manuais não cumprem; primeiro semestre coberto, sem repetir disciplina, com o semestre das horas de ACE")
@@ -6318,6 +6322,30 @@ def t_e10_linha_sem_periodos(b):
     expect(pg.locator("#dlg-periodo")).to_be_visible()
     pg.locator("#form-periodo [type=submit]").click()
     expect(pg.locator(".col-planejado h2")).to_be_focused()
+    ctx.close()
+
+@e10
+@caso("E10f · ACE validada legada com código é declarada no plano e no perfil exportado")
+def t_e10_ace_legada(b):
+    ext = [{"code": "EEWZ52", "nome": "Projeto fictício", "horas": 405, "periodo": "2025/1", "status": "validada"}]
+    texto = "0 h confirmadas · 405 h declaradas por você"
+    for exportada in (False, True):
+        extra = {"vista": "pedidos", "conquistasFora": True}
+        perfil = {"periodos": []}
+        if exportada:
+            perfil["extensao"] = ext
+        else:
+            extra["plano"] = {"extensao": ext, "periodos": {}, "novos": []}
+        ctx, pg = abre(b, perfil=perfil, extra=extra, nome=f"e10-ace-{exportada}", relogio=HOJE)
+        expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text(texto, timeout=2000)
+        assert pg.evaluate("GradeInterativa.perfilExportado().extensao") == ext
+        abre_conquistas(pg)
+        expect(pg.locator(".selo", has_text="Extensão em dia").locator(".marca-declarado")).to_have_text("· declarado")
+        ctx.close()
+
+    extra = {"vista": "pedidos", "marcacoes": {"EEW002": "aprovada"}}
+    ctx, pg = abre(b, perfil={"periodos": []}, extra=extra, nome="e10-ace-pincel")
+    expect(pg.locator(".pedidos h2", has_text="Extensão / ACE")).to_contain_text("0 h confirmadas · 30 h declaradas por você")
     ctx.close()
 
 # ==== fim E10 ====

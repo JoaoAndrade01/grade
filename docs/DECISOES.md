@@ -622,6 +622,17 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   perfil por arquivo. Limpar e Borracha agora apagam a marcação, voltando ao que o perfil diz; a v2.1.1 lê a ausência
   como "sem marcação", então a volta não perde dado. "Sem tag" nos Detalhes passa a ser "voltar ao perfil".
 
+### PC-28 · Origem das horas de ACE legadas
+
+- **Estado:** aceita (2026-12-02), revisão R2 da v3.1. Aplica PC-23.
+- **Evidência:** na v2.1.1, o editor gravava código, nome, horas, período e situação na lista de extensão sem
+  `origem`. A exportação levava essa mesma lista ao perfil. A importação preserva a lista anterior e acrescenta
+  apenas as ACE em andamento do BOA. Uma entrada validada sem origem, mesmo num perfil importado, é ambígua.
+- **Decisão:** horas de ACE aprovadas no Histórico ou com origem importada explícita são confirmadas. Entradas
+  validadas de origem ausente ou ambígua e marcações manuais são declaradas. A regra de duplicidade e os dados
+  salvos mantêm o formato atual.
+- **Consequências:** E10f, 01d e 01f.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada
