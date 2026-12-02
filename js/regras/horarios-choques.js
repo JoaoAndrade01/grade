@@ -48,5 +48,28 @@
     return { ocup, choques, textoChoques };
   }
 
-  return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo };
+  /** Células de um item do quadro (PC-25): `celulas` em Set ou lista; ausente = sem horário. */
+  const celulasDe = (it) => new Set(it.celulas || []);
+  /** Códigos dos itens sem horário (caso 10l), na ordem dos itens. */
+  const semHorario = (itens) => itens.filter((it) => !celulasDe(it).size).map((it) => it.code);
+  /** Certo só com os dois horários gravados; com algum vindo da referência (estimativa, RA-20), é possível. */
+  const nivelDoChoque = (a, b) => (a === "gravado" && b === "gravado" ? "certo" : "possivel");
+
+  /**
+   * Choques de um período em níveis (PC-25, caso 10m): código → [{ com, nivel }], só para quem choca. Simétrico,
+   * sem repetir o par e sem a própria disciplina; cada lista segue a ordem dos itens. Sem horário nunca choca.
+   * @param itens [{ code, celulas, origem }] · `origem`: "gravado" (horário do plano) ou "referencia"
+   */
+  function choquesEmNiveis(itens) {
+    const lista = itens.map((it) => ({ code: it.code, cel: celulasDe(it) }));
+    const origem = new Map(itens.slice().reverse().map((it) => [it.code, it.origem]));   // repetido: vale o primeiro
+    const r = {};
+    lista.forEach((a) => {
+      const com = [...new Set(chocaCom(a.cel, lista, a.code))];
+      if (com.length && !r[a.code]) r[a.code] = com.map((b) => ({ com: b, nivel: nivelDoChoque(origem.get(a.code), origem.get(b)) }));
+    });
+    return r;
+  }
+
+  return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo, semHorario, choquesEmNiveis };
 });

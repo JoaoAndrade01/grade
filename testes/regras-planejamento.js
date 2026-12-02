@@ -110,6 +110,43 @@ caso("Prévia do SIGA: renomear o atual tira a marca de deduzido e leva a extens
   assert.equal(semAtual.periodos[0].nome, "2026/1");
 });
 
+// Status efetivo como o de js/nucleo/modelo.js `statusDe`: a marcação do pincel vence o perfil.
+const statusCom = (m, marcacoes) => (code) => Object.hasOwn(marcacoes, code) ? marcacoes[code] : P.statusDosRegistros(m.regs[code], false);
+// Duas obrigatórias fictícias no plano: fora de todos os períodos de PERIODOS.
+const [LIVRE_A, LIVRE_B] = janela.courses[1].map((c) => c.code).filter((c) => c && !["MAC118", "MAC128"].includes(c));
+
+caso("Planejada sem período (10j, PC-24): a tag Planejada fora de todo período, na ordem dos candidatos", () => {
+  const m = modelo(PERIODOS);
+  const statusDe = statusCom(m, { [LIVRE_A]: "planejado", [LIVRE_B]: "planejado" });
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusDe, [LIVRE_B, "MAC118", OPT_B, LIVRE_A]), [LIVRE_B, LIVRE_A]);
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusDe, [LIVRE_A, LIVRE_B, LIVRE_A, "", undefined]), [LIVRE_A, LIVRE_B]);   // sem repetir
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusCom(m, { [LIVRE_A]: "aprovado" }), [LIVRE_A, LIVRE_B]), []);       // outra tag não entra
+  assert.deepEqual(R.planejadasSemPeriodo([], statusDe, [LIVRE_A]), [LIVRE_A]);
+});
+
+caso("Planejada sem período (10k): estar num período planejado, como código ou como alvo, conta como alocada", () => {
+  const periodos = PERIODOS.slice(0, 3).concat({ nome: "2027/2", planejado: true, disciplinas: [{ code: "XYZ101", equivale: LIVRE_A }] });
+  const m = modelo(periodos);
+  const item = m.periodos.find((p) => p.nome === "2027/2").itens[0];
+  assert.deepEqual([item.code, item.alvo], ["XYZ101", LIVRE_A]);
+  const statusDe = statusCom(m, { XYZ101: "planejado", [LIVRE_B]: "planejado" });
+  assert.equal(statusDe(LIVRE_A), "planejado");                                              // planejada pelo período, via alvo
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusDe, [LIVRE_A, "XYZ101", OPT_B, LIVRE_B]), [LIVRE_B]);
+});
+
+caso("Planejada sem período: o período atual conta como alocado; o cursado não conta", () => {
+  const m = modelo(PERIODOS);
+  const statusDe = statusCom(m, { MAC128: "planejado", MAC118: "planejado", [OPT_A]: "planejado" });
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusDe, ["MAC128", OPT_A, "MAC118"]), ["MAC118"]);   // MAC118 só no cursado
+});
+
+caso("Planejada sem período: sem a lista de candidatos, olha só os códigos que aparecem nos períodos", () => {
+  const m = modelo(PERIODOS);
+  const statusDe = statusCom(m, { MAC118: "planejado", [LIVRE_A]: "planejado" });
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusDe), ["MAC118"]);                  // LIVRE_A não está em período nenhum
+  assert.deepEqual(R.planejadasSemPeriodo(m.periodos, statusCom(m, {})), []);
+});
+
 let falhas = 0;
 for (const [nome, f] of casos) {
   try { f(); console.log("OK   ", nome); }

@@ -68,6 +68,63 @@ caso("ocupacaoDoPeriodo (10b): choque nas duas, por célula em ordem e agrupado 
   assert.deepEqual(livre.choques, []); assert.deepEqual(livre.textoChoques, {});
 });
 
+/** Item do quadro (PC-25): células do horário gravado ("gravado") ou do horário de referência ("referencia"). */
+const doQuadro = (code, horarios, origem = "gravado") => ({ code, celulas: P.parseHorarios(horarios), origem });
+const certo = (com) => ({ com, nivel: "certo" });
+const possivel = (com) => ({ com, nivel: "possivel" });
+/** Todo choque de A com B aparece em B com A, no mesmo nível. */
+const simetrico = (r) => Object.entries(r).every(([a, v]) => v.every((x) => (r[x.com] || []).some((y) => y.com === a && y.nivel === x.nivel)));
+
+caso("choquesEmNiveis (10m, PC-25): dois horários gravados sobrepostos dão choque certo nas duas", () => {
+  const r = H.choquesEmNiveis([doQuadro("XYZ501", ["ter 13-15", "qui 13-15"]), doQuadro("XYZ502", ["ter 14-16", "qui 13-15"])]);
+  assert.deepEqual(r, { XYZ501: [certo("XYZ502")], XYZ502: [certo("XYZ501")] });   // várias células, um aviso só
+  assert.ok(simetrico(r));
+  assert.deepEqual(H.choquesEmNiveis([doQuadro("XYZ501", ["ter 13-15"]), doQuadro("XYZ502", ["ter 15-17"])]), {});   // encostado não choca
+  assert.deepEqual(H.choquesEmNiveis([]), {});
+});
+
+caso("choquesEmNiveis (10m): com algum horário vindo só da referência, o choque é possível", () => {
+  const umaRef = H.choquesEmNiveis([doQuadro("XYZ501", ["ter 13-15"]), doQuadro("XYZ502", ["ter 14-16"], "referencia")]);
+  assert.deepEqual(umaRef, { XYZ501: [possivel("XYZ502")], XYZ502: [possivel("XYZ501")] });
+  const duasRef = H.choquesEmNiveis([doQuadro("XYZ501", ["ter 13-15"], "referencia"), doQuadro("XYZ502", ["ter 14-16"], "referencia")]);
+  assert.deepEqual(duasRef, { XYZ501: [possivel("XYZ502")], XYZ502: [possivel("XYZ501")] });
+  assert.ok(simetrico(umaRef) && simetrico(duasRef));
+});
+
+caso("choquesEmNiveis (10l): sem horário (células vazias ou ausentes) nunca choca", () => {
+  const itens = [doQuadro("XYZ501", ["ter 13-15"]), doQuadro("XYZ502", []), { code: "XYZ503", origem: "gravado" },
+    { code: "XYZ504", celulas: [], origem: "referencia" }];
+  assert.deepEqual(H.choquesEmNiveis(itens), {});
+  assert.deepEqual(H.choquesEmNiveis([doQuadro("XYZ502", []), { code: "XYZ503" }]), {});
+});
+
+caso("choquesEmNiveis (10m): três itens, cada par no seu nível, simétrico e sem a própria disciplina", () => {
+  const itens = [doQuadro("XYZ501", ["ter 13-15", "qua 08-10"]), doQuadro("XYZ502", ["ter 14-16"]),
+    doQuadro("XYZ503", ["qua 09-11"], "referencia"), doQuadro("XYZ504", [])];
+  const r = H.choquesEmNiveis(itens);
+  assert.deepEqual(r, { XYZ501: [certo("XYZ502"), possivel("XYZ503")], XYZ502: [certo("XYZ501")], XYZ503: [possivel("XYZ501")] });
+  assert.ok(simetrico(r));
+  assert.ok(Object.entries(r).every(([a, v]) => v.every((x) => x.com !== a)));
+  const todos = H.choquesEmNiveis([doQuadro("XYZ501", ["seg 08-10"]), doQuadro("XYZ502", ["seg 08-10"], "referencia"), doQuadro("XYZ503", ["seg 09-10"])]);
+  assert.deepEqual(todos, { XYZ501: [possivel("XYZ502"), certo("XYZ503")], XYZ502: [possivel("XYZ501"), possivel("XYZ503")],
+    XYZ503: [certo("XYZ501"), possivel("XYZ502")] });
+  assert.ok(simetrico(todos));
+});
+
+caso("choquesEmNiveis: aceita células em Set ou em lista e não altera os itens", () => {
+  const itens = [{ code: "XYZ501", celulas: [113, 114], origem: "gravado" }, { code: "XYZ502", celulas: new Set([114, 115]), origem: "gravado" }];
+  assert.deepEqual(H.choquesEmNiveis(itens), { XYZ501: [certo("XYZ502")], XYZ502: [certo("XYZ501")] });
+  assert.deepEqual(itens, [{ code: "XYZ501", celulas: [113, 114], origem: "gravado" }, { code: "XYZ502", celulas: new Set([114, 115]), origem: "gravado" }]);
+});
+
+caso("semHorario (10l): códigos dos itens sem células, na ordem dos itens", () => {
+  const itens = [doQuadro("XYZ502", []), doQuadro("XYZ501", ["ter 13-15"]), { code: "XYZ503", origem: "gravado" },
+    { code: "XYZ504", celulas: [], origem: "referencia" }, doQuadro("XYZ505", ["qua 08-10"], "referencia")];
+  assert.deepEqual(H.semHorario(itens), ["XYZ502", "XYZ503", "XYZ504"]);
+  assert.deepEqual(H.semHorario([doQuadro("XYZ501", ["ter 13-15"])]), []);
+  assert.deepEqual(H.semHorario([]), []);
+});
+
 let falhas = 0;
 for (const [nome, f] of casos) {
   try { f(); console.log("OK   ", nome); }

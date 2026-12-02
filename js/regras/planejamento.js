@@ -64,6 +64,20 @@
   const planejadasDoGrupo = (periodos, k) => periodosPlanejaveis(periodos)
     .flatMap((p) => p.itens.filter((it) => it.category == k && emCurso(it.status)).map((it) => ({ p: p.nome, it })));
 
+  /** Códigos que os períodos citam, como disciplina cursada (`code`) ou como a que ela vale (`alvo`). */
+  const codigosDosPeriodos = (periodos) => periodos.flatMap((p) => p.itens.flatMap((it) => [it.code, it.alvo]));
+  /**
+   * Planejadas sem período (PC-24, casos 10j e 10k): códigos com status "planejado" que não estão, nem como `code`
+   * nem como `alvo`, em nenhum período atual ou planejado. Estar só num período cursado não conta como alocada.
+   * @param statusDe status efetivo de um código (js/nucleo/modelo.js `statusDe`: o pincel vence o perfil)
+   * @param codigos candidatos, na ordem da resposta; sem a lista, só os códigos que aparecem em algum período
+   */
+  function planejadasSemPeriodo(periodos, statusDe, codigos) {
+    const alocados = new Set(codigosDosPeriodos(periodosPlanejaveis(periodos)));
+    return [...new Set(codigos || codigosDosPeriodos(periodos))]
+      .filter((code) => code && !alocados.has(code) && statusDe(code) === "planejado");
+  }
+
   return { periodosPlanejaveis, periodosFuturos, conflitoPeriodo, renomeiaPeriodoAtual, erroNovoPeriodo,
-    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo };
+    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo, planejadasSemPeriodo };
 });
