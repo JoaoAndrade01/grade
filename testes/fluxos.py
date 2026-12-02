@@ -5346,6 +5346,120 @@ CASOS_E4 = []
 # ==== v3.1 · E5 · pontas: Cronograma e Optativas ====
 # Cenários do executor E5 entram entre esta linha e a marca de fim. Use @caso e acrescente a CASOS_E5.
 CASOS_E5 = []
+def e5(f): CASOS_E5.append(f); return f
+
+def e5_destinos(pg): return pg.locator(".menu-mover .menu-mover-item").all_inner_texts()
+def e5_destino(pg, nome): return pg.locator(".menu-mover .menu-mover-item", has_text=re.compile(f"^{re.escape(nome)}$"))
+def e5_plano(pg, nome): return ((ls(pg, "plano") or {}).get("periodos") or {}).get(nome)
+def e5_pendencia(pg, code): return pg.locator("#painel .plano .lista-plano").first.locator("li", has_text=code)
+def e5_previsao(pg): p = motivacao(pg)["previsao"]; return p["estado"], p.get("semestre"), p["texto"]
+def e5_perfil_optativa():
+    """Perfil fictício: COC602 (optativa) planejada em 2027/1 com horário gravado; 2027/2 planejado e vazio."""
+    p = perfil_rf11([{"code": "COC602", "horarios": ["ter 10-12", "qui 10-12"]}])
+    p["periodos"].append({"nome": "2027/2", "planejado": True, "disciplinas": []})
+    return p
+
+@e5
+@caso("10k · planejada sem período no Cronograma e no Foco (PC-24): as pendências listam a disciplina com a etiqueta e 'Mover para…'; a previsão de formatura continua contando que ela falta; movida para 2027/1, sai das pendências e a previsão acompanha")
+def t_e5_pendencia_sem_periodo(b):
+    ctx, pg = abre(b, perfil={"periodos": []}, nome="e5-10k-obr", relogio=HOJE)
+    obr = [c for c, _, _ in obrigatorias(pg)]; x = obr[0]
+    nome = pg.evaluate("(c) => window.courses[1].find((d) => d.code === c).name", x); ctx.close()
+    it = lambda code, cr, cat: {"code": code, "name": "Disciplina fictícia " + code, "credits": cr, "category": cat}
+    perfil = {"periodos": [{"nome": "2025/1", "disciplinas": obr[1:]}, {"nome": "2026/2", "atual": True, "disciplinas": []},
+                           {"nome": "2027/1", "planejado": True, "disciplinas": [it("XYZ201", 40, 2), it("XYZ301", 8, 3), it("XYZ401", 4, 4)]}],
+              "extensao": [{"nome": "Projeto fictício", "horas": 405, "periodo": "2027/1", "status": "planejada"}]}
+    # sem a tag: pendência comum, sem etiqueta nem "Mover para…"; a previsão diz que a obrigatória falta
+    ctx, pg = abre(b, perfil=perfil, extra={"vista": "cronograma"}, nome="e5-10k-sem-tag", relogio=HOJE)
+    expect(e5_pendencia(pg, x)).to_have_count(1); expect(e5_pendencia(pg, x)).not_to_contain_text("planejada sem período")
+    assert e5_pendencia(pg, x).locator("button").count() == 0
+    sem_tag = e5_previsao(pg); assert sem_tag[0] == "pendente" and nome in sem_tag[2], sem_tag
+    ctx.close()
+    # com a tag "Planejada" e nenhum período: continua nas pendências, com a etiqueta e "Mover para…"
+    ctx, pg = abre(b, perfil=perfil, extra={"vista": "cronograma", "marcacoes": {x: "planejada"}}, nome="e5-10k", relogio=HOJE)
+    li = e5_pendencia(pg, x)
+    expect(li).to_have_count(1); expect(li).to_contain_text(nome); expect(li).to_contain_text("planejada sem período")
+    mover = li.get_by_role("button", name=re.compile("Mover para…")); expect(mover).to_be_visible()
+    assert e5_previsao(pg) == sem_tag, (e5_previsao(pg), sem_tag)                          # a previsão não muda
+    foto(pg, "e5-10k-pendencia")
+    # Foco: a mesma lista no Cronograma; o cartão da fase mostra a mesma previsão
+    pg.click("#btn-foco"); expect(pg.locator("#btn-foco")).to_have_attribute("aria-pressed", "true")
+    aba_ativa(pg, "cronograma"); expect(e5_pendencia(pg, x)).to_contain_text("planejada sem período")
+    abre_conquistas(pg); expect(pg.locator("#painel .previsao")).to_contain_text(nome)
+    assert e5_previsao(pg) == sem_tag
+    pg.click('[data-vista="cronograma"]')
+    # "Mover para…" (de = A alocar): só os planejados e "Novo período…"; movida, sai das pendências sem horário gravado
+    mover = e5_pendencia(pg, x).get_by_role("button", name=re.compile("Mover para…"))
+    mover.focus(); pg.keyboard.press("Enter")
+    assert e5_destinos(pg) == ["2027/1", "Novo período…"], e5_destinos(pg)
+    pg.keyboard.press("Enter")                                                            # o foco já está em 2027/1
+    expect(pg.locator(".menu-mover")).to_have_count(0); expect(e5_pendencia(pg, x)).to_have_count(0)
+    assert {"code": x} in e5_plano(pg, "2027/1"), ls(pg, "plano")
+    expect(pg.locator(f'#painel .crono-item [data-csel="{x}"]')).to_have_count(1)
+    assert foco_em(pg, f'#painel .crono-item [data-csel="{x}"]'), descreve_foco(pg)
+    depois = e5_previsao(pg); assert depois[:2] == ("previsao", "2027/1"), depois
+    ctx.close()
+
+@e5
+@caso("10p · escolher optativa (PC-26): chegar pelo grupo do cartão abre a aba Optativas com o filtro do grupo aplicado; cada optativa tem 'Mover para…' sem tirar os botões de planejar nem os filtros")
+def t_e5_optativas_do_grupo(b):
+    ctx, pg = abre(b, perfil=e5_perfil_optativa(), extra={"vista": "timeline", "filtros": {**FILTROS_RF11, "prefixo": "COS"}}, nome="e5-10p")
+    aba_ativa(pg, "timeline")
+    pg.evaluate("window.Grade.abreOptativasDoGrupo(4)")                                     # o que "Escolher optativa…" chama
+    espera_hash(pg, "#/optativas"); aba_ativa(pg, "optativas")
+    expect(pg.locator('[data-fgrupo="4"]')).to_have_attribute("aria-pressed", "true")
+    expect(pg.locator('[data-fgrupo="2"]')).to_have_attribute("aria-pressed", "false")
+    expect(pg.locator('[data-fprefixo=""]')).to_have_class(re.compile(r"\bon\b"))          # o prefixo antigo não esconde o grupo
+    codigos = opt_codigos(pg); assert codigos, "a lista ficou vazia"
+    do_grupo = set(pg.evaluate("window.optativas[1].filter((o) => o.category == 4).map((o) => o.code)"))
+    assert set(codigos) <= do_grupo, set(codigos) - do_grupo
+    assert ls(pg, "filtros")["grupo"] == "4"
+    # cada optativa tem um "Mover para…", ao lado dos botões de planejar (um por período planejado)
+    assert pg.locator(".opt-grid .opt").count() == len(codigos)
+    assert pg.locator(".opt-grid .opt [data-optmover]").count() == len(codigos)
+    assert pg.locator(".opt-grid .opt [data-plan]").count() == 2 * len(codigos)
+    cartao = pg.locator(f'.opt[data-code="{codigos[0]}"]')
+    mover = cartao.get_by_role("button", name=re.compile("Mover para…")); expect(mover).to_have_count(1)
+    mover.click()
+    assert e5_destinos(pg) == ["2027/1", "2027/2", "Novo período…"], e5_destinos(pg)       # sem período: não há "A alocar"
+    foto(pg, "e5-10p-menu")
+    pg.keyboard.press("Escape"); expect(pg.locator(".menu-mover")).to_have_count(0)
+    assert foco_em(pg, f'.opt[data-code="{codigos[0]}"] [data-optmover]'), descreve_foco(pg)
+    expect(pg.locator("#detalhes")).to_be_hidden()                                          # o botão não abre os Detalhes
+    # os botões e os filtros de antes continuam
+    cartao.locator('[data-plan="2027/2"]').click()
+    expect(pg.locator(f'.opt[data-code="{codigos[0]}"] [data-plan="2027/2"]')).to_have_class(re.compile(r"\bon\b"))
+    pg.locator('[data-fcheck="liberadas"]').click(); expect(pg.locator('[data-fcheck="liberadas"]')).to_have_attribute("aria-pressed", "true")
+    pg.locator('[data-fgrupo="2"]').click(); expect(pg.locator('.opt[data-code="COC602"] [data-optmover]')).to_have_count(1)
+    ctx.close()
+
+@e5
+@caso("10q · Optativas (PC-26): 'Mover para…' leva a optativa de 2027/1 para 2027/2 sem horário, pelo teclado; a origem aparece marcada; o foco volta ao botão; 'A alocar' tira do plano")
+def t_e5_optativas_mover(b):
+    ctx, pg = abre(b, perfil=e5_perfil_optativa(), extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="e5-10q")
+    cartao = pg.locator('.opt[data-code="COC602"]'); sel = '.opt[data-code="COC602"] [data-optmover]'
+    expect(cartao.locator('[data-plan="2027/1"]')).to_have_class(re.compile(r"\bon\b"))
+    pg.locator(sel).focus(); pg.keyboard.press("Enter")
+    assert e5_destinos(pg) == ["2027/1 · aqui", "2027/2", "A alocar", "Novo período…"], e5_destinos(pg)
+    expect(e5_destino(pg, "2027/1 · aqui")).to_be_disabled()
+    assert foco_em(pg, ".menu-mover-item:not([disabled])") and pg.evaluate("document.activeElement.textContent") == "2027/2", descreve_foco(pg)
+    pg.keyboard.press("Enter")
+    expect(pg.locator(".menu-mover")).to_have_count(0)
+    assert e5_plano(pg, "2027/1") == [] and e5_plano(pg, "2027/2") == [{"code": "COC602"}], ls(pg, "plano")   # sem horário
+    expect(pg.locator("#anuncio")).to_contain_text("COC602 movida para 2027/2")
+    expect(cartao.locator('[data-plan="2027/2"]')).to_have_class(re.compile(r"\bon\b"))
+    expect(cartao.locator('[data-plan="2027/1"]')).not_to_have_class(re.compile(r"\bon\b"))
+    assert foco_em(pg, sel), descreve_foco(pg)
+    foto(pg, "e5-10q-movida")
+    # agora a origem é 2027/2; "A alocar" tira do plano
+    pg.locator(sel).click()
+    assert e5_destinos(pg) == ["2027/1", "2027/2 · aqui", "A alocar", "Novo período…"], e5_destinos(pg)
+    e5_destino(pg, "A alocar").click()
+    assert e5_plano(pg, "2027/1") == [] and e5_plano(pg, "2027/2") == [], ls(pg, "plano")
+    expect(cartao.locator("[data-plan].on")).to_have_count(0)
+    pg.locator(sel).click(); assert e5_destinos(pg) == ["2027/1", "2027/2", "Novo período…"], e5_destinos(pg)
+    pg.keyboard.press("Escape")
+    ctx.close()
 # ==== fim E5 ====
 
 

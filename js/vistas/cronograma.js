@@ -88,13 +88,23 @@
     return avisosPlan;
   }
 
+  /**
+   * Planejadas sem período (PC-24, caso 10k): a tag "Planejada" fora dos períodos atual e planejados continua nas
+   * pendências, com a etiqueta e "Mover para…" (parte da "A alocar"). O `data-mover` é o gancho de foco do menu.
+   */
+  function htmlPlanejadasSemPeriodo() {
+    return G.regras.planejamento.planejadasSemPeriodo(S.M.periodos, statusDe, Object.keys(S.marcacoes))
+      .filter((code) => S.M.info(code)).map((code) => `<li data-mover="${esc(code)}"><b>${esc(code)}</b> ${esc(S.M.info(code).name)} <small>planejada sem período ✎</small>
+        <button type="button" class="mini-btn" data-pendmover="${esc(code)}" aria-haspopup="menu" aria-label="Mover para… (${esc(code)})">Mover para…</button></li>`).join("");
+  }
+
   // pendências para formar
   function htmlPendencias(need, tot) {
     const semPeriodo = S.M.grade.filter((c) => c.code && FORCA[statusDe(c.code)] <= FORCA.reprovado);
     return semPeriodo.map((c) => {
       const pars = paridadesOferta(c.code);
       return `<li><b>${esc(c.code)}</b> ${esc(c.name)} <small>${pars.length ? `turma em ${pars.map((x) => (x === "impar" ? "/1" : "/2")).join(" e ")}` : "sem horário fixo"}</small></li>`;
-    }).join("") + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
+    }).join("") + htmlPlanejadasSemPeriodo() + ["2", "4", "5", "3"].filter((k) => need[k] > 0).map((k) =>
       `<li><b>${CATS[k].nome}</b>: faltam ${fmt(need[k])} ${CATS[k].un} sem período${tot[k].analise ? ` · fora ${fmt(tot[k].analise)} em análise por equivalência` : ""}</li>`).join("");
   }
 
@@ -175,11 +185,14 @@
     return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
   }
 
+  /** Gancho de foco do "Mover para…": a disciplina que chega a um período planejado recebe o foco na lista. */
+  const ganchoMover = (it, p) => (p.tipo === "planejado" ? ` data-mover="${esc(it.alvo)}"` : "");
+
   function htmlItemCrono(it, p, cor) {
     const vale = it.status !== "reprovado";
     const aviso = p.tipo !== "cursado" && vale ? avisos(it.alvo, p.semestre) : [];
     const oferta = p.tipo === "planejado" && vale ? avisoOferta(it.alvo, p.nome) : null;
-    return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}" style="--cor:${cor[it.code]}">
+    return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}"${ganchoMover(it, p)} style="--cor:${cor[it.code]}">
         <button type="button" class="crono-pick" data-csel="${esc(it.code)}">
           <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${textoMetaItem(it)}</small>
           ${htmlHorarioItem(it)}
@@ -357,6 +370,8 @@
   function cliquePlanejamento(t) {
     const sa = t.closest("[data-sugadd]");
     if (sa) { S.cronoSel = sa.dataset.sugadd; return G.adicionaAoPeriodo(S.cronoPeriodo, sa.dataset.sugadd); }
+    const pm = t.closest("[data-pendmover]");
+    if (pm) return G.abreMenuMover({ code: pm.dataset.pendmover, de: "", ancora: pm });
     if (t.closest("#slot-limpar")) { S.cronoSlot = null; return render(); }
     if (t.closest("#prop-gerar")) { S.proposta = montaProposta(S.M.periodos.find((x) => x.nome === S.cronoPeriodo)); return render(); }
     if (t.closest("#prop-fechar")) { S.proposta = null; return render(); }
