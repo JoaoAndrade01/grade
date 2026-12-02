@@ -5209,8 +5209,10 @@ def t_e1_extensao_digitada(b):
         else: el.fill(valor); el.press("Tab")                         # sair do campo confirma o valor, como na digitação
     campo("nome", "Projeto fictício"); campo("horas", "405"); campo("status", "validada")
     expect(cab(pg)).to_have_text("0 h confirmadas · 405 h declaradas por você · exigido 405 h")
-    assert "Extensão/ACE 405/405 h" in pg.locator("#barra-geral .bg-total").inner_text()      # as horas somam na barra (RA-16)
     assert horas_ace(pg) == [405, 0, 0], horas_ace(pg)
+    pg.click('[data-vista="grade"]')                                                           # a barra fica na Grade
+    expect(pg.locator("#barra-geral .bg-total")).to_contain_text("Extensão/ACE 405/405 h")     # as horas somam na barra (RA-16)
+    assert pg.locator(".card.bloco.cat-5 .meta").inner_text() == "405 / 405 h"
     s = {x["id"]: (x["estado"], x.get("declarado")) for x in motivacao(pg)["selos"]}
     assert s["extensao"] == ("obtido", True), s["extensao"]
     abre_conquistas(pg)
