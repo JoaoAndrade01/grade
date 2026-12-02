@@ -113,10 +113,10 @@
     if (statusPerfil(code) === "aprovado") return true;
     return Object.prototype.hasOwnProperty.call(S.marcacoes, code) && statusDaTag(S.marcacoes[code]) === "aprovado";
   }
-  /** Aplica a tag `id` (ou "" = sem tag) à disciplina; null remove a marcação e volta ao perfil. */
+  /** Aplica a tag `id` à disciplina; "" (Limpar, Borracha, sem tag) ou null apaga a marcação e volta ao estado anterior (14aa). */
   function marca(code, id) {
     if (protegida(code)) { anuncia(`${code} está protegida pelo cadeado. Desligue o cadeado na paleta para alterar.`); return; }
-    if (id === null) delete S.marcacoes[code]; else S.marcacoes[code] = id;
+    if (id) S.marcacoes[code] = id; else delete S.marcacoes[code];
     save("marcacoes", S.marcacoes);
     render(); G.reabreDetalhes();
   }
@@ -195,7 +195,7 @@
       const k = +t.dataset.tagdel, id = S.tags[k].id;
       if (!confirm(`Apagar a tag "${S.tags[k].nome}"? As disciplinas marcadas com ela ficam sem tag.`)) return;
       S.tags.splice(k, 1);
-      Object.keys(S.marcacoes).forEach((c) => { if (S.marcacoes[c] === id) S.marcacoes[c] = ""; });
+      Object.keys(S.marcacoes).forEach((c) => { if (S.marcacoes[c] === id) delete S.marcacoes[c]; });
       save("marcacoes", S.marcacoes); if (S.pincel === id) S.pincel = null; return salvaTags();
     }
     if (t.id === "tag-nova") { S.tags.push({ id: "tag-" + Date.now().toString(36), nome: "Nova tag", cor: "#f59e0b", status: "pendente" }); return salvaTags(); }
