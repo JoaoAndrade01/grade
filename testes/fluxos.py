@@ -5206,7 +5206,7 @@ def t_e1_extensao_digitada(b):
     def campo(nome, valor):
         el = pg.locator(f'[data-ext="0"][data-campo="{nome}"]')
         if nome == "status": el.select_option(valor)
-        else: el.fill(valor); el.dispatch_event("change")
+        else: el.fill(valor); el.press("Tab")                         # sair do campo confirma o valor, como na digitação
     campo("nome", "Projeto fictício"); campo("horas", "405"); campo("status", "validada")
     expect(cab(pg)).to_have_text("0 h confirmadas · 405 h declaradas por você · exigido 405 h")
     assert "Extensão/ACE 405/405 h" in pg.locator("#barra-geral .bg-total").inner_text()      # as horas somam na barra (RA-16)
