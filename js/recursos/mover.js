@@ -36,7 +36,9 @@
   function focaMovido(code, ancora) {
     const alvo = document.querySelector(`.quadro-item[data-mover="${CSS.escape(code)}"] .card`)
       || [...document.querySelectorAll(`[data-mover="${CSS.escape(code)}"]`)].map((el) => el.querySelector("button")).find(Boolean);
-    (alvo || (ancora && ancora.isConnected ? ancora : null) || document.querySelector("#painel"))?.focus();
+    const painel = document.querySelector("#painel");
+    if (!alvo && painel && !painel.hasAttribute("tabindex")) painel.setAttribute("tabindex", "-1");   // último recurso focável
+    (alvo || (ancora && ancora.isConnected ? ancora : null) || painel)?.focus();
   }
 
   function escolhe(code, de, destino, ancora) {
