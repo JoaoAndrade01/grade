@@ -4550,6 +4550,10 @@ def t_trilha_teclado_modificadores(b):
             segura(tecla, apaga)
             assert (ls(pg, "marcacoes") or {}) == {}, (tecla, apaga, ls(pg, "marcacoes"))
             expect(pg.locator("#detalhes")).to_be_hidden()
+            # No Firefox, a rolagem nativa das setas ou do Espaço fora do cartão pode continuar após scrollTo(0, 0).
+            # Recarrega a página depois de conferir o gesto para que essa rolagem não cancele o próximo Espaço.
+            if tecla in ("ArrowRight", "ArrowDown") or (tecla == "repeat" and apaga == "foco"):
+                pg.reload(); pronto(pg, "trilha-teclado")
     # o Espaço curto seguinte continua ativando (pinta com a tag padrão)
     pg.evaluate("window.scrollTo(0, 0)"); card.focus(); pg.keyboard.press(" ")
     assert ls(pg, "marcacoes") == {"MAC248": "aprovada"}, ls(pg, "marcacoes")
