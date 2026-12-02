@@ -5834,8 +5834,7 @@ def t_e7_cache(b):
 
     ctx, pg = e7_abre(b, URL, "e7-cache")
     rodape = pg.locator("#versao").inner_text().strip().removeprefix("v")
-    # O rodapé ainda mostra a versão publicada. A integração troca para v3.1.0.
-    versao = "3.1.0" if rodape == "2.1.1" else rodape
+    versao = rodape
     site = OUT / "site" / "grade"
     index = e7_urls_locais(site / "index.html")
     assert index, "index.html sem scripts ou estilos locais"
