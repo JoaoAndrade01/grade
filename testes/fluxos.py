@@ -5596,7 +5596,7 @@ def e7_confere_estado(pg):
     expect(pg.locator("#titulo")).to_have_text("Grade ECI — Perfil fictício E7")
     expect(pg.locator("html")).to_have_attribute("data-tema", "escuro")
     expect(pg.locator("#modo-planejador")).to_be_checked()
-    expect(pg.locator('[data-vista="cronograma"]')).to_have_attribute("aria-selected", "true")
+    expect(pg.get_by_role("tab", name="Cronograma")).to_have_attribute("aria-selected", "true")
     expect(pg.locator('[data-cperiodo="2027/1"]')).to_have_attribute("aria-pressed", "true")
     expect(pg.locator('[data-csel="COS110"]')).to_be_visible()
     pg.click('[data-vista="grade"]')
