@@ -5591,7 +5591,7 @@ def t_e6_arrastar_toque(b):
     e6_ptr(pg, "pointerdown", x, y); e6_ptr(pg, "pointercancel", x, y); pg.wait_for_timeout(450)
     expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""
     # segurar parado ~0,3 s: o arraste começa e a rolagem pelo dedo fica barrada
-    e6_ptr(pg, "pointerdown", x, y); assert not e6_touchmove(pg); pg.wait_for_timeout(450)
+    e6_ptr(pg, "pointerdown", x, y); assert not e6_touchmove(pg)
     expect(e6_fantasma(pg)).to_be_visible(); assert e6_touchmove(pg) and e6_arrastando(pg)
     assert "Arrastando" in e6_anuncio(pg) and code in e6_anuncio(pg), e6_anuncio(pg)
     tx, ty = e6_topo(pg, "2027/2"); e6_ptr(pg, "pointermove", tx, ty); assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
@@ -5605,7 +5605,8 @@ def t_e6_arrastar_toque(b):
     e6_ptr(pg, "pointerup", tx, ty)
     assert e6_onde(pg, code) == "2027/1"; expect(e6_fantasma(pg)).to_have_count(0); assert not e6_touchmove(pg)
     assert f"{code} movida para 2027/1" in e6_anuncio(pg), e6_anuncio(pg)
-    e6_card(pg, code).dispatch_event("click", {"detail": 1}); e6_sem_detalhes(pg)                # clique de ponteiro da soltura
+    e6_card(pg, code).dispatch_event("click", {"detail": 1})
+    expect(pg.locator("#detalhes")).to_be_hidden()                                             # clique sintético síncrono
     e6_card(pg, code).tap(); expect(pg.locator("#detalhes")).to_be_visible()                    # o toque curto seguinte abre
     ctx.close()
     if b.browser_type.name != "chromium": return
@@ -5619,13 +5620,17 @@ def t_e6_arrastar_toque(b):
     e6_fim_do_painel(pg)
     code = e6_primeira_a_alocar(pg); card = e6_card(pg, code); x, y = e6_centro(card)
     # rolar passando pelo cartão: a página rola, nada arrasta nem move
-    dedo("touchStart", x, y); desliza(x, y, x, y - 220); dedo("touchEnd"); pg.wait_for_timeout(500)
-    assert e6_rolagem(pg)[1] > 50, e6_rolagem(pg)
+    dedo("touchStart", x, y); desliza(x, y, x, y - 220); dedo("touchEnd")
+    pg.wait_for_function("""() => {
+        const y = window.scrollY, agora = performance.now(), ultima = window.__e6Rolagem;
+        if (!ultima || y !== ultima.y) window.__e6Rolagem = { y, desde: agora };
+        return y > 50 && agora - window.__e6Rolagem.desde >= 100;
+    }""", timeout=5000)
     expect(e6_fantasma(pg)).to_have_count(0); assert e6_onde(pg, code) == ""; e6_sem_detalhes(pg)
-    pg.wait_for_timeout(600); e6_fim_do_painel(pg)
+    e6_fim_do_painel(pg)
     # segurar e mover: arrasta, a tela não rola, soltar move e não abre os Detalhes
     x, y = e6_centro(card); antes = e6_rolagem(pg)
-    dedo("touchStart", x, y); pg.wait_for_timeout(450); expect(e6_fantasma(pg)).to_be_visible()
+    dedo("touchStart", x, y); expect(e6_fantasma(pg)).to_be_visible()
     tx, ty = e6_topo(pg, "2027/2"); desliza(x, y, tx, ty)
     assert e6_alvos(pg) == ["2027/2"], e6_alvos(pg)
     assert e6_rolagem(pg) == antes, (antes, e6_rolagem(pg))
@@ -5634,7 +5639,8 @@ def t_e6_arrastar_toque(b):
     pg.wait_for_timeout(500); expect(pg.locator("#detalhes")).to_be_hidden()
     # segurar e soltar sem mover: não move nem abre os Detalhes; o toque curto abre
     x, y = e6_centro(e6_card(pg, code))
-    dedo("touchStart", x, y); pg.wait_for_timeout(450); dedo("touchEnd"); pg.wait_for_timeout(500)
+    dedo("touchStart", x, y); expect(e6_fantasma(pg)).to_be_visible()
+    dedo("touchEnd"); pg.wait_for_timeout(500)
     assert e6_onde(pg, code) == "2027/2"; expect(pg.locator("#detalhes")).to_be_hidden()
     dedo("touchStart", x, y); dedo("touchEnd"); expect(pg.locator("#detalhes")).to_be_visible()
     ctx.close()
@@ -5717,7 +5723,7 @@ def t_e8_ace_com_codigo(b):
 @e8
 @caso("E8 · 10s: Enter abre os Detalhes imediatamente após soltar um arraste por toque")
 def t_e8_enter_apos_arraste(b):
-    ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e8-enter", toque=True)
+    ctx, pg = abre(b, vp=E6_D, perfil=PERFIL, extra={"vista": "timeline"}, nome="e8-enter", toque=True, relogio=HOJE)
     code = e6_primeira_a_alocar(pg)
     card = e6_card(pg, code)
     card.scroll_into_view_if_needed()
