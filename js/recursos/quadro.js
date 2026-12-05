@@ -94,7 +94,7 @@
   }
   /** Cancela: a pressão some em silêncio; o arraste avisa e fica à espera da soltura, para consumir o clique dela. */
   function cancela() {
-    if (!g) return;
+    if (!g || g.fase === "encerrado") return;           // repetido antes da soltura: segue à espera dela (N3)
     const { id, code, de, fase } = g;
     encerra();
     if (fase !== "arrasto") return;
@@ -180,7 +180,7 @@
     document.addEventListener("pointerdown", aoPressionar);
     document.addEventListener("pointermove", aoMover);
     document.addEventListener("pointerup", aoSoltar);
-    document.addEventListener("pointercancel", (ev) => { if (doGesto(ev)) cancela(); });
+    document.addEventListener("pointercancel", (ev) => { if (doGesto(ev)) (g.fase === "encerrado" ? encerra : cancela)(); });
     document.addEventListener("keydown", aoTeclar, true);
     document.addEventListener("click", consomeClique, true);
     // Toque: antes do arraste a tela rola à vontade (e a rolagem abandona a pressão); durante, o dedo não rola nada.

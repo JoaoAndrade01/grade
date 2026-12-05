@@ -28,7 +28,13 @@
     if (devolveFoco && ancora && ancora.isConnected) ancora.focus();
   }
   function foraDoMenu(ev) { if (aberto && !aberto.menu.contains(ev.target) && ev.target !== aberto.ancora) fecha(false); }
-  function reposiciona() { if (aberto) posiciona(aberto.menu, aberto.ancora); }
+  /** Resize: reposiciona e, se o foco está num item, revela-o de novo no scroll interno do menu (N4). */
+  function reposiciona() {
+    if (!aberto) return;
+    posiciona(aberto.menu, aberto.ancora);
+    const focado = document.activeElement;
+    if (aberto && focado !== aberto.menu && aberto.menu.contains(focado)) focaItem(focado);
+  }
   /** Fecha o menu se a âncora está em `dentroDe` (sem `dentroDe`, sempre): a vista ou os Detalhes vão ser redesenhados. */
   function fechaMenuMover({ dentroDe = null, devolveFoco = false } = {}) {
     if (aberto && (!dentroDe || dentroDe.contains(aberto.ancora))) fecha(devolveFoco);
@@ -113,7 +119,7 @@
   /** Junto da âncora, sem passar das bordas da janela; a altura fica limitada à janela e o menu rola por dentro. */
   function posiciona(menu, ancora) {
     if (!ancora.isConnected) return fecha(false);
-    menu.style.maxHeight = `${Math.max(120, window.innerHeight - 16)}px`;
+    menu.style.maxHeight = `${Math.max(0, window.innerHeight - 16)}px`;   // o espaço real, mesmo numa janela baixa (N4)
     const r = ancora.getBoundingClientRect();
     const larg = menu.offsetWidth, alt = menu.offsetHeight;
     const x = Math.max(8, Math.min(r.left, window.innerWidth - larg - 8));

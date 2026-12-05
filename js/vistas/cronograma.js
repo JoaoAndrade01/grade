@@ -371,6 +371,8 @@
   const encerraPintura = () => { pintura = null; };
   G.vistas.registra("cronograma", { rotulo: "Cronograma", noFoco: true, render: renderCronograma, aoSair: encerraPintura });
   function adicionaESeleciona(code) {
+    // Duplicata recusada: a seleção fica onde está e o aviso diz por quê (N1).
+    if (G.itensBrutos(S.cronoPeriodo).some((x) => x.code === code)) return G.anuncia(`${code} já está em ${S.cronoPeriodo}.`);
     S.cronoSel = { periodo: S.cronoPeriodo, alvo: code, reg: null };
     G.adicionaAoPeriodo(S.cronoPeriodo, code);
   }
