@@ -2,12 +2,14 @@
  * Grade ECI · recursos/mover.js · menu "Mover para…" do quadro de planejamento (PC-26).
  *
  *   G.abreMenuMover({ code, de, reg, ancora, aoMover })   abre o menu junto do botão; reg e aoMover são opcionais
- *   G.fechaMenuMover()                      fecha, se aberto
+ *   G.fechaMenuMover({ dentroDe, devolveFoco })   fecha, se aberto; com `dentroDe`, só se a âncora está nele
  *
  * Destinos: os períodos planejados, "A alocar" (quando a disciplina está num período) e "Novo período…". O período
  * de origem aparece marcado e desabilitado. Atual e cursados nunca são destino. Mover chama G.movePara
  * (js/recursos/periodos.js), que não grava horário. Teclado: setas, Home e End percorrem; Enter ou Espaço escolhem;
- * Esc fecha e devolve o foco a `ancora`; Tab fecha.
+ * Esc fecha e devolve o foco a `ancora`; Tab e Shift+Tab fecham e seguem a ordem a partir da âncora (na folha dos
+ * Detalhes, circulando dentro dela). A âncora leva aria-haspopup e aria-expanded. O menu nunca passa da altura da
+ * janela: rola por dentro e se reposiciona quando a janela muda de tamanho.
  */
 (() => {
   "use strict";
@@ -21,9 +23,16 @@
     aberto = null;
     menu.remove();
     document.removeEventListener("pointerdown", foraDoMenu, true);
+    window.removeEventListener("resize", reposiciona);
+    if (ancora) ancora.setAttribute("aria-expanded", "false");
     if (devolveFoco && ancora && ancora.isConnected) ancora.focus();
   }
   function foraDoMenu(ev) { if (aberto && !aberto.menu.contains(ev.target) && ev.target !== aberto.ancora) fecha(false); }
+  function reposiciona() { if (aberto) posiciona(aberto.menu, aberto.ancora); }
+  /** Fecha o menu se a âncora está em `dentroDe` (sem `dentroDe`, sempre): a vista ou os Detalhes vão ser redesenhados. */
+  function fechaMenuMover({ dentroDe = null, devolveFoco = false } = {}) {
+    if (aberto && (!dentroDe || dentroDe.contains(aberto.ancora))) fecha(devolveFoco);
+  }
 
   function itens(de) {
     const lista = G.periodosFuturos().map((p) => ({ destino: p.nome, rotulo: p.nome, atual: p.nome === de }));
@@ -57,6 +66,26 @@
     move(destino);
   }
 
+  const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  /** Vizinho de `ancora` na ordem do Tab. Na folha dos Detalhes a ordem circula dentro dela, como no Tab da folha. */
+  function vizinhoDaAncora(ancora, passo) {
+    const folha = ancora.closest("#detalhes.folha");
+    const lista = [...(folha || document).querySelectorAll(FOCAVEIS)]
+      .filter((el) => !el.disabled && el.tabIndex >= 0 && !el.closest("[inert], .menu-mover") && el.getClientRects().length);
+    const i = lista.indexOf(ancora);
+    if (i < 0) return null;
+    return folha ? lista[(i + passo + lista.length) % lista.length] : lista[i + passo] || null;
+  }
+  /** Tab e Shift+Tab: fecham e levam o foco ao vizinho da âncora (o item focado sai do documento). */
+  function saiComTab(ev) {
+    const { ancora } = aberto;
+    const destino = ancora && ancora.isConnected ? vizinhoDaAncora(ancora, ev.shiftKey ? -1 : 1) : null;
+    if (!destino) return fecha(true);
+    ev.preventDefault();
+    fecha(false);
+    destino.focus();
+  }
+
   function teclado(ev) {
     const botoes = [...aberto.menu.querySelectorAll("button:not([disabled])")];
     const i = botoes.indexOf(document.activeElement);
@@ -66,15 +95,18 @@
     if (ev.key === "Home") return vai(0);
     if (ev.key === "End") return vai(botoes.length - 1);
     if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); return fecha(true); }
-    if (ev.key === "Tab") return fecha(false);
+    if (ev.key === "Tab") return saiComTab(ev);
   }
 
+  /** Junto da âncora, sem passar das bordas da janela; a altura fica limitada à janela e o menu rola por dentro. */
   function posiciona(menu, ancora) {
+    if (!ancora.isConnected) return fecha(false);
+    menu.style.maxHeight = `${Math.max(120, window.innerHeight - 16)}px`;
     const r = ancora.getBoundingClientRect();
     const larg = menu.offsetWidth, alt = menu.offsetHeight;
     const x = Math.max(8, Math.min(r.left, window.innerWidth - larg - 8));
     const cabeAbaixo = r.bottom + 4 + alt <= window.innerHeight;
-    const y = cabeAbaixo ? r.bottom + 4 : Math.max(8, r.top - 4 - alt);
+    const y = Math.max(8, Math.min(cabeAbaixo ? r.bottom + 4 : r.top - 4 - alt, window.innerHeight - 8 - alt));
     menu.style.left = `${x + window.scrollX}px`;
     menu.style.top = `${y + window.scrollY}px`;
   }
@@ -89,16 +121,19 @@
       + ` data-destino="${o.destino === null ? "" : esc(o.destino)}"${o.destino === null ? " data-novo" : ""}`
       + `${o.atual ? ` disabled aria-disabled="true"` : ""}>${esc(o.rotulo)}${o.atual ? " · aqui" : ""}</button>`).join("");
     document.body.appendChild(menu);
-    posiciona(menu, ancora);
     aberto = { menu, ancora, code };
+    posiciona(menu, ancora);
+    ancora.setAttribute("aria-haspopup", "menu");
+    ancora.setAttribute("aria-expanded", "true");
     menu.addEventListener("click", (ev) => {
       const b = ev.target.closest("button"); if (!b || b.disabled) return;
       escolhe({ code, de, reg, ancora, aoMover }, b.hasAttribute("data-novo") ? null : b.dataset.destino);
     });
     menu.addEventListener("keydown", teclado);
     document.addEventListener("pointerdown", foraDoMenu, true);
+    window.addEventListener("resize", reposiciona);
     menu.querySelector("button:not([disabled])")?.focus();
   }
 
-  Object.assign(G, { abreMenuMover, fechaMenuMover: () => fecha(false) });
+  Object.assign(G, { abreMenuMover, fechaMenuMover });
 })();
