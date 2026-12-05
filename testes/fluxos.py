@@ -6035,7 +6035,7 @@ def e7_confere_chaves(antes, depois):
 
 
 @e7
-@caso("12f · PC-27: dados salvos pela interface vão da v2.1.1 à v3.1 e voltam sem perda")
+@caso("12f · PC-27: dados salvos pela interface vão da v2.1.1 à v3.1 e voltam (a marcação vazia antiga some, C1)")
 def t_e7_armazenamento(b):
     with e7_site_antigo() as (antigo, _):
         ctx, pg = e7_abre(b, antigo, "e7-armazenamento-antigo")
@@ -6505,12 +6505,19 @@ def r2_cronograma(b):
 
 
 @r2
-@caso("R2 C2a · Cronograma seleciona e edita somente a segunda ocorrência")
+@caso("R2 C2a · Cronograma seleciona e edita somente a segunda ocorrência, mesmo após tentar adicioná-la de novo")
 def t_r2_crono_edita(b):
     ctx, pg = r2_cronograma(b)
     linhas = pg.locator(".crono-item")
     linhas.nth(1).locator(".crono-pick").press("Enter")
     expect(linhas.nth(0)).not_to_have_class(re.compile(r"\bsel\b"), timeout=2000)
+    expect(linhas.nth(1)).to_have_class(re.compile(r"\bsel\b"))
+    # N1: a duplicata é recusada, avisa e não desvia a seleção para a primeira ocorrência
+    pg.locator("#add-code").fill("COS110")
+    pg.locator("#add-btn").click()
+    expect(pg.locator("#anuncio")).to_contain_text("COS110 já está em 2027/1")
+    expect(linhas).to_have_count(2)
+    expect(linhas.nth(0)).not_to_have_class(re.compile(r"\bsel\b"))
     expect(linhas.nth(1)).to_have_class(re.compile(r"\bsel\b"))
     expect(pg.locator(".cel[data-cel='8']")).to_have_attribute("aria-pressed", "false")
     expect(pg.locator(".cel[data-cel='108']")).to_have_attribute("aria-pressed", "true")
@@ -6708,11 +6715,49 @@ def t_r2_arraste_navega(b):
         pg.evaluate("document.querySelector('#aba-timeline').click()")
         if toque: e6_ptr(pg, "pointerup", x, y)
         else: pg.mouse.up()
+        # N3: o clique da mesma soltura (detail 1) é consumido mesmo após dois cancelamentos; o motor pode não emiti-lo
+        cartao.evaluate("el => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))")
         assert not ls(pg, "plano")
         expect(pg.locator("#detalhes")).to_be_hidden()
         cartao.click()
         expect(pg.locator("#detalhes")).to_be_visible()
         ctx.close()
+
+
+@r2
+@caso("R2 N2 · Chip de Optativas sem ocorrência remove as duas cópias do período")
+def t_r2_optativas_duplicata(b):
+    perfil = e4_perfil(("2027/1", ["COC602", "COC602"]), ("2027/2", []))
+    ctx, pg = abre(b, perfil=perfil, extra={"vista": "optativas", "filtros": FILTROS_RF11}, nome="r2-opt-duplicata")
+    chip = pg.locator('.opt[data-code="COC602"] [data-plan="2027/1"]')
+    expect(chip).to_have_class(re.compile(r"\bon\b"))
+    chip.click()
+    expect(chip).not_to_have_class(re.compile(r"\bon\b"))
+    assert ls(pg, "plano")["periodos"]["2027/1"] == [], ls(pg, "plano")
+    ctx.close()
+
+
+@r2
+@caso("R2 N4 · Menu Mover para… reduz a altura e revela o item focado num resize sem cruzar 720 px")
+def t_r2_menu_resize_altura(b):
+    periodos = [("2027/1", ["COS110"])] + [(f"{ano}/{sem}", []) for ano in range(2028, 2038) for sem in (1, 2)]
+    ctx, pg = abre(b, vp={"width": 390, "height": 700}, perfil=e4_perfil(*periodos), extra={"vista": "timeline"}, nome="r2-menu-resize")
+    e6_card(pg, "COS110").click()
+    pg.locator("#detalhes [data-mover-det]").press("Enter")
+    expect(e4_menu(pg).get_by_role("menuitem").first).to_be_visible()
+    pg.keyboard.press("End")
+    for altura in (300, 100):
+        pg.set_viewport_size({"width": 390, "height": altura})
+        pg.wait_for_function("h => innerHeight === h", arg=altura)
+        expect(e4_menu(pg)).to_have_count(1)
+        medida = e4_menu(pg).evaluate("""el => new Promise(ok => requestAnimationFrame(() => {
+            const r = el.getBoundingClientRect(), f = document.activeElement.getBoundingClientRect();
+            ok({ topo: r.top, base: r.bottom, janela: innerHeight, ftopo: f.top, fbase: f.bottom });
+        }))""")
+        assert medida["topo"] >= 0 and medida["base"] <= medida["janela"] + 0.5, (altura, medida)
+        assert medida["ftopo"] >= medida["topo"] - 0.5 and medida["fbase"] <= medida["base"] + 0.5, (altura, medida)
+        expect(e4_menu(pg).get_by_role("menuitem", name="Novo período…")).to_be_focused()
+    ctx.close()
 
 
 # --- Revisão v3.1: bloco reservado R3 (só o executor R3 edita) ---
