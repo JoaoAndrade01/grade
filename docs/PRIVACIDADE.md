@@ -100,6 +100,7 @@ navegador** ao terminar.
 
 1. **No app:** abra **Configurações → Privacidade** (ou fixe Privacidade na barra). O painel mostra os recursos
    carregados pela página (quantos, e quantos vieram de outros sites: deve ser 0) e os dados guardados no navegador.
+   A contagem só aparece no site aberto por HTTP; na cópia local (`file:`), use o passo 2.
    Ele **não prova** que nada saiu do computador: só lista o que a página carregou. Para o resto, use os passos 2 e 3.
 2. **No navegador:** F12 → aba **Rede/Network** → importe PDFs fictícios ou use as experiências. Nenhuma
    requisição sai para outro endereço.

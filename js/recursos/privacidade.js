@@ -18,12 +18,12 @@
    * Painel "Seus dados": explica e MOSTRA as garantias. A lista de recursos carregados vem da própria
    * API do navegador (performance.getEntriesByType). Ela lista o que a página carregou; não prova sozinha que nada saiu.
    */
-  /** Verificação ao vivo: em file:, nenhum endereço de internet; por HTTP, quantos recursos vieram de outros sites. */
+  /** Verificação ao vivo: por HTTP, quantos recursos vieram de outros sites; em file: o navegador não dá a contagem. */
   function htmlVerificacao() {
     const aqui = location.origin === "null" || location.protocol === "file:" ? "file:" : location.origin;
     const recursos = performance.getEntriesByType("resource").map((r) => r.name);
     const externos = recursos.filter((u) => { try { const o = new URL(u); return o.protocol !== "file:" && o.origin !== location.origin && o.protocol !== "blob:" && o.protocol !== "data:"; } catch (e) { return false; } });
-    return aqui === "file:" ? "Aberto direto do seu computador (<code>file:</code>): nenhum endereço de internet é usado." :
+    return aqui === "file:" ? "Aberto direto do seu computador (<code>file:</code>). Neste modo o navegador não informa a contagem de recursos: confira pela aba Rede, como abaixo." :
       `Recursos carregados por esta página: <b>${recursos.length}</b> · de outros sites: <b class="${externos.length ? "alerta" : "ok"}">${externos.length}</b>${externos.length ? ` (${esc(externos.join(", "))})` : " ✓"} · origem <code>${esc(aqui)}</code>.`;
   }
   function abrePrivacidade() {

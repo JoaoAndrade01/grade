@@ -12,7 +12,8 @@ com requisitos e horários de referência, os pedidos de equivalência e as hora
 
 **Você monta o plano. A Grade estima o primeiro semestre em que ele cobre os requisitos da sua formatura.** Se o
 plano estiver incompleto, ela mostra o que falta. A estimativa só aparece quando o plano cobre os créditos de cada
-grupo, as obrigatórias e as horas de ACE, e vem marcada como estimativa. A Grade não calcula o prazo máximo de
+grupo, as obrigatórias e as horas de ACE, e vem marcada como estimativa. Ela também precisa do período atual no
+perfil e de um semestre em cada item que completa a cobertura; se faltar, a Grade diz o motivo. A Grade não calcula o prazo máximo de
 integralização. O objetivo é dar uma meta clara e o controle do próprio caminho, de forma agradável e intuitiva.
 
 A Grade orienta. A confirmação acadêmica fica com o SIGA, o BOA e a coordenação do curso.
