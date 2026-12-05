@@ -102,7 +102,7 @@
   /**
    * Horários de um período atual ou planejado (PC-25, casos 10l e 10m); null nos outros períodos.
    * `ref`: ocorrências sem horário que a referência lista naquele semestre (entram na conta
-   * dos choques com o horário dela) · `igual`: as que gravaram o próprio horário da referência · `choques`: código →
+   * dos choques com o horário dela) · `igual`: as que gravaram o próprio horário da referência · `choques`: ocorrência →
    * [{ com, nivel }]. Regras em js/regras/horarios-choques.js; a reprovada não ocupa horário.
    */
   function horariosDoPeriodo(p) {
@@ -111,14 +111,15 @@
     const vale = p.itens.filter((it) => it.status !== "reprovado").map((it) => ({ it, of: ofertaDe(it.code, p.nome) }));
     const daRef = ({ it, of }) => !!of && !it.cel.size;
     const mesmo = ({ it, of }) => !!of && formataHorarios(parseHorarios(of)).join() === formataHorarios(it.cel).join();
-    const itens = vale.map((x) => (daRef(x) ? { code: x.it.code, celulas: parseHorarios(x.of), origem: "referencia" }
-      : { code: x.it.code, celulas: x.it.cel, origem: "gravado" }));
+    const itens = vale.map((x) => (daRef(x) ? { it: x.it, code: x.it.code, celulas: parseHorarios(x.of), origem: "referencia" }
+      : { it: x.it, code: x.it.code, celulas: x.it.cel, origem: "gravado" }));
     const ocorrencias = (filtro) => new Set(vale.filter(filtro).map((x) => x.it));
-    return { ref: ocorrencias(daRef), igual: ocorrencias(mesmo), choques: H.choquesEmNiveis(itens) };
+    const choques = new Map([...H.choquesPorOcorrencia(itens)].map(([entrada, avisos]) => [entrada.it, avisos]));
+    return { ref: ocorrencias(daRef), igual: ocorrencias(mesmo), choques };
   }
   /** Textos de choque de um cartão: "choque com X" (os dois gravados) e "possível choque com X" (algum da referência). */
-  function textosDeChoque(code, hor) {
-    const com = (nivel) => (hor.choques[code] || []).filter((x) => x.nivel === nivel).map((x) => x.com).join(", ");
+  function textosDeChoque(it, hor) {
+    const com = (nivel) => (hor.choques.get(it) || []).filter((x) => x.nivel === nivel).map((x) => x.com).join(", ");
     const certo = com("certo"), possivel = com("possivel");
     return [certo && `choque com ${certo}`, possivel && `possível choque com ${possivel}`].filter(Boolean);
   }
@@ -130,7 +131,7 @@
    */
   function horarioNoCartao({ it, bloco, decl }, p, hor, aviso, marcas) {
     if (!hor || bloco != null || decl || it.status === "reprovado") return { sub: "", extra: "" };
-    const choques = textosDeChoque(it.code, hor);
+    const choques = textosDeChoque(it, hor);
     aviso.push(...choques.map((t) => (t.startsWith("possível") ? `${t} (pelo horário de referência, que é estimativa)` : t)));
     if (hor.igual.has(it)) marcas.temRef = true;
     return {
