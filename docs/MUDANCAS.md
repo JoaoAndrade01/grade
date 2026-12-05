@@ -46,6 +46,10 @@ navegador: o arquivo não os leva e não é um backup integral.
   sem migração, teste e decisão (PC-27, AGENTS.md).
 - Execução com vários agentes de IA em ondas, cada um dono dos seus arquivos, e duas revisões independentes; registro
   em `_colab` (fora do Git).
+- Fechamento: uma revisão completa (texto, código, engenharia) achou defeitos nas funções novas — ocorrência repetida
+  no Cronograma, choque por ocorrência, menu e arraste que sobreviviam à troca de aba, sugestão de semestre, versão das
+  cargas por código. Todos foram corrigidos com teste (16 cenários novos e casos Node) e reconferidos por outro modelo.
+  Os demais achados da revisão ficam para depois da publicação.
 
 ## Refatoração v3 (incluída na v3.1.0)
 

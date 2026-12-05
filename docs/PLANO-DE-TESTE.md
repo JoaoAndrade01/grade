@@ -276,6 +276,31 @@ candidato; um item que falha volta a verificação ao começo com um novo hash.
 
 Um registro curto por candidato; a lista da seção 7 consulta este registro. O mais recente vem primeiro.
 
+### Candidato da v3.1.0
+
+**Código verificado: `ea80e79` (matriz) e `d7dcca4` (Firefox HTTP e reexecuções).** Conferido em 2026-12-05. O
+candidato é o commit desta ficha na branch `planejamento/v3.1`. Depois de `ea80e79` mudaram só um texto do painel de
+Privacidade (`351dad0`, conferido pelo cenário de Privacidade), a espera de um teste (`d7dcca4`) e documentação.
+
+| Campo | Valor |
+| --- | --- |
+| Hash do app | candidato = commit desta ficha; código da matriz `ea80e79` |
+| SHA-256 da suíte e das fixtures | `f64f4d13dd4df60022e3c47c0066f1a1708270a6ec3f03372349a4811f55b085` (em `ea80e79`) |
+| Versões | Chromium 159.0.8154.6, Firefox 159.0, WebKit 27.2; Windows 11 (10.0.26300) e, para Firefox HTTP, Linux (WSL2) |
+| Matriz | Chromium: `file://` 222/222 e HTTP 223/223. WebKit: 222/222 e 223/223. Zero eventos inesperados. Firefox `file://`: 221/222 em `ea80e79`; a falha ("Trocar e descartar perfil com declaradas") era espera fixa de 300 ms no teste, corrigida em `d7dcca4` e repetida 4/4. Firefox HTTP: 223/223 em `d7dcca4` no Linux (221 na matriz, mais os dois 12f repetidos depois de trazer a tag `v2.1.1`) |
+| Firefox HTTP no Windows | 219/223 em `ea80e79`: o antivírus da máquina injeta um script de outro domínio nas páginas do Firefox por HTTP, e a auditoria acusa requisição externa. É ambiente, não app; por isso a execução de referência é a do Linux |
+| Ensaio de publicação sob `/grade/` | ok (caso P, Chromium, WebKit e Firefox no Linux) |
+| Paridade e oráculos | Paridade do importador: 6/6. Oráculos (`importador.py`): 27/27 |
+| Validador RF-17 | `referencia_casos.py` e `referencia.py`: 0 erros |
+| Regras (Node) | 98/98 (`progresso.js` 48, regras 11 + 15 + 11 + 13) |
+| Revisão | Três revisões de leitura (texto, código, engenharia) antes; revisão independente do fechamento (Codex) com 1 bloqueante, 2 médios e 4 baixos, todos corrigidos e reconferidos (5 ok, 1 parcial corrigido em `351dad0`) |
+| Aceite | **Pendente:** teste manual do João (roteiro) e decisão de publicar |
+
+**Limitações conhecidas do candidato.** Leitor de tela real, Safari no Mac e iPhone real não foram verificados (o
+arraste por toque só foi testado com toque sintético). Os achados da revisão completa que não são defeitos das funções
+novas (gravação que falha em silêncio, duas abas abertas, CSS sem uso, legibilidade, kit de testes, organização da
+documentação) ficam para depois da publicação.
+
 ### Candidato da v2.1.1
 
 **Hash verificado: `39b453b5aefc61640798eefbab8a2c79af43289c`**, o mesmo da tag `v2.1.1`. Conferido em 2026-11-30, no
