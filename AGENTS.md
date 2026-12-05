@@ -20,8 +20,8 @@ Visão em [docs/VISAO.md](docs/VISAO.md); arquitetura em [docs/ARQUITETURA.md](d
 - **A Grade orienta, não confirma.** Estimativa e marcação manual aparecem como tais, nunca como dado oficial.
 - **Idioma:** português do Brasil, frases curtas, datas AAAA-MM-DD. Commits em português.
 - **Dados salvos são contrato.** Uma chave do armazenamento do navegador ou do `perfil.js` nunca muda de nome ou de
-  formato sem migração, teste de ida e volta com a versão publicada e decisão registrada (PC-27). Todo script e estilo
-  do `index.html` leva `?v=<versão>`.
+  formato sem migração, teste de ida e volta com a versão publicada e decisão registrada (PC-27). Todo script,
+  estilo e worker, inclusive os carregados por código, leva `?v=<versão>`.
 - **Seja pequeno.** Mudanças focadas, sem refatorar fora do pedido. Declare o uso de IA no Pull Request.
 
 ## Onde mexer

@@ -16,7 +16,7 @@
   // ---------- Privacidade ----------
   /**
    * Painel "Seus dados": explica e MOSTRA as garantias. A lista de recursos carregados vem da própria
-   * API do navegador (performance.getEntriesByType), então dá para conferir que nada saiu deste site.
+   * API do navegador (performance.getEntriesByType). Ela lista o que a página carregou; não prova sozinha que nada saiu.
    */
   /** Verificação ao vivo: em file:, nenhum endereço de internet; por HTTP, quantos recursos vieram de outros sites. */
   function htmlVerificacao() {
@@ -40,7 +40,7 @@
           Funciona até sem internet.</span></li>
         <li>${icone("importar", 16)} <span><b>PDFs processados neste dispositivo.</b> O leitor de PDF decodifica cada página em memória.
           O importador descarta os cabeçalhos e usa somente as linhas acadêmicas e a data de emissão do BOA.</span></li>
-        <li>${icone("privacidade", 16)} <span><b>Guardado só neste navegador</b> (localStorage). Outra pessoa, outro navegador ou o site publicado não veem nada disso.</span></li>
+        <li>${icone("privacidade", 16)} <span><b>Guardado só neste navegador</b> (localStorage). Outra pessoa e outro navegador não veem nada disso, e o site publicado não recebe esses dados. Outras páginas da mesma origem poderiam ler o armazenamento (veja docs/PRIVACIDADE.md).</span></li>
       </ul>
       <h4>Verificação ao vivo</h4>
       <p class="det-meta">${verificacao}<br> Para conferir por conta própria: F12 → aba <b>Rede</b> (Network), ou desligue a internet e continue usando.</p>

@@ -41,7 +41,7 @@ movimento: só transições curtas; respeita prefers-reduced-motion
 5. **Pintar é o gesto principal.** A paleta flutua embaixo, sempre à mão, com botões de 44px.
 6. **Cor tem significado, e sempre vem com nome.** As tags mostram nome, contagem e dica de como contam.
    O texto sobre a cor escolhe preto ou branco pela maior razão de contraste (WCAG).
-7. **Privacidade visível.** Privacidade (em Configurações, fixável) explica e comprova que nada sai do computador;
+7. **Privacidade visível.** Privacidade (em Configurações, fixável) explica o que o app faz com os dados e mostra os recursos carregados pela página e os dados guardados no navegador;
    o aviso junto do seletor de PDFs repete a garantia no momento da escolha.
 8. **Aprender com o próprio site.** "A ECI por trás da Grade" começa pelo problema, só depois nomeia o conceito
    e guarda a explicação técnica em "Ver a lógica".
