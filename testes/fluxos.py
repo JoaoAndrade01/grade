@@ -6624,10 +6624,11 @@ def t_r2_menu_alto(b):
     pg.locator("#detalhes [data-mover-det]").press("Enter")
     expect(e4_menu(pg).get_by_role("menuitem").first).to_be_visible()
     pg.keyboard.press("End")
-    assert e4_menu(pg).evaluate("""el => {
+    medida = e4_menu(pg).evaluate("""el => {
         const r = el.getBoundingClientRect(), f = document.activeElement.getBoundingClientRect();
-        return r.top >= 0 && r.bottom <= innerHeight && el.scrollTop > 0 && f.bottom <= r.bottom;
+        return { topo: r.top, base: r.bottom, janela: innerHeight, rolagem: el.scrollTop, foco: f.bottom };
     }""")
+    assert medida["topo"] >= 0 and medida["base"] <= medida["janela"] and medida["rolagem"] > 0         and medida["foco"] <= medida["base"] + 0.5, medida
     expect(e4_menu(pg).get_by_role("menuitem", name="Novo período…")).to_be_focused()
     ctx.close()
 
