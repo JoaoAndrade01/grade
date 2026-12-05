@@ -628,8 +628,8 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   - Uma chave salva nunca muda sem migração, teste e decisão (regra no AGENTS.md).
 - **Consequências:** casos 12f e 12g. O 12f tem dois ensaios: as chaves do armazenamento do navegador (todas as que
   o cenário grava, inclusive tema e modo) e a exportação e reimportação do `perfil.js` (só os campos acima). O 12g
-  confere as URLs declaradas nas páginas; a cobertura das cargas feitas por código vem com o teste da implementação
-  dessa regra.
+  confere as URLs declaradas nas três páginas; os cenários "C17/T6" conferem as cargas feitas por código (leitor SIGA,
+  pdf.js, worker e demonstração). O `perfil/perfil.js` opcional fica fora: é entrada do usuário, não arquivo publicado.
 - **Primeira migração (14aa):** a marcação vazia (`""`, "sem tag") gravada por versões anteriores é **descartada pela
   v3.1 ao abrir**, no armazenamento do navegador e num perfil carregado de arquivo. Limpar e Borracha agora apagam a
   marcação, voltando ao que o perfil diz. "Sem tag" nos Detalhes passa a ser "voltar ao perfil".

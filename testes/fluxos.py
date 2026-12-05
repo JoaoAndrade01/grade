@@ -6142,9 +6142,7 @@ def t_e7_cache(b):
     site = OUT / "site" / "grade"
     index = e7_urls_locais(site / "index.html")
     assert index, "index.html sem scripts ou estilos locais"
-    # funcionalidades.html ainda não está em PUBLICO (runner.py): sem ela na exportação, lê do checkout.
     func = site / "funcionalidades.html"
-    if not func.exists(): func = pathlib.Path(__file__).resolve().parent.parent / "funcionalidades.html"
     paginas = (("index.html", index), ("classico.html", e7_urls_locais(site / "classico.html")),
                ("funcionalidades.html", e7_urls_locais(func)))
     for nome, recursos in paginas:
