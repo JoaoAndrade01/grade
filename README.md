@@ -2,8 +2,9 @@
 
 **Planeje o curso de Engenharia de Computação e Informação da UFRJ num só lugar:** o que você já cumpriu, o que falta
 em cada grupo de créditos, os próximos períodos com requisitos e horários de referência, os pedidos de equivalência e
-as horas de extensão. Ao planejar os períodos, você monta a sua previsão de formatura: uma meta clara e o controle do
-próprio caminho.
+as horas de extensão. Você monta o plano dos períodos e a Grade estima o primeiro semestre em que ele cobre a sua
+formatura (só quando o plano cobre tudo; se não cobre, mostra o que falta): uma meta clara e o controle do próprio
+caminho.
 
 **[Abrir a Grade](https://joaoandrade01.github.io/grade/)** · sem cadastro · sem instalar nada · os seus dados ficam
 no seu navegador
