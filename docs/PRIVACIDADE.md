@@ -35,7 +35,7 @@ registrado por ninguém e o armazenamento do navegador continua sendo por origem
 
 | Garantia | Como é garantida | Onde ver |
 | --- | --- | --- |
-| **O app não envia dados** | A política de segurança de conteúdo (CSP) bloqueia conexões iniciadas pelo código para outras origens, envios de formulário e scripts externos. Links comuns continuam funcionando quando você clica | `<meta http-equiv="Content-Security-Policy">` no topo do `index.html` |
+| **O app não envia dados** | O app processa os dados no dispositivo e não envia arquivos nem dados acadêmicos. A política de segurança de conteúdo (CSP) bloqueia conexões iniciadas pelo código para **outras** origens, envios de formulário e scripts externos. Conexões para a **própria** origem do site continuam permitidas (`connect-src 'self'`). Links comuns continuam funcionando quando você clica | `<meta http-equiv="Content-Security-Policy">` no topo do `index.html` |
 | **Sem servidor** | O site é só um conjunto de arquivos estáticos (HTML, CSS, JS). Não há programa do outro lado recebendo nada | Estrutura do repositório: não existe backend |
 | **Sem rastreadores** | Não há analytics, fontes externas, CDN nem anúncios. As bibliotecas (pdf.js, ícones Lucide) e o logo estão dentro do repositório | `js/vendor/`, `js/icones.js`, `static/` |
 | **Só dados acadêmicos entram no perfil** | O leitor decodifica a página em memória. O filtro descarta os cabeçalhos pessoais e encaminha ao importador somente linhas acadêmicas e a data de emissão do BOA | `filtrarPaginaPDF` em `js/siga.js` e `filtrar_pagina_pdf` em `ferramentas/gerar_perfil.py` |
@@ -69,6 +69,12 @@ lugar, e não controla o que o GitHub registra quando você visita o site hosped
 | `avisoImportadoVisto` | O aviso do perfil salvo já foi fechado ("OK, entendi") para este perfil. Guarda só a identidade local opaca (`perfilId`), nunca um dado do aluno; outro perfil importado ou carregado, Limpar ou Descartar trazem o aviso de volta |
 | `perfilId`, `selosAvisados` | Identidade local aleatória do perfil e a lista de conquistas já anunciadas para ela. Não usa nome, matrícula nem outro dado do aluno; carregar outro perfil, Limpar ou Descartar recomeçam a lista. As conquistas em si não são guardadas: são recalculadas do perfil |
 
+**O que viaja no `perfil.js` e o que fica só no navegador.** O arquivo exportado leva o perfil (nome, se informado,
+períodos, pedidos de equivalência, extensão), as edições de planejamento, as aprovações registradas por você, as tags e
+as marcações. **Não leva** tema e Aparência, atalhos, modo, cadeado, preferências de tela, Foco e tom, créditos manuais
+(`creditos`), nem as chaves de aviso e de identidade local. O arquivo não é um backup integral: ao trocar de navegador,
+essas preferências precisam ser escolhidas de novo.
+
 ## Limitação conhecida: armazenamento por origem
 
 O navegador separa o `localStorage` por **origem** (protocolo, domínio e porta), não pelo caminho do endereço. No
@@ -80,8 +86,10 @@ O que isso quer dizer na prática:
 
 - Só o código publicado nessa mesma origem tem esse acesso, e quem publica nela é a mesma conta que publica a Grade.
   Sites de outras contas e de outros domínios não têm.
-- Nada sai do seu navegador por causa disso. O armazenamento guarda o perfil extraído (dados acadêmicos e o nome, se
-  você o informou), nunca os PDFs.
+- O app não envia nada por causa disso. O navegador, porém, não impede que outra página da mesma origem leia o
+  armazenamento, e a CSP da Grade não vale para essa página. É uma capacidade, não um fato observado: este documento
+  não afirma que alguma página o faça.
+- O armazenamento guarda o perfil extraído (dados acadêmicos e o nome, se você o informou), nunca os PDFs.
 - A Grade não lê chaves de outros sites. A página de funcionalidades da Grade, na mesma origem, não usa o
   armazenamento.
 
@@ -90,8 +98,9 @@ navegador** ao terminar.
 
 ## Como conferir você mesmo
 
-1. **No app:** abra **Configurações → Privacidade** (ou fixe Privacidade na barra). O painel mostra quantos recursos
-   a página carregou e quantos vieram de outros sites (deve ser 0) e lista o que está guardado no navegador.
+1. **No app:** abra **Configurações → Privacidade** (ou fixe Privacidade na barra). O painel mostra os recursos
+   carregados pela página (quantos, e quantos vieram de outros sites: deve ser 0) e os dados guardados no navegador.
+   Ele **não prova** que nada saiu do computador: só lista o que a página carregou. Para o resto, use os passos 2 e 3.
 2. **No navegador:** F12 → aba **Rede/Network** → importe PDFs fictícios ou use as experiências. Nenhuma
    requisição sai para outro endereço.
 3. **Sem internet:** desligue o Wi-Fi e use o app (inclusive importar). Funciona.
