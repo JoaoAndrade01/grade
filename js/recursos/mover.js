@@ -89,7 +89,12 @@
   function teclado(ev) {
     const botoes = [...aberto.menu.querySelectorAll("button:not([disabled])")];
     const i = botoes.indexOf(document.activeElement);
-    const vai = (k) => { ev.preventDefault(); botoes[(k + botoes.length) % botoes.length]?.focus(); };
+    const vai = (k) => {
+      ev.preventDefault();
+      const b = botoes[(k + botoes.length) % botoes.length]; if (!b) return;
+      b.focus();
+      b.scrollIntoView({ block: "nearest" });   // nem todo motor rola o menu até o item focado
+    };
     if (ev.key === "ArrowDown") return vai(i + 1);
     if (ev.key === "ArrowUp") return vai(i - 1);
     if (ev.key === "Home") return vai(0);
