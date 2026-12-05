@@ -55,8 +55,9 @@
   const indiceDaOcorrencia = (periodo, alvo, reg) =>
     periodo?.itens.findIndex((it) => it.alvo === alvo && it.ri === reg) ?? -1;
 
+  /** Índice da ocorrência na origem; null na A alocar (sem registro em período); -1 se ela não está lá. */
   function indiceDaOrigem(origem, code, reg) {
-    if (!origem) return null;  // A alocar não tem registro em um período
+    if (!origem) return reg == null ? null : -1;
     if (reg != null) return indiceDaOcorrencia(origem, code, reg);
     return origem.itens.findIndex((it) => it.alvo === code || it.code === code);
   }
@@ -72,7 +73,7 @@
     const origem = planejado(de), destino = planejado(para);
     if ((de && !origem) || (para && !destino) || de === para) return { motivo: "periodo" };
     const indice = indiceDaOrigem(origem, code, reg);
-    if (indice === -1 || (!origem && reg != null)) return { motivo: "ocorrencia" };
+    if (indice === -1) return { motivo: "ocorrencia" };
     if (jaEstaNoDestino(destino, origem?.itens[indice], code)) return { motivo: "duplicata" };
     return { origem, destino, indice };
   }
