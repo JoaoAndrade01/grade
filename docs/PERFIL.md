@@ -201,10 +201,60 @@ O alvo de uma dispensa conta como está no histórico, e a **origem** não soma 
 { "nome": "Ativ. Curricular de Extensão", "code": "EEWZ52", "horas": 40, "periodo": "2026/2", "status": "em andamento" }
 ```
 
-`status`: `a pedir` · `planejada` · `em andamento` · `validada`. Só `validada` conta como horas cumpridas. A **identidade**
-de uma ocorrência é código + período: ocorrências em períodos conhecidos diferentes somam; registros que podem ser a
-mesma ocorrência confirmam só o maior valor e o resto aparece "a confirmar"
-([PC-01](DECISOES.md#pc-01--identidade-de-uma-ocorrência-de-extensão)).
+| Campo | Significado |
+| --- | --- |
+| `nome` | Nome da atividade |
+| `code` | Código ACE. Sem código, a entrada é sempre declarada por você |
+| `horas` | Horas da atividade |
+| `periodo` | `AAAA/1` ou `AAAA/2`. Sem período conhecido, a identidade da ocorrência é incerta (veja Duplicidade) |
+| `status` | `a pedir` · `planejada` · `em andamento` · `validada` |
+| `origem` | Opcional. `"importado"` ou `"declarado"`. Decide como a Grade rotula as horas (abaixo) |
+
+**`validada` é uma situação do seu plano, não um aval da UFRJ.** Só `validada` faz as horas entrarem na conta local
+das 405 h. As outras situações somam em "h em andamento/planejadas", nunca nas confirmadas nem nas declaradas.
+
+### Origem das horas validadas
+
+A Grade separa as horas que entram na conta em duas faixas, e mostra as duas na tela
+([PC-23](DECISOES.md#pc-23--atividade-de-extensão-digitada-é-declarada),
+[PC-28](DECISOES.md#pc-28--origem-das-horas-de-ace-legadas)):
+
+| De onde vêm as horas | Como a Grade mostra |
+| --- | --- |
+| ACE aprovada no Histórico (em `periodos`) | **Confirmadas** |
+| Entrada `validada` com `"origem": "importado"` | **Confirmadas** |
+| Entrada `validada` com `"origem": "declarado"` | **Declaradas por você** |
+| Entrada `validada` **sem** `origem` (arquivo da v2.1.1 ou anterior, ou atividade que estava "em andamento" e você validou) | **Declaradas por você** |
+| Entrada `validada` sem `code` | **Declaradas por você** |
+| ACE aprovada só por marcação do pincel, sem registro | **Declaradas por você** |
+
+Quem cria a entrada é que fixa a origem. O botão **+ Atividade** da interface grava `"origem": "declarado"`. O
+importador (`siga.js` e `gerar_perfil.py`) acrescenta à lista só as ACE **em andamento** do BOA, **sem** `origem`, e
+não repete um `code` que já esteja na lista. Hoje nenhum importador grava `"importado"`: só vale quando o arquivo traz o
+campo. A regra "sem `origem` é declarada" existe porque, na v2.1.1, a interface gravava atividades validadas sem
+informar a origem, inclusive no perfil exportado, e o arquivo não permite saber quem as criou.
+
+Exemplo fictício, uma entrada de cada origem:
+
+```json
+"extensao": [
+  { "nome": "Atividade fictícia A", "code": "ACE901", "horas": 30, "periodo": "2026/1", "status": "validada", "origem": "importado" },
+  { "nome": "Atividade fictícia B", "code": "ACE902", "horas": 20, "periodo": "2026/1", "status": "validada", "origem": "declarado" },
+  { "nome": "Atividade fictícia C", "code": "ACE903", "horas": 15, "periodo": "2025/2", "status": "validada" }
+]
+```
+
+Aqui, 30 h aparecem como confirmadas (A). B e C somam 35 h declaradas por você. Se `ACE903` tivesse `"origem": "importado"`,
+as 15 h passariam a confirmadas.
+
+### Duplicidade
+
+A **identidade** de uma ocorrência é código + período: ocorrências em períodos conhecidos diferentes somam; registros que
+podem ser a mesma ocorrência confirmam só o maior valor e o resto aparece "a confirmar"
+([PC-01](DECISOES.md#pc-01--identidade-de-uma-ocorrência-de-extensão)). No empate de horas, fica a origem mais forte:
+importada, depois declarada, depois pincel. Uma entrada sem período entra no grupo do maior valor já conhecido do mesmo
+código. Uma ACE aprovada no Histórico em 2026/1 e a mesma entrada validada em 2026/1 formam um só grupo: 30 h contam e
+30 h ficam "a confirmar".
 
 ## `tags` e `marcacoes`
 
@@ -212,8 +262,16 @@ A paleta padrão tem **Cursada** (`aprovada`: cursada e aprovada, conta como con
 **Planejada** (`planejada`). O `status` de uma tag define como ela entra nas contas (`aprovado`, `previsto`,
 `cursando`, `planejado` ou `pendente`, "Não conta"). Uma tag com `"barra": true` empresta a cor ao trecho do seu tipo
 na barra de progresso; vale no máximo uma por tipo e nunca para `pendente`. Uma marcação **vence** o que o perfil
-diz; `""` significa "sem tag". A tag "aprovada" do pincel é uma marcação manual, não um registro importado
+diz. A tag "aprovada" do pincel é uma marcação manual, não um registro importado
 ([PC-02 e PC-03](DECISOES.md#pc-02-e-pc-03--tag-aprovada-do-pincel)).
+
+**Marcação vazia (`""`).** Versões até a v2.1.1 gravavam `""` ("sem tag") quando a pessoa usava a Borracha ou "Sem tag"
+nos Detalhes, e essa marcação escondia a situação que o perfil traz, por exemplo uma aprovação importada (defeito
+14aa). A v3.1 **descarta** a marcação vazia ao abrir, tanto no armazenamento do navegador quanto num perfil carregado
+de arquivo, e a Borracha passa a apagar a marcação. Ao voltar à v2.1.1, a disciplina mostra o que o perfil diz (por
+exemplo, aprovada), e a marcação vazia **não volta**. Isso é aceito: a marcação vazia da Borracha da v2.1.1 era o
+defeito 14aa ([PC-27](DECISOES.md#pc-27--compatibilidade-entre-versões)). Para simular que uma aprovada do perfil não
+conta, pinte com uma tag que não conta ("Não conta").
 
 ## `aprovacoesDeclaradas` (aprovações registradas por você)
 
@@ -258,7 +316,18 @@ O app continua lendo:
   exporta de volta, mas a reimportação por ela o perde;
 - tags com `status: "reprovado"` (o antigo "Reprovação (não conta)"): valem e são lidas como `pendente` ("Não conta").
   A marcação continua; a exportação grava o tipo novo. O importador Python (`--mesclar`) copia as tags como estão, e o
-  app faz a conversão ao abrir.
+  app faz a conversão ao abrir;
+- marcações vazias (`""`): descartadas ao abrir (acima). Não é uma conversão que volta: depois de abrir na v3.1, a
+  v2.1.1 já não as encontra;
+- entradas de `extensao` validadas sem `origem` (v2.1.1 e anteriores): lidas como declaradas por você, sem mudar o
+  arquivo ([origem das horas validadas](#origem-das-horas-validadas)).
+
+**O que a ida e volta v2.1.1 → v3.1 → v2.1.1 preserva.** Os dados criados pela interface na v2.1.1 abrem na v3.1 e
+voltam à v2.1.1 como estavam, com a única exceção da marcação vazia. Dois recortes são ensaiados (casos 12f): as
+**chaves do armazenamento do navegador** e o **`perfil.js` exportado e reimportado**. Só o `perfil.js` viaja num arquivo,
+com períodos, planos, pedidos, extensão, aprovações registradas por você, tags e marcações. Tema, modo, atalhos,
+cadeado, preferências de tela, Foco e créditos manuais **ficam só no navegador**: o exportador não os inclui, e o
+arquivo não é um backup integral.
 
 Fixtures fictícias de perfis antigos estão em `testes/fixtures/` (`perfil-antigo.json` e `perfil-antigo-sem-nome.json`);
 os casos que os usam estão em [PLANO-DE-TESTE.md](PLANO-DE-TESTE.md).

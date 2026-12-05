@@ -572,7 +572,10 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Contexto:** uma atividade de extensão criada na interface, "validada", somava em "h confirmadas" e dava o selo
   "Extensão em dia" como se viesse do SIGA.
 - **Decisão:** as horas continuam contando (RA-16), mas como **declaradas por você**: "0 h confirmadas · 405 h
-  declaradas por você", e o selo sai com "· declarado". Atividade importada do BOA continua confirmada.
+  declaradas por você", e o selo sai com "· declarado". A ACE aprovada no Histórico continua confirmada.
+- **O que o importador faz:** acrescenta à lista de extensão só as ACE **em andamento** do BOA, sem `origem` e sem
+  repetir um código que já esteja na lista. Essas horas não contam como validadas até a pessoa mudar a situação, e
+  uma entrada validada sem `origem` aparece como declarada. Para entradas antigas, ver [PC-28](#pc-28--origem-das-horas-de-ace-legadas).
 - **Consequências:** caso 01j.
 
 ### PC-24 · Planejada sem período
@@ -614,13 +617,27 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Estado:** aceita (2026-12-02), na branch `planejamento/v3.1` (J15).
 - **Contexto:** depois de uma publicação, o navegador pode misturar arquivos novos e velhos do cache; e quem volta a uma
   versão anterior não pode perder dados.
-- **Decisão:** todo script e estilo do `index.html` e do `classico.html` leva `?v=<versão>`. Dados criados pela
-  interface na v2.1.1 abrem na v3.1 e voltam à v2.1.1 sem perda; o `perfil.js` vale nos dois sentidos. Uma chave salva
-  nunca muda sem migração, teste e decisão (regra no AGENTS.md).
-- **Consequências:** casos 12f e 12g.
-- **Primeira migração (14aa):** marcação vazia (`""`, "sem tag") de versões anteriores sai na carga e ao abrir um
-  perfil por arquivo. Limpar e Borracha agora apagam a marcação, voltando ao que o perfil diz; a v2.1.1 lê a ausência
-  como "sem marcação", então a volta não perde dado. "Sem tag" nos Detalhes passa a ser "voltar ao perfil".
+- **Decisão:**
+  - **Cache.** Toda carga de script, estilo e worker leva `?v=<versão>`: as tags do `index.html` e do `classico.html` e
+    também as feitas por código (leitor SIGA, pdf.js, worker, demonstração). Assim o navegador não mistura arquivos
+    novos e velhos.
+  - **Ida e volta.** Dados criados pela interface na v2.1.1 abrem na v3.1 e voltam à v2.1.1 **como estavam, com uma
+    exceção aceita**: a marcação vazia (veja a primeira migração). O `perfil.js` vale nos dois sentidos para o que ele
+    leva: períodos, planos, pedidos, extensão, aprovações registradas por você, tags e marcações. Tema, modo, atalhos,
+    cadeado, preferências de tela, Foco e créditos manuais ficam só no navegador e não viajam no arquivo.
+  - Uma chave salva nunca muda sem migração, teste e decisão (regra no AGENTS.md).
+- **Consequências:** casos 12f e 12g. O 12f tem dois ensaios: as chaves do armazenamento do navegador (todas as que
+  o cenário grava, inclusive tema e modo) e a exportação e reimportação do `perfil.js` (só os campos acima). O 12g
+  confere as URLs declaradas nas páginas; a cobertura das cargas feitas por código vem com o teste da implementação
+  dessa regra.
+- **Primeira migração (14aa):** a marcação vazia (`""`, "sem tag") gravada por versões anteriores é **descartada pela
+  v3.1 ao abrir**, no armazenamento do navegador e num perfil carregado de arquivo. Limpar e Borracha agora apagam a
+  marcação, voltando ao que o perfil diz. "Sem tag" nos Detalhes passa a ser "voltar ao perfil".
+- **Efeito na volta à v2.1.1 (aceito, 2026-12-05):** a marcação vazia não volta. A disciplina mostra o que o perfil
+  diz (por exemplo, aprovada), e não mais o "sem tag" que escondia essa situação. O mantenedor aceitou isso, sem
+  corrigir no código, porque a marcação vazia da Borracha da v2.1.1 era o próprio defeito 14aa. Os testes 12f esperam a
+  ausência da marcação de propósito. Quem quiser simular que uma aprovada do perfil não conta usa uma tag que não conta
+  ("Não conta").
 
 ### PC-28 · Origem das horas de ACE legadas
 
@@ -631,6 +648,10 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Decisão:** horas de ACE aprovadas no Histórico ou com origem importada explícita são confirmadas. Entradas
   validadas de origem ausente ou ambígua e marcações manuais são declaradas. A regra de duplicidade e os dados
   salvos mantêm o formato atual.
+- **O que "validada" quer dizer:** é a situação da atividade no seu plano. Ela faz as horas entrarem na conta local,
+  mas **não** é validação da UFRJ. Quem mostra a procedência é a origem: confirmadas (Histórico ou `"origem":
+  "importado"` no arquivo) ou declaradas por você (todo o resto). Formato do campo, exemplo de cada origem e
+  duplicidade em [PERFIL.md](PERFIL.md#extensao-extensão--ace).
 - **Consequências:** E10f, 01d e 01f.
 
 ## Publicação e processo
