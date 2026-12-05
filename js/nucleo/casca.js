@@ -83,7 +83,6 @@
     return r;
   }
   function aplicaModo() {
-    if (S.pressao) { clearTimeout(S.pressao.timer); S.pressao = null; }   // troca de tela cancela a pressão longa
     // Modo clássico: força a aba Grade e mantém um pincel sempre ativo
     document.body.classList.toggle("classico", S.modoClassico);
     $("#modo-classico").checked = S.modoClassico; $("#modo-planejador").checked = !S.modoClassico;
@@ -154,17 +153,29 @@
       if (atual) painel.scrollLeft = Math.max(0, atual.offsetLeft - painel.clientWidth / 2);
     }
   }
+  /**
+   * Antes de trocar o HTML do painel: a vista que sai encerra seus gestos (C10, C18); o menu "Mover para…" fecha se a
+   * âncora dele vai sumir (C11); a pressão longa da Trilha acaba como ao soltar (C7). A vista que fica guarda o próprio
+   * foco (C3).
+   */
+  function encerraGestosDoPainel(painel, anterior, mesmaVista) {
+    if (!mesmaVista) { G.vistas.obtem(anterior)?.aoSair?.(); G.cancelaArrasteQuadro(); }
+    G.fechaMenuMover(mesmaVista ? { dentroDe: painel } : {});
+    G.encerraPressaoTrilha();
+  }
   function desenhaPainel(vista) {
     const painel = $("#painel");
-    const scroll = painel.dataset.vista === vista ? { x: painel.scrollLeft, y: window.scrollY } : null;
+    const anterior = painel.dataset.vista, mesmaVista = anterior === vista;
+    const scroll = mesmaVista ? { x: painel.scrollLeft, y: window.scrollY } : null;
+    const v = G.vistas.obtem(vista) || G.vistas.obtem("grade");
+    const restauraFoco = mesmaVista && v.guardaFoco ? v.guardaFoco(painel) : null;
+    encerraGestosDoPainel(painel, anterior, mesmaVista);
     painel.className = `painel vista-${vista}`;
     painel.dataset.vista = vista;
-    const foco = document.activeElement && document.activeElement.id === "busca-opt" ? document.activeElement.selectionStart : null;
-    const v = G.vistas.obtem(vista) || G.vistas.obtem("grade");
     painel.innerHTML = v.render();
     if (v.montado) v.montado(painel);
     restauraRolagem(painel, vista, scroll);
-    if (foco != null) { const b = $("#busca-opt"); b.focus(); b.setSelectionRange(foco, foco); }
+    if (restauraFoco) restauraFoco();
   }
   function desenha() {
     aplicaModo();

@@ -78,6 +78,8 @@
     const p = S.pressao = { code: el.dataset.code, el, x, y, id, toque, sx: window.scrollX, sy: window.scrollY, ativa: false };
     p.timer = setTimeout(() => { if (S.pressao !== p) return; p.ativa = true; destaca(p.code, true); }, SEGURAR_MS);
   }
+  /** A trilha da pressão longa está acesa e `alvo` está no cartão do gesto. */
+  const pressaoAcesaEm = (alvo) => !!S.pressao && S.pressao.ativa && S.pressao.el.contains(alvo);
   S.espacoPressionado = false;
   G.acoes.aoLigar(70, () => {
     const painel = $("#painel");
@@ -123,7 +125,9 @@
     document.addEventListener("keyup", (ev) => { if (ev.key === " ") { S.espacoPressionado = false; soltou("teclado"); } });
     painel.addEventListener("focusout", (ev) => { if (S.pressao && S.pressao.id === "teclado" && ev.target === S.pressao.el) encerraPressao(); });
     // O clique que termina uma pressão longa é consumido (fase de captura): não pinta, não consulta, não abre Detalhes.
+    // Com a trilha acesa, a ativação do próprio cartão (Enter durante o Espaço segurado) também é consumida.
     document.addEventListener("click", (ev) => {
+      if (pressaoAcesaEm(ev.target)) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
       if (Date.now() >= S.semCliqueAte || !(ev.target.closest && ev.target.closest(".card"))) return;
       S.semCliqueAte = 0; ev.preventDefault(); ev.stopImmediatePropagation();
     }, true);
@@ -147,5 +151,5 @@
     // o mouse limpa o destaque ao sair; com os detalhes abertos (ex.: toque), ele fica na disciplina consultada
     $("#painel").addEventListener("mouseleave", destaqueEmRepouso);
   });
-  Object.assign(G, { destaca, limpaDestaque });
+  Object.assign(G, { destaca, limpaDestaque, encerraPressaoTrilha: encerraPressao });
 })();

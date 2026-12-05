@@ -16,7 +16,8 @@
  * "Mover para…" (js/recursos/mover.js) é a alternativa sem arraste (WCAG 2.5.7).
  *
  * A Linha do tempo é redesenhada por inteiro: os ouvintes ficam em `document` e no `#painel`, e o gesto guarda só o
- * código, período de origem e índice da ocorrência, nunca nós do quadro.
+ * código, período de origem e índice da ocorrência, nunca nós do quadro. Sair da vista (aba, rota, histórico) cancela
+ * o gesto: G.cancelaArrasteQuadro(), chamado pela casca antes de desenhar outra vista.
  */
 (() => {
   "use strict";
@@ -190,4 +191,5 @@
     window.addEventListener("blur", cancela);
     document.addEventListener("visibilitychange", cancela);
   });
+  G.cancelaArrasteQuadro = cancela;
 })();
