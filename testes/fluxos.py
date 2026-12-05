@@ -3862,7 +3862,10 @@ def t_perfil_troca_declaradas(b):
         pg.click("#btn-importar"); pg.set_input_files("#importar", {"name": nome, "mimeType": "application/json", "buffer": json.dumps(obj).encode("utf-8")})
     # arquivo inválido: recusado sem mexer nos avisos nem na identidade
     msgs = []; pg.on("dialog", lambda d: (msgs.append(d.message), d.accept()))
-    carrega({"periodos": 5}, "invalido.json"); pg.wait_for_timeout(300)
+    carrega({"periodos": 5}, "invalido.json")
+    for _ in range(50):     # a leitura do arquivo é assíncrona; no Firefox o alerta pode passar de 300 ms
+        if msgs: break
+        pg.wait_for_timeout(100)
     assert msgs and "periodos" in msgs[-1], msgs
     assert ls(pg, "selosAvisados") == avisos and ls(pg, "perfilId") == ident
     pg.keyboard.press("Escape")
