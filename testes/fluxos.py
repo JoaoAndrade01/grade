@@ -6142,8 +6142,11 @@ def t_e7_cache(b):
     site = OUT / "site" / "grade"
     index = e7_urls_locais(site / "index.html")
     assert index, "index.html sem scripts ou estilos locais"
+    # funcionalidades.html ainda não está em PUBLICO (runner.py): sem ela na exportação, lê do checkout.
+    func = site / "funcionalidades.html"
+    if not func.exists(): func = pathlib.Path(__file__).resolve().parent.parent / "funcionalidades.html"
     paginas = (("index.html", index), ("classico.html", e7_urls_locais(site / "classico.html")),
-               ("funcionalidades.html", e7_urls_locais(site / "funcionalidades.html")))
+               ("funcionalidades.html", e7_urls_locais(func)))
     for nome, recursos in paginas:
         divergentes = [url for url, query in recursos if parse_qs(query, keep_blank_values=True).get("v") != [versao]]
         assert not divergentes, (nome, versao, divergentes)
@@ -6441,8 +6444,9 @@ def r1_observa_cargas(ctx):
     return pedidas
 
 def r1_cargas_efetivas(pg, pedidas):
-    """Rede do contexto e entradas de recurso da página (uma pode faltar por file:// no motor); sem repetição."""
-    entradas = pg.evaluate("performance.getEntriesByType('resource').map((e) => e.name)")
+    """Rede do contexto, entradas de recurso e tags da página (uma fonte pode faltar em file://); sem repetição."""
+    # O Firefox em file:// não informa rede nem entradas de recurso: as tags criadas (src efetivo) completam a lista.
+    entradas = pg.evaluate("[...performance.getEntriesByType('resource').map((e) => e.name), ...[...document.scripts].map((s) => s.src)]")
     return sorted({u for u in [*pedidas, *entradas] if re.search(r"/(js|static)/[^?#]*\.(js|css)(\?|#|$)", u)})
 
 def r1_confere_versao(pg, pedidas, esperadas, nome):
@@ -6465,6 +6469,7 @@ def t_r1_cargas_importador(b):
     assert pg.evaluate("typeof window.SIGA") == "undefined" and pg.evaluate("typeof window.pdfjsLib") == "undefined"
     gera(pg, ["historico-ficticio.pdf", "boa-ficticio.pdf"])
     versao = r1_confere_versao(pg, pedidas, ["js/siga.js", "js/vendor/pdf.worker.min.js", "js/vendor/pdf.min.js"], "importador")
+    assert pg.evaluate("typeof window.SIGA === 'object' && typeof window.pdfjsLib === 'object'"), "as cargas versionadas não executaram"
     worker = pg.evaluate("window.pdfjsLib.GlobalWorkerOptions.workerSrc")
     assert worker.endswith(f"js/vendor/pdf.worker.min.js?v={versao}"), worker
     ctx.close()
@@ -6479,6 +6484,7 @@ def t_r1_cargas_demonstracao(b):
     pg.locator('[data-acao="ler"]').press("Enter")
     pg.wait_for_selector("[data-linha]", timeout=30000)
     r1_confere_versao(pg, pedidas, ["js/demo-pdf.js", "js/siga.js", "js/vendor/pdf.worker.min.js", "js/vendor/pdf.min.js"], "demonstração")
+    assert pg.evaluate("typeof window.DEMO_PDF === 'object' && typeof window.pdfjsLib === 'object'"), "as cargas versionadas não executaram"
     ctx.close()
 
 
