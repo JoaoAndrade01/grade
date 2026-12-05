@@ -9,13 +9,13 @@
  * Um item de período é { code, alvo, status, cel: Set<número> }; o reprovado não ocupa horário na detecção.
  */
 (function (raiz, fabrica) {
-  if (typeof module === "object" && module.exports) module.exports = fabrica();
-  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).horariosChoques = fabrica(); }
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = fabrica(require("../progresso.js"));
+  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).horariosChoques = fabrica(raiz.PROGRESSO); }
+})(typeof self !== "undefined" ? self : this, function (P) {
   "use strict";
 
   /** Paridade do semestre pelo nome: "AAAA/1" → "impar", "AAAA/2" → "par"; outro formato → null. */
-  const paridade = (nome) => { const m = /\/(\d)\s*$/.exec(nome || ""); return m ? (m[1] === "1" ? "impar" : "par") : null; };
+  const paridade = (nome) => P.semestreValido(nome) ? (nome.endsWith("/1") ? "impar" : "par") : null;
 
   /** Horários de referência de `code` no semestre `nome`, ou null se a referência não lista turma nessa paridade. */
   const ofertaDe = (ref, code, nome) => {

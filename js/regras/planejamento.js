@@ -13,7 +13,7 @@
 })(typeof self !== "undefined" ? self : this, function (P) {
   "use strict";
 
-  const { emCurso, NOME_DECL } = P;
+  const { emCurso, NOME_DECL, semIdx } = P;
 
   /** Atual e planejados, na ordem do modelo. */
   const periodosPlanejaveis = (periodos) => periodos.filter((p) => p.tipo !== "cursado");
@@ -42,13 +42,15 @@
    */
   const erroNovoPeriodo = (nome, periodos, nomeValido) => !nomeValido(nome) ? "Informe o nome do período, por exemplo 2028/1."
     : periodos.some((p) => p.nome === nome) || nome === NOME_DECL ? `O período ${nome} já existe.` : null;
-  /** Sugestão de nome para o próximo período: o semestre seguinte ao último período datado (sem o virtual). */
+  /** Sugestão de nome para o próximo período: o semestre seguinte ao maior semestre válido (AAAA/1 ou AAAA/2). Nomes livres e o virtual não contam. */
   function sugestaoNovoPeriodo(periodos) {
-    const ult = periodos.filter((p) => !p.declarado).pop();
-    let sug = "";
-    if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
-    return sug;
+    const ultimo = periodos.reduce((maior, p) => p.declarado ? maior : Math.max(maior, semIdx(p.nome) ?? -1), -1);
+    if (ultimo < 0) return "";
+    const proximo = ultimo + 1;
+    const ano = String(Math.floor(proximo / 2)).padStart(4, "0");
+    return `${ano}/${proximo % 2 + 1}`;
   }
+
   /**
    * Período em foco depois de excluir `nome`: o planejado seguinte, senão o anterior, senão o primeiro planejável.
    * @param ordem nomes dos planejáveis antes da exclusão · futuros, resta: planejados e planejáveis depois dela
