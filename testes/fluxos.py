@@ -6142,7 +6142,12 @@ def t_e7_cache(b):
     site = OUT / "site" / "grade"
     index = e7_urls_locais(site / "index.html")
     assert index, "index.html sem scripts ou estilos locais"
-    for nome, recursos in (("index.html", index), ("classico.html", e7_urls_locais(site / "classico.html"))):
+    # funcionalidades.html ainda não está em PUBLICO (runner.py): sem ela na exportação, lê do checkout.
+    func = site / "funcionalidades.html"
+    if not func.exists(): func = pathlib.Path(__file__).resolve().parent.parent / "funcionalidades.html"
+    paginas = (("index.html", index), ("classico.html", e7_urls_locais(site / "classico.html")),
+               ("funcionalidades.html", e7_urls_locais(func)))
+    for nome, recursos in paginas:
         divergentes = [url for url, query in recursos if parse_qs(query, keep_blank_values=True).get("v") != [versao]]
         assert not divergentes, (nome, versao, divergentes)
     ctx.close()
@@ -6430,6 +6435,58 @@ CASOS += CASOS_E1 + CASOS_E2 + CASOS_E3 + CASOS_E4 + CASOS_E5 + CASOS_E6 + CASOS
 # --- Revisão v3.1: bloco reservado R1 (só o executor R1 edita) ---
 
 CASOS_R1 = []
+def r1(f): CASOS_R1.append(f); return f
+
+def r1_observa_cargas(ctx):
+    """Guarda as URLs de script e estilo pedidas pela página (eventos de rede do contexto)."""
+    pedidas = []
+    ctx.on("request", lambda r: pedidas.append(r.url) if re.search(r"/(js|static)/[^?#]*\.(js|css)(\?|#|$)", r.url) else None)
+    return pedidas
+
+def r1_cargas_efetivas(pg, pedidas):
+    """Rede do contexto, entradas de recurso e tags da página (uma fonte pode faltar em file://); sem repetição."""
+    # O Firefox em file:// não informa rede nem entradas de recurso: as tags criadas (src efetivo) completam a lista.
+    entradas = pg.evaluate("[...performance.getEntriesByType('resource').map((e) => e.name), ...[...document.scripts].map((s) => s.src)]")
+    return sorted({u for u in [*pedidas, *entradas] if re.search(r"/(js|static)/[^?#]*\.(js|css)(\?|#|$)", u)})
+
+def r1_confere_versao(pg, pedidas, esperadas, nome):
+    """Toda carga de js/ e static/ leva ?v=<versão do rodapé>; as `esperadas` foram mesmo pedidas."""
+    from urllib.parse import parse_qs, urlsplit
+    versao = pg.locator("#versao").inner_text().strip().removeprefix("v")
+    efetivas = r1_cargas_efetivas(pg, pedidas)
+    sem = [u for u in efetivas if parse_qs(urlsplit(u).query).get("v") != [versao]]
+    assert not sem, (nome, versao, "cargas sem a versão", sem)
+    caminhos = {urlsplit(u).path.rsplit("/grade/", 1)[-1].lstrip("/") for u in efetivas}
+    faltam = [e for e in esperadas if not any(c.endswith(e) for c in caminhos)]
+    assert not faltam, (nome, "cargas dinâmicas não observadas", faltam, sorted(caminhos))
+    return versao
+
+@r1
+@caso("R1 · C17/T6: leitor do SIGA, pdf.js e worker do importador carregam com ?v= (file e HTTP)")
+def t_r1_cargas_importador(b):
+    ctx, pg = abre(b, nome="r1-importador")
+    pedidas = r1_observa_cargas(ctx)   # a carga dinâmica só começa depois do primeiro uso do importador
+    assert pg.evaluate("typeof window.SIGA") == "undefined" and pg.evaluate("typeof window.pdfjsLib") == "undefined"
+    gera(pg, ["historico-ficticio.pdf", "boa-ficticio.pdf"])
+    versao = r1_confere_versao(pg, pedidas, ["js/siga.js", "js/vendor/pdf.worker.min.js", "js/vendor/pdf.min.js"], "importador")
+    assert pg.evaluate("typeof window.SIGA === 'object' && typeof window.pdfjsLib === 'object'"), "as cargas versionadas não executaram"
+    worker = pg.evaluate("window.pdfjsLib.GlobalWorkerOptions.workerSrc")
+    assert worker.endswith(f"js/vendor/pdf.worker.min.js?v={versao}"), worker
+    ctx.close()
+
+@r1
+@caso("R1 · C17/T6: demonstração (demo-pdf.js) e leitor da ECI carregam com ?v= (file e HTTP)")
+def t_r1_cargas_demonstracao(b):
+    ctx, pg = abre(b, extra={"modoClassico": False}, nome="r1-demonstracao", atalhos=False)
+    pedidas = r1_observa_cargas(ctx)
+    pg.click('[data-vista="eci"]')
+    pg.locator('[data-eci-abrir="COS110"]').press("Enter")
+    pg.locator('[data-acao="ler"]').press("Enter")
+    pg.wait_for_selector("[data-linha]", timeout=30000)
+    r1_confere_versao(pg, pedidas, ["js/demo-pdf.js", "js/siga.js", "js/vendor/pdf.worker.min.js", "js/vendor/pdf.min.js"], "demonstração")
+    assert pg.evaluate("typeof window.DEMO_PDF === 'object' && typeof window.pdfjsLib === 'object'"), "as cargas versionadas não executaram"
+    ctx.close()
+
 
 
 # --- Revisão v3.1: bloco reservado R2 (só o executor R2 edita) ---

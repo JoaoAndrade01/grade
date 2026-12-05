@@ -11,7 +11,7 @@
 (() => {
   "use strict";
   const G = window.Grade, S = G.estado, { SEGUE } = G.acoes;
-  const { $, esc, clone, focaTitulo, anuncia, carregaScript, baixa, mensagemCampo, semestreValido, semIdx,
+  const { $, esc, clone, focaTitulo, anuncia, versionado, carregaScript, baixa, mensagemCampo, semestreValido, semIdx,
     montaRegistros, load, save, objeto, erroPerfil, normalizaTags, getDecl, montaModelo, NOTA_RA19, notaHtml, render } = G;
 
   // ---------- Importar do SIGA (PDFs) ----------
@@ -43,7 +43,7 @@
     // O worker é carregado como script comum para funcionar também abrindo o index.html direto (file://).
     await carregaScript("js/vendor/pdf.worker.min.js");
     await carregaScript("js/vendor/pdf.min.js");
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "js/vendor/pdf.worker.min.js";
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = versionado("js/vendor/pdf.worker.min.js");
   }
   async function linhasPDF(arquivo) {
     return window.SIGA.extrairLinhasPDF(window.pdfjsLib, await arquivo.arrayBuffer());

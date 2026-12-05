@@ -4,6 +4,8 @@
 (() => {
   "use strict";
   const G = window.Grade, S = G.estado;
+  // Versão da publicação: a mesma de ?v= das tags do index.html (lida da tag deste script, só na carga).
+  const TAG_VERSAO = document.currentScript;
 
   // ---------- Utilitários ----------
   const $ = (s, el = document) => el.querySelector(s);
@@ -67,10 +69,23 @@
     S.anuncioTempo = setTimeout(() => { el.classList.remove("visivel"); }, 3500);
   }
 
+  /** Versão da publicação (PC-27): o ?v= da tag deste script; sem ele, o texto de #versao ("v3.1.0"). */
+  function versaoPublicada() {
+    let v = null;
+    try { v = new URL(TAG_VERSAO.src).searchParams.get("v"); } catch { /* sem a tag: tenta o rodapé */ }
+    return v || ($("#versao")?.textContent || "").trim().replace(/^v/, "") || null;
+  }
+  /** Acrescenta ?v=<versão> a um recurso da publicação (js/ e static/). O perfil local opcional não é publicado. */
+  function versionado(url) {
+    const v = versaoPublicada();
+    if (!v || !/^(js|static)\//.test(url) || /[?&]v=/.test(url)) return url;
+    return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(v)}`;
+  }
+
   function carregaScript(src) {
     return new Promise((ok, erro) => {
       const el = document.createElement("script");
-      el.src = src; el.onload = ok; el.onerror = () => erro(new Error("não consegui carregar " + src));
+      el.src = versionado(src); el.onload = ok; el.onerror = () => erro(new Error("não consegui carregar " + src));
       document.head.appendChild(el);
     });
   }
@@ -90,5 +105,5 @@
     if (texto) c.setAttribute("aria-invalid", "true"); else c.removeAttribute("aria-invalid");
   }
   Object.assign(G, { $, esc, decimal, fmt, pad, clone, chaveFoco, preservaFoco, rotulo, minimalista, focaTitulo,
-    formataHorarios, anuncia, carregaScript, baixa, mensagemCampo });
+    formataHorarios, anuncia, versionado, carregaScript, baixa, mensagemCampo });
 })();
