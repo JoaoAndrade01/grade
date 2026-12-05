@@ -189,7 +189,22 @@
     if (!of) return "";
     const igual = formataHorarios(parseHorarios(of)).join(",") === formataHorarios(it.cel).join(",");
     if (igual) return `<div class="ref-linha ok">✓ igual ao horário de referência</div>`;
-    return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}">usar</button></div>`;
+    return `<div class="ref-linha">Referência: ${esc(of.join(", "))} <button type="button" class="mini-btn" data-usaref="${esc(it.code)}" ${attrsOcorrencia(it, p.nome)}>usar</button></div>`;
+  }
+
+  const attrsOcorrencia = (it, periodo) => `data-periodo="${esc(periodo)}" data-alvo="${esc(it.alvo)}" data-reg="${it.ri}"`;
+  const identifica = (it, periodo) => ({ periodo, alvo: it.alvo, reg: it.ri });
+  const ocorrenciaDoControle = (controle) => {
+    const { periodo, alvo, reg } = controle.dataset;
+    return { periodo, alvo, reg: Number(reg) };
+  };
+  const selecionada = (it, periodo) => S.cronoSel?.periodo === periodo && S.cronoSel.alvo === it.alvo && S.cronoSel.reg === it.ri;
+  function itemSelecionado(p) {
+    if (S.cronoSel?.periodo !== p.nome) return null;
+    const { alvo, reg } = S.cronoSel;
+    if (reg == null) return p.itens.find((it) => it.alvo === alvo && it.code === alvo);   // disciplina recém-adicionada
+    const indice = G.regras.planejamento.indiceDaOcorrencia(p, alvo, reg);
+    return p.itens[indice];
   }
 
   /** Gancho de foco do "Mover para…": a disciplina que chega a um período planejado recebe o foco na lista. */
@@ -199,14 +214,16 @@
     const vale = it.status !== "reprovado";
     const aviso = p.tipo !== "cursado" && vale ? avisos(it.alvo, p.semestre) : [];
     const oferta = p.tipo === "planejado" && vale ? avisoOferta(it.alvo, p.nome) : null;
-    return `<li class="crono-item${S.cronoSel === it.code ? " sel" : ""} s-${esc(it.status)}"${ganchoMover(it, p)} style="--cor:${cor[it.code]}">
-        <button type="button" class="crono-pick" data-csel="${esc(it.code)}">
+    const escolhida = selecionada(it, p.nome);
+    const ocorrencia = attrsOcorrencia(it, p.nome);
+    return `<li class="crono-item${escolhida ? " sel" : ""} s-${esc(it.status)}"${ganchoMover(it, p)} style="--cor:${cor[it.code]}">
+        <button type="button" class="crono-pick" data-csel="${esc(it.code)}" ${ocorrencia}>
           <i class="sw"></i><span><b>${seloGuia(it.alvo, true)} ${esc(it.name)}</b><small>${textoMetaItem(it)}</small>
           ${htmlHorarioItem(it)}
           ${aviso.length ? `<small class="alerta">${icone("alerta", 13)} ${esc(aviso.join("; "))}</small>` : ""}
           ${oferta ? `<small class="aviso-oferta">${icone("alerta", 13)} ${esc(oferta.texto)}</small>` : ""}</span>
         </button>
-        <button type="button" class="x" data-cremove="${esc(it.code)}" title="Remover do período" aria-label="Remover ${esc(it.code)} do período">${icone("fechar", 16)}</button>
+        <button type="button" class="x" data-cremove="${esc(it.code)}" ${ocorrencia} title="Remover do período" aria-label="Remover ${esc(it.code)} do período">${icone("fechar", 16)}</button>
         ${htmlRefLinha(it, p)}
       </li>`;
   }
@@ -221,7 +238,7 @@
   }
 
   // grade semanal: rótulos de hora e células clicáveis
-  function htmlCelulas(ocup) {
+  function htmlCelulas(ocup, item) {
     const celFoco = S.celTab != null && S.celTab % 100 >= H_INI && S.celTab % 100 < H_FIM && S.celTab < DIAS.length * 100 ? S.celTab : H_INI;
     let celulas = "";
     for (let h = H_INI; h < H_FIM; h++) {
@@ -230,7 +247,7 @@
         const c = di * 100 + h;
         const donos = ocup[c] || [];
         const estado = donos.length > 1 ? `choque entre ${donos.join(" e ")}` : donos.length ? donos[0] : "livre";
-        const pressionado = S.cronoSel ? ` aria-pressed="${donos.includes(S.cronoSel)}"` : (!donos.length ? ` aria-pressed="${S.cronoSlot === c}"` : "");
+        const pressionado = item ? ` aria-pressed="${item.cel.has(c)}"` : (!donos.length ? ` aria-pressed="${S.cronoSlot === c}"` : "");
         celulas += `<button type="button" class="cel${donos.length > 1 ? " choque" : ""}${S.cronoSlot === c ? " slot" : ""}" data-cel="${c}" tabindex="${c === celFoco ? 0 : -1}"
           aria-label="${DIAS_NOME[di]} ${pad(h)}h: ${esc(estado)}"${pressionado} style="grid-row:${h - H_INI + 2};grid-column:${di + 2}"></button>`;
       });
@@ -264,7 +281,7 @@
         const n = Math.max(...sobrep.map((o) => o.lane)) + 1;
         const ini = Math.max(r.ini, H_INI), fim = Math.min(r.fim, H_FIM);
         if (fim <= ini) return;
-        blocos += `<div class="bloco-aula${sobrep.length > 1 ? " conflito" : ""}${S.cronoSel === r.it.code ? " sel" : ""} s-${esc(r.it.status)}"
+        blocos += `<div class="bloco-aula${sobrep.length > 1 ? " conflito" : ""}${selecionada(r.it, p.nome) ? " sel" : ""} s-${esc(r.it.status)}"
           style="grid-column:${di + 2};grid-row:${ini - H_INI + 2} / ${fim - H_INI + 2};--cor:${cor[r.it.code]};--lane:${r.lane};--lanes:${n}">
           <b>${seloGuia(r.it.alvo, true)} ${esc(r.it.code)}</b><span>${esc(r.it.name)}</span><small>${pad(ini)}–${pad(fim)}h</small></div>`;
       });
@@ -291,7 +308,7 @@
     return `<aside class="crono-lista">
           <h3>${esc(p.nome)} <small>${fmt(cr)} cr · ${hs} h/sem</small></h3>
           ${htmlCarga(p)}
-          <p class="dica">${S.cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(S.cronoSel)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
+          <p class="dica">${S.cronoSel ? `Clique (ou arraste) nas células para marcar/desmarcar horários de <b>${esc(itemSelecionado(p).code)}</b>. Esc para sair.` : "Escolha uma disciplina e clique na grade para definir os horários."}</p>
           <ul>${lista || `<li class="vazio">Nenhuma disciplina.</li>`}</ul>
           ${S.M.ref && p.tipo !== "cursado" ? notaHtml(notaRA20()) : ""}
           <div class="add">
@@ -302,9 +319,9 @@
         </aside>`;
   }
 
-  function htmlGradeCrono(p, cor, { ocup, choques, textoChoques }) {
+  function htmlGradeCrono(p, cor, { ocup, choques, textoChoques }, item) {
     const linhas = H_FIM - H_INI;
-    const celulas = htmlCelulas(ocup);
+    const celulas = htmlCelulas(ocup, item);
     const blocos = htmlBlocos(p, cor);
     const foraFaixa = p.itens.filter((it) => [...it.cel].some((c) => c % 100 < H_INI || c % 100 >= H_FIM));
     return `<div class="crono-grade-wrap">
@@ -333,12 +350,13 @@
 
     const cor = {};
     p.itens.forEach((it, i) => { cor[it.code] = PALETA[i % PALETA.length]; });
-    if (S.cronoSel && !p.itens.some((it) => it.code === S.cronoSel)) S.cronoSel = null;
+    const item = itemSelecionado(p);
+    S.cronoSel = item ? identifica(item, p.nome) : null;
 
     // ocupação e choques
     const ocupacao = G.regras.horariosChoques.ocupacaoDoPeriodo(p.itens);
     const lista = htmlListaCrono(p, cor);
-    const grade = htmlGradeCrono(p, cor, ocupacao);
+    const grade = htmlGradeCrono(p, cor, ocupacao, item);
 
     return `<div class="crono">
       ${topo}
@@ -349,9 +367,13 @@
       ${p.tipo === "planejado" ? renderPlanejamento(p) : pendenciasSemPeriodo()}
     </div>`;
   }
-  G.vistas.registra("cronograma", { rotulo: "Cronograma", noFoco: true, render: renderCronograma });
-
-  S.arrasto = null; // { modo: true (adicionar) / false (remover), visit }
+  let pintura = null;
+  const encerraPintura = () => { pintura = null; };
+  G.vistas.registra("cronograma", { rotulo: "Cronograma", noFoco: true, render: renderCronograma, aoSair: encerraPintura });
+  function adicionaESeleciona(code) {
+    S.cronoSel = { periodo: S.cronoPeriodo, alvo: code, reg: null };
+    G.adicionaAoPeriodo(S.cronoPeriodo, code);
+  }
   function adicionaPorTexto() {
     const v = ($("#add-code").value || "").trim(); if (!v) return;
     let code = v.split(/\s|—/)[0].toUpperCase();
@@ -361,22 +383,30 @@
       if (!achado) return alert("Não encontrei essa disciplina no currículo nem no catálogo de optativas.");
       code = achado.code;
     }
-    S.cronoSel = code;
-    G.adicionaAoPeriodo(S.cronoPeriodo, code);
+    adicionaESeleciona(code);
+  }
+  function alternaSelecao(controle) {
+    const ocorrencia = ocorrenciaDoControle(controle);
+    S.cronoSel = selecionada({ alvo: ocorrencia.alvo, ri: ocorrencia.reg }, ocorrencia.periodo) ? null : ocorrencia;
+    return render();
+  }
+  function removeOcorrencia(controle) {
+    const ocorrencia = ocorrenciaDoControle(controle), code = controle.dataset.cremove;
+    if (confirm(`Remover ${code} de ${ocorrencia.periodo}?`)) G.removeDoPeriodo(ocorrencia.periodo, code, ocorrencia);
   }
   function cliqueCronograma(t) {
     const cp = t.closest("[data-cperiodo]");
-    if (cp) { S.cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", S.cronoPeriodo); S.cronoSel = null; S.cronoSlot = null; return render(); }
+    if (cp) { encerraPintura(); S.cronoPeriodo = cp.dataset.cperiodo; save("cronoPeriodo", S.cronoPeriodo); S.cronoSel = null; S.cronoSlot = null; return render(); }
     const cs = t.closest("[data-csel]");
-    if (cs) { S.cronoSel = S.cronoSel === cs.dataset.csel ? null : cs.dataset.csel; return render(); }
+    if (cs) return alternaSelecao(cs);
     const cr = t.closest("[data-cremove]");
-    if (cr) { if (confirm(`Remover ${cr.dataset.cremove} de ${S.cronoPeriodo}?`)) G.removeDoPeriodo(S.cronoPeriodo, cr.dataset.cremove); return; }
+    if (cr) return removeOcorrencia(cr);
     if (t.closest("#add-btn")) return adicionaPorTexto();
     return SEGUE;
   }
   function cliquePlanejamento(t) {
     const sa = t.closest("[data-sugadd]");
-    if (sa) { S.cronoSel = sa.dataset.sugadd; return G.adicionaAoPeriodo(S.cronoPeriodo, sa.dataset.sugadd); }
+    if (sa) return adicionaESeleciona(sa.dataset.sugadd);
     const pm = t.closest("[data-pendmover]");
     if (pm) return G.abreMenuMover({ code: pm.dataset.pendmover, de: "", ancora: pm });
     if (t.closest("#slot-limpar")) { S.cronoSlot = null; return render(); }
@@ -396,7 +426,10 @@
   });
   G.acoes.naCadeia("painel:click", 50, (ev, t) => {
     const ur = t.closest("[data-usaref]");
-    if (ur) return G.usaReferencia(S.cronoPeriodo, ur.dataset.usaref);
+    if (ur) {
+      const ocorrencia = ocorrenciaDoControle(ur);
+      return G.usaReferencia(ocorrencia.periodo, ur.dataset.usaref, ocorrencia, true);
+    }
     return SEGUE;
   });
   G.acoes.naCadeia("painel:click", 80, (ev, t) => {
@@ -409,17 +442,17 @@
   function ativaCelula(c, comArrasto) {
     S.celTab = c;
     const p = S.M.periodos.find((x) => x.nome === S.cronoPeriodo); if (!p) return;
-    if (!S.cronoSel) {
+    const it = itemSelecionado(p);
+    if (!it) {
       const dono = p.itens.find((it) => it.cel.has(c));
-      if (dono) { S.cronoSel = dono.code; S.cronoSlot = null; }
+      if (dono) { S.cronoSel = identifica(dono, p.nome); S.cronoSlot = null; }
       else S.cronoSlot = S.cronoSlot === c ? null : c;
       render();
       return;
     }
-    const it = p.itens.find((x) => x.code === S.cronoSel); if (!it) return;
-    const modo = !it.cel.has(c);
-    if (comArrasto) S.arrasto = { modo, visit: new Set([c]) };
-    G.alteraCelula(S.cronoPeriodo, S.cronoSel, c, modo);
+    const modo = !it.cel.has(c), ocorrencia = identifica(it, p.nome);
+    if (comArrasto) pintura = { modo, visitadas: new Set([c]), ocorrencia };
+    G.alteraCelula(ocorrencia, c, modo);
   }
   // Destino do foco para cada tecla de navegação (undefined: tecla sem efeito; null: borda da grade)
   function destinoDaTecla(ev, c) {
@@ -433,7 +466,8 @@
   G.acoes.aoLigar(50, () => {
     const painel = $("#painel");
     painel.addEventListener("mousedown", (ev) => {
-      const cel = ev.target.closest(".cel"); if (!cel) return;
+      encerraPintura();
+      const cel = ev.target.closest(".cel"); if (!cel || ev.button !== 0) return;
       ev.preventDefault();
       ativaCelula(+cel.dataset.cel, true);
     });
@@ -450,16 +484,18 @@
     });
   });
   G.acoes.naCadeia("painel:mouseover", 10, (ev) => {
+    if (!pintura) return SEGUE;
+    if (!(ev.buttons & 1) || !S.cronoSel) { encerraPintura(); return SEGUE; }
     const cel = ev.target.closest(".cel");
-    if (cel && S.arrasto && S.cronoSel) {
-      const c = +cel.dataset.cel;
-      if (!S.arrasto.visit.has(c)) { S.arrasto.visit.add(c); G.alteraCelula(S.cronoPeriodo, S.cronoSel, c, S.arrasto.modo); }
-      return;
-    }
-    return SEGUE;
+    if (!cel) return SEGUE;
+    const c = +cel.dataset.cel;
+    if (pintura.visitadas.has(c)) return;
+    pintura.visitadas.add(c);
+    G.alteraCelula(pintura.ocorrencia, c, pintura.modo);
   });
   G.acoes.aoLigar(260, () => {
-    document.addEventListener("mouseup", () => { S.arrasto = null; });
+    document.addEventListener("mouseup", encerraPintura);
+    window.addEventListener("blur", encerraPintura);
   });
   G.acoes.aoLigar(300, () => {
     $("#painel").addEventListener("keydown", (ev) => {

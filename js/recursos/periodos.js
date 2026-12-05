@@ -35,27 +35,34 @@
     arr.push(of ? { code, horarios: of.slice() } : { code });
     gravaItens(nome, arr);
   }
-  function removeDoPeriodo(nome, code) {
-    gravaItens(nome, itensBrutos(nome).filter((x) => x.code !== code));
+  const indiceDaOcorrencia = (p, alvo, reg) => G.regras.planejamento.indiceDaOcorrencia(p, alvo, reg);
+  const periodoDoModelo = (nome) => S.M.periodos.find((p) => p.nome === nome);
+
+  function removeDoPeriodo(nome, code, { alvo, reg }) {
+    const indice = indiceDaOcorrencia(periodoDoModelo(nome), alvo, reg);
+    const arr = itensBrutos(nome);
+    if (arr[indice]?.code !== code) return;
+    arr.splice(indice, 1);
+    S.cronoSel = null;   // remover pode mudar o índice da ocorrência selecionada
+    gravaItens(nome, arr);
   }
-  function usaReferencia(nome, code, ocorrencia) {
+  function usaReferencia(nome, code, { alvo, reg }, substitui = false) {
     const of = ofertaDe(code, nome); if (!of) return;
     const arr = itensBrutos(nome);
-    const it = ocorrencia ? itemSemHorario(nome, arr, ocorrencia) : arr.find((x) => x.code === code);
+    const p = periodoDoModelo(nome);
+    const indice = indiceDaOcorrencia(p, alvo, reg);
+    const it = arr[indice];
     if (it?.code !== code) return;
+    if (!substitui && p.itens[indice].cel.size) return;
     it.horarios = of.slice();
     gravaItens(nome, arr);
     return true;
   }
-  function itemSemHorario(nome, arr, { alvo, reg }) {
-    const p = S.M.periodos.find((x) => x.nome === nome);
-    const i = indiceDaOcorrencia(p, alvo, reg);
-    const it = p?.itens[i];
-    return it && !it.cel.size ? arr[i] : null;
-  }
-  function alteraCelula(nome, code, cel, adicionar) {
+  function alteraCelula({ periodo, alvo, reg }, cel, adicionar) {
+    const nome = periodo;
+    const indice = indiceDaOcorrencia(periodoDoModelo(nome), alvo, reg);
     const arr = itensBrutos(nome);
-    const it = arr.find((x) => x.code === code); if (!it) return;
+    const it = arr[indice]; if (!it) return;
     const s = parseHorarios(it.horarios);
     if (adicionar) s.add(cel); else s.delete(cel);
     it.horarios = formataHorarios(s);
@@ -65,46 +72,24 @@
   const periodosPlanejaveis = () => G.regras.planejamento.periodosPlanejaveis(S.M.periodos);
   const periodosFuturos = () => G.regras.planejamento.periodosFuturos(S.M.periodos);
 
-  function alternaPlano(nome, code) {
-    const p = S.M.periodos.find((x) => x.nome === nome); if (!p) return;
-    const atual = p.itens.find((it) => it.alvo === code);
-    if (atual) removeDoPeriodo(nome, atual.code); else adicionaAoPeriodo(nome, code);
+  function alternaPlano(nome, code, reg) {
+    const p = periodoDoModelo(nome); if (!p) return;
+    const atual = reg == null ? p.itens.find((it) => it.alvo === code) : p.itens[indiceDaOcorrencia(p, code, reg)];
+    if (atual) removeDoPeriodo(nome, atual.code, { alvo: code, reg: atual.ri });
+    else if (reg == null) adicionaAoPeriodo(nome, code);
     G.reabreDetalhes();
   }
 
-  const periodoPlanejado = (nome) => S.M.periodos.find((p) => p.nome === nome && p.tipo === "planejado");
-
-  function jaEstaNoDestino(destino, item, code) {
-    const alvo = item?.alvo ?? code, bruto = item?.code ?? code;
-    return destino?.itens.some((x) => x.alvo === alvo || x.code === alvo || x.code === bruto);
-  }
-
-  // Os itens do modelo mantêm a ordem dos registros brutos do período.
-  function indiceDaOcorrencia(p, code, reg) {
-    return p?.itens.findIndex((it) => it.alvo === code && it.ri === reg) ?? -1;
-  }
-
-  function validaMovimento(code, de, para, reg) {
-    const origem = periodoPlanejado(de), destino = periodoPlanejado(para);
-    if ((de && !origem) || (para && !destino) || de === para) return null;
-    const i = reg == null ? origem?.itens.findIndex((x) => x.alvo === code || x.code === code) : indiceDaOcorrencia(origem, code, reg);
-    if (i === -1) return null;
-    if (jaEstaNoDestino(destino, origem?.itens[i], code)) {
-      G.anuncia(`${code} já está em ${para}.`);
-      return null;
-    }
-    return { origem, destino, i };
-  }
-
-  function gravaMovimento(code, { origem, destino, i }) {
+  function gravaMovimento(code, { origem, destino, indice }) {
     let registro = { code };
     if (origem) {
       const arr = itensBrutos(origem.nome);
-      [registro] = arr.splice(i, 1);
+      [registro] = arr.splice(indice, 1);
       delete registro.horarios;   // horário gravado vale para o período de origem
       S.plano.periodos[origem.nome] = arr;
     }
     if (destino) S.plano.periodos[destino.nome] = [...itensBrutos(destino.nome), registro];
+    S.cronoSel = null;
     save("plano", S.plano); montaModelo(); render();
   }
 
@@ -114,8 +99,9 @@
    * Mover não grava horário. Devolve true se moveu.
    */
   function movePara(code, de, para, reg) {
-    const movimento = validaMovimento(code, de, para, reg);
-    if (!movimento) return false;
+    const movimento = G.regras.planejamento.resolveMovimento(S.M.periodos, code, de, para, reg);
+    if (movimento.motivo === "duplicata") G.anuncia(`${code} já está em ${para}.`);
+    if (movimento.motivo) return false;
     gravaMovimento(code, movimento);
     G.anuncia(`${code} ${para ? `movida para ${para}` : "de volta à A alocar"}.`);
     return true;

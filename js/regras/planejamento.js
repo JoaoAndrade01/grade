@@ -51,6 +51,31 @@
     return `${ano}/${proximo % 2 + 1}`;
   }
 
+  /** Os itens do modelo mantêm a ordem dos registros brutos do período. */
+  const indiceDaOcorrencia = (periodo, alvo, reg) =>
+    periodo?.itens.findIndex((it) => it.alvo === alvo && it.ri === reg) ?? -1;
+
+  function indiceDaOrigem(origem, code, reg) {
+    if (!origem) return null;  // A alocar não tem registro em um período
+    if (reg != null) return indiceDaOcorrencia(origem, code, reg);
+    return origem.itens.findIndex((it) => it.alvo === code || it.code === code);
+  }
+
+  function jaEstaNoDestino(destino, item, code) {
+    const alvo = item?.alvo ?? code, bruto = item?.code ?? code;
+    return destino?.itens.some((it) => it.alvo === alvo || it.code === alvo || it.code === bruto);
+  }
+
+  /** Resolve o movimento sem alterar os períodos. "" identifica a coluna A alocar. */
+  function resolveMovimento(periodos, code, de, para, reg) {
+    const planejado = (nome) => periodos.find((p) => p.nome === nome && p.tipo === "planejado");
+    const origem = planejado(de), destino = planejado(para);
+    if ((de && !origem) || (para && !destino) || de === para) return { motivo: "periodo" };
+    const indice = indiceDaOrigem(origem, code, reg);
+    if (indice === -1 || (!origem && reg != null)) return { motivo: "ocorrencia" };
+    if (jaEstaNoDestino(destino, origem?.itens[indice], code)) return { motivo: "duplicata" };
+    return { origem, destino, indice };
+  }
   /**
    * Período em foco depois de excluir `nome`: o planejado seguinte, senão o anterior, senão o primeiro planejável.
    * @param ordem nomes dos planejáveis antes da exclusão · futuros, resta: planejados e planejáveis depois dela
@@ -81,5 +106,6 @@
   }
 
   return { periodosPlanejaveis, periodosFuturos, conflitoPeriodo, renomeiaPeriodoAtual, erroNovoPeriodo,
-    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo, planejadasSemPeriodo };
+    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo, planejadasSemPeriodo,
+    indiceDaOcorrencia, resolveMovimento };
 });

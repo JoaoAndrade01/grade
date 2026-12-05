@@ -101,7 +101,8 @@
     const mover = htmlMover(alvo, s, oc);
     const chips = concluido(s) ? "" : futuros.map((p) => {
       const dentro = p.itens.some((it) => it.alvo === code);
-      return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
+      const reg = oc && S.M.periodos[oc.pi] === p ? S.M.regs[code].indexOf(oc) : null;
+      return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}"${reg == null ? "" : ` data-reg="${reg}"`}>${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
     }).join("");
     return chips || mover ? `<h4>Planejar</h4><div class="chips">${chips}${mover}</div>` : "";
   }
@@ -360,7 +361,7 @@
   G.acoes.naCadeia("detalhes:click", 50, (ev, t) => {
     if (t.dataset.settag != null) return G.marca(t.dataset.settag, t.dataset.tag);
     if (t.dataset.reset) return G.marca(t.dataset.reset, null);
-    if (t.dataset.plan) return G.alternaPlano(t.dataset.plan, t.dataset.pcode);
+    if (t.dataset.plan) return G.alternaPlano(t.dataset.plan, t.dataset.pcode, t.hasAttribute("data-reg") ? Number(t.dataset.reg) : undefined);
     if (t.dataset.verOpt) { S.filtros.grupo = t.dataset.verOpt; S.filtros.prefixo = ""; save("filtros", S.filtros); S.vistaAtual = "optativas"; save("vista", S.vistaAtual); fechaDetalhes(); return render(); }
     if (t.dataset.ir) {
       const alvo = document.querySelector(`.painel [data-code="${CSS.escape(t.dataset.ir)}"]`);
