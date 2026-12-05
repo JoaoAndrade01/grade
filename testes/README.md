@@ -5,16 +5,16 @@ A verificação de uma versão reúne seis suítes. O plano, a matriz de rastrea
 
 | Suíte | O que verifica | Arquivos | Como rodar | Resultado esperado |
 | --- | --- | --- | --- | --- |
-| Interface (matriz) | Os casos dos requisitos no navegador, com dados fictícios | `runner.py`, `fluxos.py`, `reimportacao.py`, `auditoria.py` | "Rodar a matriz", nos seis pares | 206 cenários por `file://` e 207 por HTTP, sem evento inesperado |
+| Interface (matriz) | Os casos dos requisitos no navegador, com dados fictícios | `runner.py`, `fluxos.py`, `reimportacao.py`, `auditoria.py` | "Rodar a matriz", nos seis pares | 220 cenários por `file://` e 221 por HTTP, sem evento inesperado |
 | Regras do cálculo (Node) | Montagem dos registros, fontes, aprovações registradas por você, requisitos, fase, selos e previsão de formatura; e as regras puras de `../js/regras` (equivalências e Extensão, planejamento por período, optativas, horários e choques), sem navegador | `progresso.js` (sobre `../js/progresso.js` e `../js/conquistas.js`) e `regras-*.js` (um por módulo de `../js/regras`) | "Rodar as regras do cálculo (Node)" | Todos os casos OK em cada arquivo |
 | Paridade do importador | Que o importador em JavaScript e o em Python geram o mesmo perfil | `../ferramentas/testar_paridade.sh` | "Rodar a paridade do importador" | As quatro combinações iguais, também com o perfil com aprovações registradas por você |
 | Oráculos do importador | Que as duas saídas batem com perfis esperados escritos à mão | `importador.py`, `fixtures/oraculos.json` | `python -B testes/importador.py` | Todos os cenários verdes |
 | Validador dos dados de referência (RF-17) | Formato, códigos e duplicatas de `js/horarios.js` e `js/guia.js` | `referencia_casos.py`, `referencia.py`, `fixtures/excecoes-referencia.json` | "Validar os dados de referência" | Todos os casos verdes |
 | Acessibilidade (axe-core) | Regras WCAG A e AA, contraste, alvos e papéis ARIA, no recorte de telas | casos de `fluxos.py` que usam o axe | Dentro da matriz; "Axe-core" | Sem ocorrência grave ou crítica |
 
-A matriz reúne 202 cenários de interface (`fluxos.py`, 25 deles da v2.1.0, 1 dos pedidos de equivalência pendentes, PC-20, 9 das rotas por hash, RF-23, 5 das lacunas fechadas na refatoração v3: 06n e 11a a 11d, e 34 da v3.1, nos blocos `CASOS_E1` a `CASOS_E10` do fim do arquivo) e os cinco do kit de reimportação. Os casos A a D testam a
+A matriz reúne 216 cenários de interface (`fluxos.py`, 25 deles da v2.1.0, 1 dos pedidos de equivalência pendentes, PC-20, 9 das rotas por hash, RF-23, 5 das lacunas fechadas na refatoração v3: 06n e 11a a 11d, 34 da v3.1, nos blocos `CASOS_E1` a `CASOS_E10`, e 14 do fechamento da v3.1, nos blocos `CASOS_R1` e `CASOS_R2` do fim do arquivo) e os cinco do kit de reimportação. Os casos A a D testam a
 preservação de anotações e a igualdade entre baixar e aplicar; o caso P ensaia a publicação com HTTP estático sob
-`/grade/` e só roda por HTTP, por isso a contagem é 206 por `file://` e 207 por HTTP. Os casos de acessibilidade (foco,
+`/grade/` e só roda por HTTP, por isso a contagem é 220 por `file://` e 221 por HTTP. Os casos de acessibilidade (foco,
 nomes, contraste, refluxo, alvos, papéis ARIA, mensagens do PDF e o recorte do axe) e o de turmas sem código vêm da
 inspeção de experiência de uso e acessibilidade feita antes da publicação.
 
