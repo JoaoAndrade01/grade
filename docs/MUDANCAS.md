@@ -6,8 +6,15 @@ rodapé da Grade.
 
 ## Próxima versão — v3.1.0: dados certos e planejamento amarrado (branch `planejamento/v3.1`, ainda não publicada)
 
-Inclui a refatoração v3 (abaixo). Perfis, marcações, tags, preferências e períodos salvos na v2.1.1 continuam valendo
-e voltam à v2.1.1 sem perda (PC-27, casos 12f e 12g).
+Inclui a refatoração v3 (abaixo). Perfis, marcações, tags, preferências e períodos salvos na v2.1.1 continuam valendo.
+Na volta à v2.1.1, os dados voltam como estavam, **com uma exceção**: a marcação vazia (`""`, "sem tag") é descartada
+pela v3.1 ao abrir e não volta. A disciplina mostra então o que o perfil diz (por exemplo, aprovada). Isso é aceito,
+porque a marcação vazia da Borracha da v2.1.1 era o defeito 14aa (PC-27).
+
+O ensaio de ida e volta (caso 12f) tem dois recortes. Um confere as chaves do armazenamento do navegador, inclusive
+tema e modo. O outro exporta e reimporta o `perfil.js`, que leva períodos, planos, pedidos, extensão, aprovações
+registradas por você, tags e marcações. Tema, modo, atalhos, cadeado, preferências de tela e Foco ficam só no
+navegador: o arquivo não os leva e não é um backup integral.
 
 ### O que mudou para quem usa
 
@@ -22,18 +29,21 @@ e voltam à v2.1.1 sem perda (PC-27, casos 12f e 12g).
   turma), "choque com X" (dois horários gravados) e "possível choque com X" (algum vem da referência).
 - **Números certos (PC-22).** "Faltam" com a conta exata (com 43 cr, "faltam 70 cr") e percentuais arredondados para
   baixo: 100% só quando completa de fato.
-- **Extensão digitada é declarada (PC-23).** Atividade criada na interface soma as horas como "declaradas por você", e o
-  selo "Extensão em dia" sai com "· declarado". A ACE do Histórico continua confirmada.
+- **Extensão digitada é declarada (PC-23, PC-28).** Atividade criada na interface soma as horas como "declaradas por
+  você", e o selo "Extensão em dia" sai com "· declarado". A ACE aprovada no Histórico continua confirmada. O importador
+  acrescenta à lista de extensão as ACE em andamento do BOA, sem `origem`. Uma entrada antiga "validada" sem `origem`
+  aparece como declarada, e "validada" não é validação da UFRJ (formato em [PERFIL.md](PERFIL.md#extensao-extensão--ace)).
 - **Limpar e Borracha voltam ao que o perfil diz (14aa).** A marcação é apagada (antes ficava vazia e escondia a
-  aprovação importada). "Sem tag" nos Detalhes faz o mesmo. Para tirar uma aprovada do perfil, pinte com uma tag que
-  não conta.
+  aprovação importada). "Sem tag" nos Detalhes faz o mesmo. Uma marcação vazia antiga é descartada ao abrir e não volta
+  na v2.1.1. Para tirar uma aprovada do perfil, pinte com uma tag que não conta.
 
 ### Para quem contribui
 
 - Novos: `js/recursos/mover.js` (menu "Mover para…"), `js/recursos/quadro.js` (arrastar), `static/css/quadro.css` e
   `static/css/arrastar.css`. Regras puras novas: `planejadasSemPeriodo`, `choquesEmNiveis`, `semHorario`,
   `faltaNaTela`, `percentualNaTela`.
-- Todo script e estilo leva `?v=3.1.0`. Uma chave salva nunca muda sem migração, teste e decisão (PC-27, AGENTS.md).
+- Todo script, estilo e worker leva `?v=3.1.0`, inclusive os carregados por código (PC-27). Uma chave salva nunca muda
+  sem migração, teste e decisão (PC-27, AGENTS.md).
 - Execução com vários agentes de IA em ondas, cada um dono dos seus arquivos, e duas revisões independentes; registro
   em `_colab` (fora do Git).
 

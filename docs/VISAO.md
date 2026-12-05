@@ -10,9 +10,10 @@ A Grade ECI é um site para alunos de Engenharia de Computação e Informação 
 Ela reúne num só lugar o que você já cumpriu e o que falta em cada grupo de créditos, os próximos períodos
 com requisitos e horários de referência, os pedidos de equivalência e as horas de extensão.
 
-**Você monta uma previsão de formatura ao planejar os períodos.** A Grade não calcula uma data de formatura
-por você. Ela mostra o que o seu plano cobre e o que ainda falta, para você ter uma meta clara e o controle do
-próprio caminho, de forma agradável e intuitiva.
+**Você monta o plano. A Grade estima o primeiro semestre em que ele cobre os requisitos da sua formatura.** Se o
+plano estiver incompleto, ela mostra o que falta. A estimativa só aparece quando o plano cobre os créditos de cada
+grupo, as obrigatórias e as horas de ACE, e vem marcada como estimativa. A Grade não calcula o prazo máximo de
+integralização. O objetivo é dar uma meta clara e o controle do próprio caminho, de forma agradável e intuitiva.
 
 A Grade orienta. A confirmação acadêmica fica com o SIGA, o BOA e a coordenação do curso.
 
@@ -51,7 +52,7 @@ vivo de EEL873.
 | **O quê** | Um agregador para planejar, gerir e acompanhar o curso de ECI, e um exemplo didático do próprio curso |
 | **Por quê** | Planejar exigia vários lugares, com perda de documentos e sem meta clara; e consolidar engenharia e qualidade de software num exemplo útil |
 | **Quem** | Alunos de ECI usam e podem contribuir. Quem mantém revisa as fontes e coordena as atualizações |
-| **Onde** | No navegador, pelo GitHub Pages ou por uma cópia local. Sem servidor próprio do app: os dados acadêmicos não saem do dispositivo |
+| **Onde** | No navegador, pelo GitHub Pages ou por uma cópia local. Sem servidor próprio do app: o app processa os dados no dispositivo e não envia arquivos nem dados acadêmicos |
 | **Quando** | A primeira versão pública foi a v2.0.0; a vigente é a v2.1.1. Depois, o plano é manter a Grade a cada semestre ([MANUTENCAO.md](MANUTENCAO.md)). Sem data-alvo |
 | **Como** | Etapas pequenas, revisão independente, testes com dados fictícios e condições claras para publicar (abaixo) |
 | **Quanto** | Hospedagem gratuita. O custo é o tempo de quem mantém |
@@ -76,7 +77,9 @@ A Grade não é um serviço da UFRJ, do Grêmio nem da coordenação.
 
 Cada condição passa ou não passa, e é verificada no candidato à publicação, pelo hash do commit.
 
-1. **Privacidade.** Nenhum dado pessoal sai do dispositivo.
+1. **Privacidade.** O app processa os dados no dispositivo e não envia arquivos nem dados acadêmicos para fora dele.
+   O painel Privacidade mostra os recursos carregados pela página e os dados guardados; a conferência completa é a
+   de [RNF-01](REQUISITOS.md#5-requisitos-não-funcionais).
 2. **Correção.** Nenhum número mostrado pode estar errado sem aviso.
 3. **Honestidade sobre o alcance.** Orientação e marcação manual não aparecem como verificação nem como
    registro oficial.
