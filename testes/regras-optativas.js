@@ -107,6 +107,12 @@ caso("guia: presença em texto; sem guia, sem texto", () => {
   assert.equal(O.guiaDe(guia, "XYZ101").nivel, 2);
 });
 
+caso("C9: marcação planejada sem período e requisito pintado têm textos completos", () => {
+  const c = { statusDe, periodoDe: () => [], pedido: () => null, rotulo: { planejado: "Planejada" }, cursadasDe: () => [] };
+  assert.deepEqual(O.situacao(opt("REQ3"), c), { cls: "plan", txt: "Planejada sem período" });
+  assert.deepEqual(O.situacao(opt("OPT003", ["REQ3"]), c), { cls: "breve", txt: "Libera após REQ3" });
+});
+
 let falhas = 0;
 for (const [nome, f] of casos) {
   try { f(); console.log("OK   ", nome); }

@@ -9,13 +9,13 @@
  * Um item de período é { code, alvo, status, cel: Set<número> }; o reprovado não ocupa horário na detecção.
  */
 (function (raiz, fabrica) {
-  if (typeof module === "object" && module.exports) module.exports = fabrica();
-  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).horariosChoques = fabrica(); }
-})(typeof self !== "undefined" ? self : this, function () {
+  if (typeof module === "object" && module.exports) module.exports = fabrica(require("../progresso.js"));
+  else { const G = (raiz.Grade = raiz.Grade || {}); (G.regras = G.regras || {}).horariosChoques = fabrica(raiz.PROGRESSO); }
+})(typeof self !== "undefined" ? self : this, function (P) {
   "use strict";
 
   /** Paridade do semestre pelo nome: "AAAA/1" → "impar", "AAAA/2" → "par"; outro formato → null. */
-  const paridade = (nome) => { const m = /\/(\d)\s*$/.exec(nome || ""); return m ? (m[1] === "1" ? "impar" : "par") : null; };
+  const paridade = (nome) => P.semestreValido(nome) ? (nome.endsWith("/1") ? "impar" : "par") : null;
 
   /** Horários de referência de `code` no semestre `nome`, ou null se a referência não lista turma nessa paridade. */
   const ofertaDe = (ref, code, nome) => {
@@ -55,34 +55,48 @@
   /** Certo só com os dois horários gravados; com algum vindo da referência (estimativa, RA-20), é possível. */
   const nivelDoChoque = (a, b) => (a === "gravado" && b === "gravado" ? "certo" : "possivel");
 
-  function registraChoque(grupos, a, b, nivel) {
-    const pares = grupos.get(a);
-    if (pares.get(b) !== "certo") pares.set(b, nivel);
+  function registraChoque(choques, code, nivel) {
+    if (choques.get(code) !== "certo") choques.set(code, nivel);
   }
 
-  /**
-   * Choques de um período em níveis (PC-25, caso 10m): código → [{ com, nivel }], só para quem choca. Simétrico,
-   * sem repetir o par e sem a própria disciplina; cada lista segue a ordem dos itens. Sem horário nunca choca.
-   * @param itens [{ code, celulas, origem }] · `origem`: "gravado" (horário do plano) ou "referencia"
-   */
-  function choquesEmNiveis(itens) {
-    const lista = itens.map((it) => ({ code: it.code, cel: celulasDe(it), origem: it.origem }));
-    const grupos = new Map(lista.map(({ code }) => [code, new Map()]));
+  function comparaHorarios(itens) {
+    const lista = itens.map((it) => ({ it, cel: celulasDe(it), choques: new Map() }));
     for (let i = 0; i < lista.length; i++) {
       const a = lista[i];
       for (let j = i + 1; j < lista.length; j++) {
         const b = lista[j];
-        if (a.code === b.code || ![...a.cel].some((c) => b.cel.has(c))) continue;
-        const nivel = nivelDoChoque(a.origem, b.origem);
-        registraChoque(grupos, a.code, b.code, nivel);
-        registraChoque(grupos, b.code, a.code, nivel);
+        if (a.it.code === b.it.code || ![...a.cel].some((c) => b.cel.has(c))) continue;
+        const nivel = nivelDoChoque(a.it.origem, b.it.origem);
+        registraChoque(a.choques, b.it.code, nivel);
+        registraChoque(b.choques, a.it.code, nivel);
       }
     }
-    const ordem = new Map([...grupos.keys()].map((code, i) => [code, i]));
-    return Object.fromEntries([...grupos].filter(([, pares]) => pares.size).map(([code, pares]) => [
-      code, [...pares].sort(([a], [b]) => ordem.get(a) - ordem.get(b)).map(([com, nivel]) => ({ com, nivel })),
-    ]));
+    return lista;
   }
 
-  return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo, semHorario, choquesEmNiveis };
+  const ordemDosCodigos = (itens) => new Map([...new Set(itens.map((it) => it.code))].map((code, i) => [code, i]));
+  const ordenaChoques = (choques, ordem) => [...choques].sort(([a], [b]) => ordem.get(a) - ordem.get(b))
+    .map(([com, nivel]) => ({ com, nivel }));
+
+  /**
+   * PC-25: ocorrência → [{ com, nivel }]. Cada item é { code, celulas, origem }.
+   * Se o mesmo código choca mais de uma vez com esse item, o choque certo prevalece.
+   */
+  function choquesPorOcorrencia(itens) {
+    const ordem = ordemDosCodigos(itens);
+    return new Map(comparaHorarios(itens).map(({ it, choques }) => [it, ordenaChoques(choques, ordem)]));
+  }
+
+  /** Visão agregada por código, em ordem de entrada e só para quem choca. */
+  function choquesEmNiveis(itens) {
+    const ordem = ordemDosCodigos(itens);
+    const grupos = new Map([...ordem.keys()].map((code) => [code, new Map()]));
+    comparaHorarios(itens).forEach(({ it, choques }) => {
+      choques.forEach((nivel, com) => registraChoque(grupos.get(it.code), com, nivel));
+    });
+    return Object.fromEntries([...grupos].filter(([, choques]) => choques.size)
+      .map(([code, choques]) => [code, ordenaChoques(choques, ordem)]));
+  }
+
+  return { paridade, ofertaDe, paridadesOferta, chocaCom, ocupacaoDoPeriodo, semHorario, choquesEmNiveis, choquesPorOcorrencia };
 });

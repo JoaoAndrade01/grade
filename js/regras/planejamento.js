@@ -13,7 +13,7 @@
 })(typeof self !== "undefined" ? self : this, function (P) {
   "use strict";
 
-  const { emCurso, NOME_DECL } = P;
+  const { emCurso, NOME_DECL, semIdx } = P;
 
   /** Atual e planejados, na ordem do modelo. */
   const periodosPlanejaveis = (periodos) => periodos.filter((p) => p.tipo !== "cursado");
@@ -42,12 +42,40 @@
    */
   const erroNovoPeriodo = (nome, periodos, nomeValido) => !nomeValido(nome) ? "Informe o nome do período, por exemplo 2028/1."
     : periodos.some((p) => p.nome === nome) || nome === NOME_DECL ? `O período ${nome} já existe.` : null;
-  /** Sugestão de nome para o próximo período: o semestre seguinte ao último período datado (sem o virtual). */
+  /** Sugestão de nome para o próximo período: o semestre seguinte ao maior semestre válido (AAAA/1 ou AAAA/2). Nomes livres e o virtual não contam. */
   function sugestaoNovoPeriodo(periodos) {
-    const ult = periodos.filter((p) => !p.declarado).pop();
-    let sug = "";
-    if (ult && /^(\d{4})\/(\d)$/.test(ult.nome)) { const [a, s] = ult.nome.split("/").map(Number); sug = s >= 2 ? `${a + 1}/1` : `${a}/2`; }
-    return sug;
+    const ultimo = periodos.reduce((maior, p) => p.declarado ? maior : Math.max(maior, semIdx(p.nome) ?? -1), -1);
+    if (ultimo < 0) return "";
+    const proximo = ultimo + 1;
+    const ano = String(Math.floor(proximo / 2)).padStart(4, "0");
+    return `${ano}/${proximo % 2 + 1}`;
+  }
+
+  /** Os itens do modelo mantêm a ordem dos registros brutos do período. */
+  const indiceDaOcorrencia = (periodo, alvo, reg) =>
+    periodo?.itens.findIndex((it) => it.alvo === alvo && it.ri === reg) ?? -1;
+
+  /** Índice da ocorrência na origem; null na A alocar (sem registro em período); -1 se ela não está lá. */
+  function indiceDaOrigem(origem, code, reg) {
+    if (!origem) return reg == null ? null : -1;
+    if (reg != null) return indiceDaOcorrencia(origem, code, reg);
+    return origem.itens.findIndex((it) => it.alvo === code || it.code === code);
+  }
+
+  function jaEstaNoDestino(destino, item, code) {
+    const alvo = item?.alvo ?? code, bruto = item?.code ?? code;
+    return destino?.itens.some((it) => it.alvo === alvo || it.code === alvo || it.code === bruto);
+  }
+
+  /** Resolve o movimento sem alterar os períodos. "" identifica a coluna A alocar. */
+  function resolveMovimento(periodos, code, de, para, reg) {
+    const planejado = (nome) => periodos.find((p) => p.nome === nome && p.tipo === "planejado");
+    const origem = planejado(de), destino = planejado(para);
+    if ((de && !origem) || (para && !destino) || de === para) return { motivo: "periodo" };
+    const indice = indiceDaOrigem(origem, code, reg);
+    if (indice === -1) return { motivo: "ocorrencia" };
+    if (jaEstaNoDestino(destino, origem?.itens[indice], code)) return { motivo: "duplicata" };
+    return { origem, destino, indice };
   }
   /**
    * Período em foco depois de excluir `nome`: o planejado seguinte, senão o anterior, senão o primeiro planejável.
@@ -79,5 +107,6 @@
   }
 
   return { periodosPlanejaveis, periodosFuturos, conflitoPeriodo, renomeiaPeriodoAtual, erroNovoPeriodo,
-    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo, planejadasSemPeriodo };
+    sugestaoNovoPeriodo, periodoAposExcluir, creditosDoPeriodo, planejadasDoGrupo, planejadasSemPeriodo,
+    indiceDaOcorrencia, resolveMovimento };
 });

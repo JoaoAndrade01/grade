@@ -55,15 +55,20 @@
   function situacao(i, ctx) {
     const { statusDe, periodoDe } = ctx;
     const s = statusDe(i.code);
-    if (concluido(s)) return { cls: "feita", txt: `${ctx.rotulo[s]}${periodoDe(i.code, concluido).length ? " em " + periodoDe(i.code, concluido).pop() : ""}` };
-    if (emCurso(s)) return { cls: "plan", txt: `${ctx.rotulo[s]} em ${periodoDe(i.code, emCurso).pop()}` };
+    if (concluido(s)) return { cls: "feita", txt: textoComPeriodo(ctx.rotulo[s], periodoDe(i.code, concluido).at(-1)) };
+    if (emCurso(s)) {
+      const periodo = periodoDe(i.code, emCurso).at(-1);
+      return { cls: "plan", txt: textoComPeriodo(ctx.rotulo[s], periodo, s === "planejado" ? " sem período" : "") };
+    }
     if (s === "analise") { const e = ctx.pedido(i.code); return { cls: "plan", txt: `Equivalência ${e.status || "a pedir"} (com ${ctx.cursadasDe(e).map((c) => c.code).join(" + ")})` }; }
     const f = faltamHoje(i, statusDe);
     if (!f.length) return { cls: "livre", txt: "Liberada" };
     const futuros = f.filter((r) => emCurso(statusDe(r)));
-    if (futuros.length === f.length) return { cls: "breve", txt: `Libera após ${f.map((r) => `${r} (${periodoDe(r, emCurso).pop()})`).join(", ")}` };
+    if (futuros.length === f.length) return { cls: "breve", txt: `Libera após ${f.map((r) => textoDoRequisito(r, periodoDe(r, emCurso).at(-1))).join(", ")}` };
     return { cls: "bloq", txt: `Falta ${f.join(", ")}` };
   }
+  const textoComPeriodo = (rotulo, periodo, semPeriodo = "") => rotulo + (periodo ? ` em ${periodo}` : semPeriodo);
+  const textoDoRequisito = (code, periodo) => periodo ? `${code} (${periodo})` : code;
 
   // ---------- Guia dos alunos (js/guia.js) ----------
   const PRESENCA = { com: "com presença", sem: "sem presença", depende: "presença: depende" };

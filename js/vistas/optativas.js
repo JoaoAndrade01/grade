@@ -155,7 +155,19 @@
       ${S.M.ref ? `<p class="dica nota-estimativa">${esc(notaRA20())}</p>` : ""}
     </div>`;
   }
-  G.vistas.registra("optativas", { rotulo: "Optativas", noFoco: false, render: renderOptativas });
+  /** Só restaura a seleção quando o campo da busca continua na mesma vista. */
+  function guardaFocoDaBusca(painel) {
+    const campo = $("#busca-opt", painel);
+    if (!campo || campo !== document.activeElement) return null;
+    const { selectionStart, selectionEnd, selectionDirection } = campo;
+    return () => {
+      const novo = $("#busca-opt", painel);
+      if (!novo) return;
+      novo.focus({ preventScroll: true });
+      novo.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    };
+  }
+  G.vistas.registra("optativas", { rotulo: "Optativas", noFoco: false, render: renderOptativas, guardaFoco: guardaFocoDaBusca });
 
   G.acoes.naCadeia("painel:click", 10, (ev, t) => {
     // optativas

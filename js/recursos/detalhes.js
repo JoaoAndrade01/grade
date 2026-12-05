@@ -94,14 +94,15 @@
     const origem = origemDoMover(alvo, s, oc);
     if (!origem) return "";
     const reg = origem.reg == null ? "" : ` data-reg="${origem.reg}"`;
-    return `<button type="button" class="mini-btn" data-mover-det="${esc(alvo.code)}" data-de="${esc(origem.de)}"${reg}>Mover para…</button>`;
+    return `<button type="button" class="mini-btn" data-mover-det="${esc(alvo.code)}" data-de="${esc(origem.de)}"${reg} aria-haspopup="menu" aria-expanded="false">Mover para…</button>`;
   }
   function htmlPlanejar(alvo, s, futuros, oc) {
     const { code } = alvo;
     const mover = htmlMover(alvo, s, oc);
     const chips = concluido(s) ? "" : futuros.map((p) => {
       const dentro = p.itens.some((it) => it.alvo === code);
-      return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}">${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
+      const reg = oc && S.M.periodos[oc.pi] === p ? S.M.regs[code].indexOf(oc) : null;
+      return `<button type="button" class="mini-btn${dentro ? " on" : ""}" data-plan="${esc(p.nome)}" data-pcode="${esc(code)}"${reg == null ? "" : ` data-reg="${reg}"`}>${icone(dentro ? "check" : "mais", 14)} ${esc(p.nome)}</button>`;
     }).join("");
     return chips || mover ? `<h4>Planejar</h4><div class="chips">${chips}${mover}</div>` : "";
   }
@@ -186,6 +187,7 @@
       if (html == null) return;
     } else if (alvo.idx != null) html = htmlDetalhesBloco(alvo, box);
     else return;
+    G.fechaMenuMover({ dentroDe: box });   // a âncora do menu vai ser substituída
     box.innerHTML = html;
     mostraPainel();
   }
@@ -267,6 +269,7 @@
   }
   function fechaDetalhes() {
     const box = $("#detalhes");
+    G.fechaMenuMover({ dentroDe: box });
     const tinhaFoco = !box.hidden && (box.contains(document.activeElement) || document.activeElement === document.body);   // o foco pode ter sumido com o botão
     box.hidden = true;
     aplicaFolha();   // tira o inert antes de devolver o foco
@@ -314,7 +317,9 @@
       if (ev.shiftKey && (a === primeiro || !foc.includes(a))) { ev.preventDefault(); ultimo.focus(); }
       else if (!ev.shiftKey && (a === ultimo || !foc.includes(a))) { ev.preventDefault(); primeiro.focus(); }
     });
-    if (midiaFolha.addEventListener) midiaFolha.addEventListener("change", aplicaFolha);
+    // Cruzar os 720 px troca folha e painel lateral: o menu "Mover para…" daqui fecha e o foco volta ao botão.
+    const trocaFolha = () => { G.fechaMenuMover({ dentroDe: $("#detalhes"), devolveFoco: true }); aplicaFolha(); };
+    if (midiaFolha.addEventListener) midiaFolha.addEventListener("change", trocaFolha);
     // Clique fora (decidido no pointerdown) fecha os detalhes da disciplina e o editor de tags; o fundo da folha também.
     // Não fecham: importador, Privacidade e Referências; nem cliques em cartões (abrem outro), na paleta, em diálogos e
     // no menu "Mover para…".
@@ -360,7 +365,7 @@
   G.acoes.naCadeia("detalhes:click", 50, (ev, t) => {
     if (t.dataset.settag != null) return G.marca(t.dataset.settag, t.dataset.tag);
     if (t.dataset.reset) return G.marca(t.dataset.reset, null);
-    if (t.dataset.plan) return G.alternaPlano(t.dataset.plan, t.dataset.pcode);
+    if (t.dataset.plan) return G.alternaPlano(t.dataset.plan, t.dataset.pcode, t.hasAttribute("data-reg") ? Number(t.dataset.reg) : undefined);
     if (t.dataset.verOpt) { S.filtros.grupo = t.dataset.verOpt; S.filtros.prefixo = ""; save("filtros", S.filtros); S.vistaAtual = "optativas"; save("vista", S.vistaAtual); fechaDetalhes(); return render(); }
     if (t.dataset.ir) {
       const alvo = document.querySelector(`.painel [data-code="${CSS.escape(t.dataset.ir)}"]`);
