@@ -72,10 +72,16 @@
   const periodosPlanejaveis = () => G.regras.planejamento.periodosPlanejaveis(S.M.periodos);
   const periodosFuturos = () => G.regras.planejamento.periodosFuturos(S.M.periodos);
 
+  /** Alternador por código (chip das Optativas): tira todas as ocorrências do código no período (N2). */
+  function removeTodasDoPeriodo(nome, code) {
+    S.cronoSel = null;
+    gravaItens(nome, itensBrutos(nome).filter((x) => x.code !== code));
+  }
   function alternaPlano(nome, code, reg) {
     const p = periodoDoModelo(nome); if (!p) return;
     const atual = reg == null ? p.itens.find((it) => it.alvo === code) : p.itens[indiceDaOcorrencia(p, code, reg)];
-    if (atual) removeDoPeriodo(nome, atual.code, { alvo: code, reg: atual.ri });
+    if (atual && reg == null) removeTodasDoPeriodo(nome, atual.code);
+    else if (atual) removeDoPeriodo(nome, atual.code, { alvo: code, reg: atual.ri });
     else if (reg == null) adicionaAoPeriodo(nome, code);
     G.reabreDetalhes();
   }
