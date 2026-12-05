@@ -6478,12 +6478,12 @@ def t_r2_crono_remove(b):
 @r2
 @caso("R2 C2c · Atalho antigo de Detalhes remove a ocorrência aberta com código bruto de equivalência")
 def t_r2_detalhes_remove(b):
-    primeira = {"code": "XYZ110", "equivale": "COS110", "horarios": ["seg 08-10"]}
-    segunda = {"code": "XYZ110", "equivale": "COS110", "horarios": ["ter 08-10"]}
+    primeira = {"code": "XYZ110", "equivale": "COS360", "horarios": ["seg 08-10"]}
+    segunda = {"code": "XYZ110", "equivale": "COS360", "horarios": ["ter 08-10"]}
     perfil = e4_perfil(("2027/1", [primeira, segunda]))
     ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "timeline"}, nome="r2-atalho-detalhes")
-    e6_card(pg, "COS110").nth(1).click()
-    pg.locator("#detalhes [data-plan='2027/1']").press("Enter")
+    e6_card(pg, "COS360").nth(1).click()
+    pg.locator("#detalhes [data-plan='2027/1']").press("Enter", timeout=2000)
     assert ls(pg, "plano")["periodos"]["2027/1"] == [primeira]
     ctx.close()
 
@@ -6491,17 +6491,17 @@ def t_r2_detalhes_remove(b):
 @r2
 @caso("R2 C3 · Voltar com busca focada completa a troca e o Avançar abre Optativas")
 def t_r2_historico_busca(b):
-    ctx, pg = abre(b, perfil={"periodos": []}, nome="r2-voltar-busca")
+    ctx, pg = abre(b, perfil={"periodos": []}, extra={"vista": "grade"}, nome="r2-voltar-busca")
     pg.locator("#aba-optativas").click()
     busca = pg.locator("#busca-opt")
     busca.fill("COS"); busca.press("Home"); busca.press("Shift+ArrowRight")
     pg.evaluate("Grade.render()")
     expect(busca).to_be_focused()
     selecao = busca.evaluate("el => [el.selectionStart, el.selectionEnd]")
-    pg.evaluate("history.back()")
+    pg.go_back()
     expect(pg.locator("#painel")).to_have_attribute("data-vista", "grade", timeout=3000)
     expect(pg.locator("#painel")).to_be_focused(timeout=2000)
-    pg.evaluate("history.forward()")
+    pg.go_forward()
     expect(busca).to_have_value("COS", timeout=3000)
     assert selecao == [0, 1], selecao
     ctx.close()
@@ -6563,11 +6563,11 @@ def t_r2_pintura_interrompida(b):
 @caso("R2 C11a · Voltar pelo histórico fecha o menu Mover para… da vista anterior")
 def t_r2_menu_historico(b):
     perfil = e4_perfil(("2027/1", ["COS110"]), ("2027/2", []))
-    ctx, pg = abre(b, vp=E6_D, perfil=perfil, nome="r2-menu-historico")
+    ctx, pg = abre(b, vp=E6_D, perfil=perfil, extra={"vista": "grade"}, nome="r2-menu-historico")
     pg.locator("#aba-timeline").click()
     e4_mover(pg, "COS110").press("Enter")
     expect(e4_menu(pg)).to_be_visible()
-    pg.evaluate("history.back()")
+    pg.go_back()
     expect(pg.locator("#painel")).to_have_attribute("data-vista", "grade", timeout=2000)
     expect(e4_menu(pg)).to_have_count(0, timeout=2000)
     expect(pg.locator("#painel")).to_be_focused()
