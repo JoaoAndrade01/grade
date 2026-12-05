@@ -86,14 +86,21 @@
     destino.focus();
   }
 
+  /** Foca sem rolar a página (o WebKit rolava a janela) e rola só o menu até o item. */
+  function focaItem(b) {
+    const menu = b.parentElement;
+    b.focus({ preventScroll: true });
+    if (b.offsetTop < menu.scrollTop) menu.scrollTop = b.offsetTop;
+    else if (b.offsetTop + b.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = b.offsetTop + b.offsetHeight - menu.clientHeight;
+  }
+
   function teclado(ev) {
     const botoes = [...aberto.menu.querySelectorAll("button:not([disabled])")];
     const i = botoes.indexOf(document.activeElement);
     const vai = (k) => {
       ev.preventDefault();
       const b = botoes[(k + botoes.length) % botoes.length]; if (!b) return;
-      b.focus();
-      b.scrollIntoView({ block: "nearest" });   // nem todo motor rola o menu até o item focado
+      focaItem(b);
     };
     if (ev.key === "ArrowDown") return vai(i + 1);
     if (ev.key === "ArrowUp") return vai(i - 1);
@@ -137,7 +144,8 @@
     menu.addEventListener("keydown", teclado);
     document.addEventListener("pointerdown", foraDoMenu, true);
     window.addEventListener("resize", reposiciona);
-    menu.querySelector("button:not([disabled])")?.focus();
+    const primeiro = menu.querySelector("button:not([disabled])");
+    if (primeiro) focaItem(primeiro);
   }
 
   Object.assign(G, { abreMenuMover, fechaMenuMover });
