@@ -42,6 +42,8 @@ Quem contribuir pela primeira vez acrescenta a própria linha no mesmo Pull Requ
 | 2020-04-21 | os dois acima | O projeto passa a ser AGPL-3.0 |
 | 2026-11-25 | [JoaoAndrade01/grade](https://github.com/JoaoAndrade01/grade) | Fork de `gremio-eci/grade`; publicado em <https://joaoandrade01.github.io/grade/> |
 
+Todas as versões, da v0 de 2017 à atual, estão em [docs/MUDANCAS.md](docs/MUDANCAS.md#todas-as-versões).
+
 Outros projetos derivados da mesma origem, com o histórico preservado: [DantasB/Interactive-Flowchart](https://github.com/DantasB/Interactive-Flowchart),
 [yurigabrielferraz/Interactive-Flowchart](https://github.com/yurigabrielferraz/Interactive-Flowchart),
 [vcsil/Interactive-Flowchart-UFG](https://github.com/vcsil/Interactive-Flowchart-UFG) e

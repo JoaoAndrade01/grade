@@ -4,6 +4,33 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
+## Todas as versões
+
+Da primeira grade, em 2017, até hoje. Datas tiradas do histórico do Git (tags e commits). Autores em
+[AUTORES.md](../AUTORES.md).
+
+| Versão | Data | Quem | Resumo |
+| --- | --- | --- | --- |
+| v0 (sem tag) | 2017-12-26 | Carlos Marciano | Primeira versão do fluxograma interativo (`cemarciano/Interactive-Flowchart`) |
+| `v1.0-beta` | 2017-12-30 | Carlos Marciano | Barras de progresso por disciplina e dicas (tooltips) |
+| `v1.1-beta` | 2018-01-05 | Carlos Marciano | Segurar uma disciplina mostra os requisitos |
+| `v1.1.2-beta` | 2018-01-05 | Carlos Marciano | Botão de ajuda com link para a wiki |
+| `v1.2-beta` | 2018-01-24 | Carlos Marciano | Cadeado |
+| `v1.2.2-beta` | 2018-02-17 | Carlos Marciano | Aviso para girar o celular |
+| (sem tag) | 2018-07-09 | Carlos Marciano | Balde de cores e chave de estado |
+| Grade do Grêmio (sem tag) | 2020-01-29 a 2021-03-09 | Bruno Dantas de Paiva, Paulo Cabral Sanz, Carlos Marciano | Fork `gremio-eci/grade`, correções, cores novas, AGPL-3.0 (2020-04-21) e requisitos de compsoc |
+| Etapas 1 a 12 (sem tag) | 2026-11-25 a 2026-11-26 | João Andrade | Fork `JoaoAndrade01/grade`: app novo, perfil, importador do SIGA e planejamento |
+| `legado-classico` | 2026-11-26 | João Andrade | Última versão com a página clássica antiga, antes de ser retirada |
+| `v2.0.0` | 2026-11-27 | João Andrade | Primeira versão pública do fork |
+| `v2.1.0` | 2026-11-27 | João Andrade | Clássico para pintar, Trilha ao segurar e Conquistas |
+| `v2.1.1` | 2026-11-30 | João Andrade | Pedidos de equivalência no plano |
+| `v3.1.0` | 2026-12-10 | João Andrade | Refatoração v3, dados certos e Telecomunicações (COE363) |
+| `v3.1.1` | 2026-12-10 | João Andrade | Link direto para uma experiência |
+| `v3.1.2` | 2026-12-10 | João Andrade | Créditos, licença e este histórico |
+
+Não houve v3.0.0 publicada: a refatoração v3 saiu junto na v3.1.0. Os detalhes de cada versão estão abaixo; os de
+antes do fork, em [Antes do fork](#antes-do-fork--2017-a-2021).
+
 ## v3.1.2 — Créditos e licença
 
 ### O que mudou para quem usa
@@ -22,6 +49,7 @@ rodapé da Grade.
 - Cabeçalho de autoria em todo arquivo de código, conferido por `node testes/cabecalhos.js` (também no CI).
 - Orientações para assistentes de IA no `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` e `llms.txt`.
 - Texto da licença dos ícones Lucide (ISC e MIT do Feather) em `js/vendor/LICENSE-lucide.txt`.
+- Histórico de todas as versões, desde 2017, no topo deste registro e em "Antes do fork".
 
 ## v3.1.1 — Link direto para uma experiência
 
@@ -491,3 +519,50 @@ Registro das etapas anteriores à v2.0.0, em relação ao fork original (`gremio
 - **A ECI por trás da Grade:** seletor "ECI por trás" na paleta e experiências em tela cheia para COS110, COS242 e EEL873,
   com PDFs fictícios (`js/demo-pdf.js`, gerado por `ferramentas/gerar_demo_pdf.py`) e saída Python pré-computada.
 
+---
+
+## Antes do fork — 2017 a 2021
+
+Resumo feito a partir dos commits e das tags do histórico herdado; as frases originais estão em inglês no `git log`.
+
+### v0 — primeira versão (2017-12-26)
+
+Carlos Marciano cria o `Interactive-Flowchart` e publica a primeira versão: o fluxograma das disciplinas de ECI.
+Nos dias seguintes: texto não selecionável, cores de hover mais suaves e o JavaScript separado em funcionalidades e
+configuração do curso (`database.js`).
+
+### v1.0-beta (2017-12-30)
+
+- Barra (slider) em cada disciplina, que pinta o fundo conforme o progresso.
+- Dica (tooltip) com passo próprio por disciplina, configurável no `database.js`.
+- Dicas somem ao clicar fora delas.
+
+### v1.1-beta e v1.1.2-beta (2018-01-05)
+
+- Segurar uma disciplina mostra os requisitos dela.
+- Botão de ajuda com link para a wiki.
+
+### v1.2-beta (2018-01-24)
+
+- Botão de ajuda vira imagem.
+- Cadeado para travar as marcações.
+
+### v1.2.2-beta (2018-02-17)
+
+- Aviso para girar o celular na vertical, com imagem.
+- README com link para a demonstração.
+
+### Cores e chave de estado (2018-07-07 a 2018-07-09, sem tag)
+
+- Balde de tinta: várias cores por disciplina.
+- Chave de estado que esmaece os campos quando ativada.
+
+### Grade do Grêmio ECI (2020-01-29 a 2021-03-09, sem tag)
+
+- 2020-01-29: fork em `gremio-eci/grade`. Paulo Cabral Sanz renomeia o projeto e atualiza o README e a página; Bruno
+  Dantas de Paiva corrige defeitos.
+- 2020-01-31: Paulo corrige a disciplina COS231, um código que faltava e erros de digitação.
+- 2020-02 e 2020-03: Bruno acrescenta cores novas e corrige defeitos.
+- 2020-04-21: Carlos Marciano distribui o código sob a AGPL-3.0; o Grêmio incorpora a mudança em 2020-04-22.
+- 2021-03-09: Bruno acrescenta os requisitos de compsoc no `database.js`. É o último commit antes do fork de 2026
+  (`b0f49fe`), ponto de partida da [Etapa 1](#etapa-1--correções-no-currículo-jsdatabasejs).
