@@ -1,0 +1,121 @@
+/* COE363 · Telecomunicações — "Do sulco aos números" (js/eci-telecom.js). Toca-discos à esquerda, painel à direita. */
+.tel {
+  --d: min(340px, calc(100vw - 132px));   /* diâmetro do disco */
+  --pl: 26px; --pt: 26px;                 /* recuo do disco dentro do prato */
+  --pr: calc(var(--d) * .2 + 26px);       /* à direita mora o braço */
+  --vinil: var(--alerta); --digital: var(--cursando);
+  --destaque: var(--vinil);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px 40px; align-items: start;
+}
+.tel.tel-digital { --destaque: var(--digital); }
+
+/* ---------- toca-discos ---------- */
+.tel-toca { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.tel-prato {
+  position: relative; box-sizing: content-box; width: var(--d); height: var(--d);
+  padding: var(--pt) var(--pr) var(--pt) var(--pl); border-radius: 22px;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgb(255 255 255 / .09), transparent 60%),
+    linear-gradient(150deg, #2b303b, #171a21 70%);
+  box-shadow: 0 22px 44px -18px rgb(0 0 0 / .55), 0 2px 0 rgb(255 255 255 / .06) inset, 0 -2px 0 rgb(0 0 0 / .4) inset;
+  border: 1px solid #0c0e12;
+}
+/* base do braço (fixa) */
+.tel-prato::before {
+  content: ""; position: absolute; width: 34px; height: 34px; border-radius: 50%;
+  left: calc(var(--pl) + var(--d) + var(--d) * .1 - 17px); top: calc(var(--pt) - 3px);
+  background: radial-gradient(circle at 35% 35%, #e9edf3, #8b94a3 55%, #4a515d);
+  box-shadow: 0 3px 6px rgb(0 0 0 / .5), 0 0 0 5px #20242c;
+}
+/* eixo central (não gira) */
+.tel-prato::after {
+  content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; z-index: 2;
+  left: calc(var(--pl) + var(--d) / 2 - 5px); top: calc(var(--pt) + var(--d) / 2 - 5px);
+  background: radial-gradient(circle at 35% 35%, #fff, #9aa3b2 60%, #555c68); box-shadow: 0 1px 2px rgb(0 0 0 / .6);
+}
+.tel-disco {
+  display: block; width: var(--d); height: var(--d); border-radius: 50%; background: #000;
+  box-shadow: 0 0 0 5px #0b0c0f, 0 0 0 7px #3b414d, 0 10px 24px rgb(0 0 0 / .6);
+  animation: tel-gira 1.8s linear infinite paused;   /* 33⅓ rpm */
+}
+.tel-disco.gira { animation-play-state: running; }
+@keyframes tel-gira { to { transform: rotate(360deg); } }
+
+/* braço da agulha: gira em torno da base; tocando, pousa nos sulcos de fora */
+.tel-braco {
+  position: absolute; z-index: 3; width: 7px; height: calc(var(--d) * .68); border-radius: 4px;
+  left: calc(var(--pl) + var(--d) + var(--d) * .1 - 3.5px); top: calc(var(--pt) + 14px);
+  background: linear-gradient(90deg, #6c7482, #f2f4f7 45%, #9aa3b2);
+  box-shadow: 2px 4px 6px rgb(0 0 0 / .45);
+  transform-origin: 50% -0px; transform: rotate(2deg);
+  transition: transform .9s cubic-bezier(.45, .05, .25, 1);
+}
+.tel-braco::before {   /* contrapeso */
+  content: ""; position: absolute; left: 50%; top: -34px; width: 18px; height: 22px; margin-left: -9px;
+  border-radius: 4px; background: linear-gradient(90deg, #3d434e, #8b94a3 50%, #3d434e);
+}
+.tel-braco::after {    /* cápsula com a agulha */
+  content: ""; position: absolute; left: 50%; bottom: -16px; width: 16px; height: 24px; margin-left: -10px;
+  border-radius: 3px 3px 5px 5px; background: linear-gradient(90deg, #1f232a, #4b525e 50%, #1f232a);
+  border-bottom: 3px solid var(--destaque); transform: rotate(-14deg);
+}
+.tel-tocando .tel-braco { transform: rotate(22deg); }
+
+.tel-toca .btn { min-height: 48px; min-width: 168px; padding-inline: 22px; border-radius: 99px; font-size: 16px; }
+.tel-toca .btn[aria-pressed="true"] { background: var(--text); border-color: var(--destaque); color: var(--bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque) 45%, transparent); }
+.tel-credito { margin: 0; max-width: 42ch; font-size: 12px; line-height: 1.45; text-align: center; color: var(--muted); }
+.tel-credito a { color: inherit; }
+
+/* ---------- painel ---------- */
+.tel-painel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tel-modo { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; }
+.tel-modo legend { font-size: 14px; }
+.tel-modo .opcao {
+  min-height: 48px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--border);
+  background: var(--surface); font-weight: 600; transition: border-color .15s, background-color .15s;
+}
+.tel-modo .opcao:has(input[value="vinil"]:checked) { border-color: var(--vinil); background: color-mix(in srgb, var(--vinil) 12%, var(--surface)); }
+.tel-modo .opcao:has(input[value="digital"]:checked) { border-color: var(--digital); background: color-mix(in srgb, var(--digital) 12%, var(--surface)); }
+.tel-modo .opcao input { accent-color: var(--destaque); }
+.tel-modo .opcao:has(input:focus-visible) { outline: 2px solid var(--foco); outline-offset: 2px; }
+.tel-modo .opcao input:focus-visible { outline: none; }
+
+.tel-controle { display: flex; flex-direction: column; gap: 2px; }
+.tel-controle label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-weight: 600; font-size: 15px; }
+.tel-controle output {
+  font: 700 15px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; padding: 5px 10px; border-radius: 8px;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--border); min-width: 9ch; text-align: right;
+}
+.tel-digital .tel-controle output { border-color: var(--digital); background: color-mix(in srgb, var(--digital) 14%, var(--surface)); }
+.tel-controle input[type="range"] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--muted); cursor: pointer; }
+.tel-digital .tel-controle input[type="range"] { accent-color: var(--digital); }
+
+.tel-zoom { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.tel-zoom figcaption { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tel-zoom figcaption::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--destaque); flex: 0 0 auto; }
+.tel-zoom canvas {
+  display: block; width: 100%; height: auto; aspect-ratio: 28 / 9; border-radius: 8px;
+  background: color-mix(in srgb, var(--destaque) 5%, var(--surface-2));
+}
+
+/* mostrador: um display de aparelho de som, escuro nos dois temas */
+.tel-mostrador {
+  margin: 0; padding: 14px 16px; border-radius: 12px; min-height: 5.5em;
+  font: 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums;
+  color: #dbe4ee; background: linear-gradient(180deg, #0a0d12, #11161d);
+  border: 1px solid #000; box-shadow: inset 0 2px 8px rgb(0 0 0 / .7), 0 1px 0 rgb(255 255 255 / .05);
+  --lcd: #fbbf24;
+}
+.tel-digital .tel-mostrador { --lcd: #7dd3fc; }
+.tel-mostrador b { color: var(--lcd); font-weight: 700; }
+.tel-mostrador .tel-ref { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #2c3440; font-size: 12px; color: #a9b6c5; }
+
+@media (max-width: 760px) {
+  .tel { grid-template-columns: minmax(0, 1fr); gap: 20px; --pl: 18px; --pt: 18px; --pr: calc(var(--d) * .2 + 18px); }
+  .tel-modo { grid-template-columns: 1fr; }
+  .tel-mostrador { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tel-disco, .tel-disco.gira { animation: none; }
+  .tel-braco, .tel-modo .opcao { transition: none; }
+}
