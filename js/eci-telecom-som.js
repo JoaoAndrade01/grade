@@ -8,7 +8,7 @@
  * Áudio (só no navegador, Web Audio):
  *   carrega(base64)          decodifica o MP3 uma vez por base64 → { canais: Float32Array[], taxa }
  *   toca(canais, taxa, s)    toca em loop a partir de s segundos; se já toca, troca o buffer sem pausa
- *   para(), posicao(), tocando()
+ *   para(), posicao(), tocando(), reinicia()
  *
  * A amostragem é uma retenção de ordem zero SEM filtro anti-aliasing, de propósito: o aliasing deve ser audível.
  * Nada aqui lê ou grava localStorage, perfil, planejamento ou marcações.
@@ -167,6 +167,8 @@
   }
 
   const tocando = () => !!atual;
+  /** Para e volta ao começo do trecho (ao fechar a experiência: a próxima abertura recomeça do zero). */
+  function reinicia() { para(); parado = 0; }
 
-  return { carrega, processa, calcula, toca, para, posicao, tocando, _quantizador: quantizador };
+  return { carrega, processa, calcula, toca, para, posicao, tocando, reinicia, _quantizador: quantizador };
 });

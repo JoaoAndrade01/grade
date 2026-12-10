@@ -22,6 +22,7 @@
   const INICIO_ZOOM = 2.0;                                // segundo do trecho mostrado no zoom antes de tocar
 
   let st = null, raiz = null, ctxE = null;
+  let quadro = 0, pendente = false;      // requestAnimationFrame do zoom ao vivo e do reprocessamento
   const novoEstado = () => ({ modo: "vinil", fsI: 0, bitsI: 0, tocando: false, carregando: false, erro: "", sinal: null, interagiu: false });
   const fs = () => FS[st.fsI], bits = () => BITS[st.bitsI];
   const khz = (v) => (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " kHz";
@@ -112,7 +113,24 @@ para cada instante t:
     else return;
     st.interagiu = true;
     atualiza();
-    if (st.tocando) reprocessaETocar();
+    if (st.tocando) agendaReprocesso();
+  }
+  /** O controle deslizante dispara muitos "input": reprocessa no máximo uma vez por quadro. */
+  function agendaReprocesso() {
+    if (pendente) return;
+    pendente = true;
+    requestAnimationFrame(() => { pendente = false; if (st && st.tocando) reprocessaETocar(); });
+  }
+  /** Enquanto toca, o zoom do sulco acompanha a música (cerca de 10 vezes por segundo). */
+  function zoomAoVivo() {
+    cancelAnimationFrame(quadro);
+    let ultimo = 0;
+    const passo = (t) => {
+      if (!st || !st.tocando) return;
+      if (t - ultimo > 100) { ultimo = t; desenhaZoom(st.modo === "digital"); }
+      quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
   }
 
   const opcoes = () => ({ modo: st.modo, fs: fs(), bits: bits() });
@@ -120,7 +138,7 @@ para cada instante t:
   function alternaPlay() {
     if (!st.sinal) return;
     if (st.tocando) { window.ECI_SOM.para(); st.tocando = false; }
-    else { st.tocando = true; reprocessaETocar(); }
+    else { st.tocando = true; reprocessaETocar(); zoomAoVivo(); }
     st.interagiu = true;
     atualiza();
   }
@@ -196,7 +214,8 @@ para cada instante t:
 
   /** Para o som e solta tudo (js/eci.js chama ao fechar a experiência). */
   function desmonta() {
-    if (window.ECI_SOM) window.ECI_SOM.para();
+    cancelAnimationFrame(quadro);
+    if (window.ECI_SOM) window.ECI_SOM.reinicia();
     st = null; raiz = null; ctxE = null;
   }
 
