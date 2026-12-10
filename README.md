@@ -147,7 +147,7 @@ manutenção, está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 - Projeto original: grade interativa de **Carlos Marciano** ([`cemarciano/Interactive-Flowchart`](https://github.com/cemarciano/Interactive-Flowchart), 2017),
   continuada pelo **Grêmio ECI** em [`gremio-eci/grade`](https://github.com/gremio-eci/grade) (2020–2021), com Bruno Dantas de Paiva
   e Paulo Cabral Sanz. Esta Grade é um fork do trabalho deles.
-- Logo: Grêmio de ECI.
+- Logo: Grêmio de ECI. Autoria da arte: a preencher (ver [AUTORES.md](AUTORES.md)).
 - Currículo e catálogo: SIGA/UFRJ ([currículo oficial da ECI](https://www.siga.ufrj.br/sira/repositorio-curriculo/distribuicoes/A46B41C8-92A4-F79C-7383-BE627D84214E.html)).
 - Horários e guia dos alunos: página "Grades de ECI (Editável)" no Notion, de **Karine e Yuri**, com comentários de
   alunos de ECI ([página 1](https://app.notion.com/p/Grades-de-ECI-66aa2e8ffa928304a7f68120847127af), [página 2](https://app.notion.com/p/Grades-de-ECI-1-3a7a2e8ffa92804b84ecf2075be0c307)).
