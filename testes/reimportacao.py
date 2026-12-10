@@ -195,7 +195,7 @@ def publicacao_local(b, url, site, eventos, avisos, faltando):
         if not info["classico_ao_abrir"]: falhas.append("não abre no modo clássico")
         if not info["seletor_e_engrenagem"]: falhas.append("seletor/engrenagem ausentes")
         if info["404"]: falhas.append(f"404 inesperados: {info['404']}")
-        if len(info["links_referencias"]) != 4: falhas.append("Referências não contém os quatro links esperados")
+        if len(info["links_referencias"]) != 7: falhas.append("Referências não contém os sete links esperados")   # PC-33: Notion (2) e Créditos
         if info["eci_sem_perfil"] < 1: falhas.append("A ECI por trás da Grade vazia sem perfil")
         if info["eventos"]: falhas.append("Erros de navegação na publicação local")
     except Exception as e:

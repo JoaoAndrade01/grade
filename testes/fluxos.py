@@ -3263,7 +3263,7 @@ def t_minimalista(b):
     pg.keyboard.press("Escape")
     expect(pg.locator("#ferr-painel")).to_be_hidden(); assert foco_em(pg, "#ferr-mais"), descreve_foco(pg)
     mais.click(); expect(pg.locator("#ferr-painel")).to_be_visible()
-    pg.locator(".rodape").click(); expect(pg.locator("#ferr-painel")).to_be_hidden()                     # clicar fora fecha
+    pg.locator(".rodape").click(position={"x": 3, "y": 3}); expect(pg.locator("#ferr-painel")).to_be_hidden()                     # clicar fora fecha
     # números da barra: escondidos, lidos pelo nome acessível e mostrados com foco
     barra = pg.locator("#barra-geral .bg-barra")
     assert re.search(r"Concluída \d+%.*de \d+ cr", barra.get_attribute("aria-label")), barra.get_attribute("aria-label")
