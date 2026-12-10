@@ -5061,6 +5061,27 @@ def t_rotas_disciplina(b):
     ctx.close()
 
 @rf23
+@caso("RF-23p · #/eci/<código>: abre a experiência direto, também na primeira visita (Clássico), sem trocar o modo nem gravar nada; fechar normaliza o hash; código sem experiência é ignorado com anúncio")
+def t_rotas_experiencia(b):
+    ctx, pg = abre(b, nome="rotas-experiencia", atalhos=False, modo="classico")   # primeira visita, como quem lê o QR code
+    antes = snapshot(pg)
+    com_rota(pg, "#/eci/coe363", "rotas-experiencia")
+    dlg = pg.locator("#dlg-eci"); expect(dlg).to_be_visible()
+    expect(pg.locator("#dlg-eci-titulo")).to_have_text("COE363 · Telecomunicações · 6º período")
+    expect(pg.locator("#tel-play")).to_be_visible()
+    assert hash_(pg) == "#/eci/COE363"
+    pg.keyboard.press("Escape"); expect(dlg).to_be_hidden(); espera_hash(pg, "#/classico")
+    expect(pg.locator("#modo-classico")).to_be_checked()
+    pg.evaluate("location.hash = '#/eci/COS242'")                                          # durante o uso
+    expect(dlg).to_be_visible(); expect(pg.locator("#dlg-eci-titulo")).to_contain_text("COS242")
+    pg.click("#eci-voltar"); expect(dlg).to_be_hidden(); espera_hash(pg, "#/classico")
+    pg.evaluate("location.hash = '#/eci/MAC118'")                                          # disciplina sem experiência
+    espera_hash(pg, "#/classico"); expect(dlg).to_be_hidden()
+    expect(pg.locator("#anuncio")).to_contain_text("MAC118 não tem experiência")
+    assert snapshot(pg) == antes
+    ctx.close()
+
+@rf23
 @caso("RF-23h · #/cronograma/<período>: abre o Cronograma no período (2027-1 = 2027/1) e o guarda; trocar de período atualiza o hash; período desconhecido é ignorado com anúncio")
 def t_rotas_periodo(b):
     ctx, pg = abre(b, perfil=PERFIL, extra={"vista": "grade", "cronoPeriodo": "2027/2"}, nome="rotas-periodo", relogio=HOJE)
