@@ -7,6 +7,7 @@
  *   COS110 · Algoritmos e Programação   Histórico fictício → linhas → registros → prévia de perfil
  *   COS242 · Teoria dos Grafos          requisitos como grafo: ligação direta, cadeia, co-requisito e ciclo simulado
  *   EEL873 · Engenharia de Software     paridade JS × Python (Python PRÉ-COMPUTADO em js/demo-pdf.js)
+ *   COE363 · Telecomunicações           vinil × áudio digital: amostragem e bits (js/eci-telecom*.js; música real, CC BY-SA)
  *
  * INDEPENDÊNCIA: as experiências usam exemplos fictícios (js/demo-pdf.js) e o currículo só para leitura (ctx.info).
  * O estado de cada experiência é temporário (recomeça a cada abertura) e nada aqui lê ou grava localStorage,
@@ -93,6 +94,8 @@
       problema: "MAC128 precisa de MAC118 e libera MAC238. Como o site sabe o que vem antes e o que fica liberado?" },
     EEL873: { code: "EEL873", nome: "Engenharia de Software", periodo: 6, titulo: "Dois importadores, um resultado",
       problema: "O importador existe em JavaScript (no navegador) e em Python (no terminal). Como garantir que os dois leem o mesmo Histórico do mesmo jeito?" },
+    COE363: { code: "COE363", nome: "Telecomunicações", periodo: 6, titulo: "Do sulco aos números",
+      problema: "O vinil guarda a música num sulco contínuo. Este site guarda a mesma música como números. Como o som vira números, e quanto dá para jogar fora antes de você perceber?" },
   };
   const tem = (code) => EXPERIENCIAS[code] || null;
 
@@ -164,11 +167,14 @@
       else { const k = [...a.attributes].find((x) => x.name.startsWith("data-")); if (k) sel = `[${k.name}="${k.value}"]`; }
     }
     const e = EXPERIENCIAS[atual.code];
-    const html = atual.code === "COS110" ? expPdf() : atual.code === "COS242" ? expGrafo() : expParidade();
-    c.innerHTML = `<p class="eci-problema"><span class="eci-etq">O problema</span>${atual.ctx.esc(e.problema)}</p>${html}`;
+    c.innerHTML = `<p class="eci-problema"><span class="eci-etq">O problema</span>${atual.ctx.esc(e.problema)}</p>${corpoDa(atual.code)}`;
+    if (atual.code === "COE363") window.ECI_TELECOM.montado(c, atual.ctx);
     depois();
     const el = sel && c.querySelector(sel); if (el) el.focus();
   }
+  /** HTML da experiência aberta (COE363 mora em js/eci-telecom.js). */
+  const corpoDa = (code) => (code === "COS110" ? expPdf() : code === "COS242" ? expGrafo()
+    : code === "COE363" ? window.ECI_TELECOM.html(atual.ctx) : expParidade());
   function depois() {
     const g = document.getElementById("eci-grafo");
     if (g) desenhaSetas(g, arestasGrafo(), (c) => g.querySelector(`[data-no="${c}"]`), { classe: "setas-demo", destaque: atual.st.foco });
@@ -181,6 +187,7 @@
       const inv = atual && atual.invocador;
       const alvo = inv && inv.isConnected ? inv
         : atual && (document.querySelector(`.card[data-code="${atual.code}"]`) || document.querySelector(`[data-eci-abrir="${atual.code}"]`));
+      if (atual && atual.code === "COE363") window.ECI_TELECOM.desmonta();
       atual = null; corpo().innerHTML = "";
       if (alvo) alvo.focus();
     });

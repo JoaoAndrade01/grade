@@ -654,6 +654,18 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   duplicidade em [PERFIL.md](PERFIL.md#extensao-extensão--ace).
 - **Consequências:** E10f, 01d e 01f.
 
+### PC-31 · Experiência COE363 com música real
+
+- **Estado:** aceita (2026-12-10).
+- **Contexto:** as experiências usam exemplos fictícios. A de Telecomunicações compara o vinil com o áudio digital e
+  só funciona com som de verdade. A logo do Grêmio de ECI, em forma de disco, serve de vinil.
+- **Decisão:** a experiência COE363 usa um trecho de 20 s de "Still Awake", de Ghostrifter Official, sob CC BY-SA 3.0,
+  com o crédito visível. O trecho fica num arquivo próprio (`js/eci-telecom-faixa.js`), carregado só ao abrir. O som
+  só toca depois de um gesto, com ganho limitado, e para ao fechar. A logo usa a versão de 640 px, com autorização do
+  Grêmio. A CSP não muda.
+- **Consequências:** caso 13d. A música não é dado pessoal; a regra "só dados fictícios" continua valendo para perfis
+  e documentos. Trocar a faixa exige uma licença compatível e o crédito.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada

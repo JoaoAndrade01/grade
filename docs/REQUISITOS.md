@@ -444,6 +444,7 @@ Estado: as três experiências atuais (COS110, COS242, EEL873) são da v2.0.0; a
 | 13a | Com ou sem perfil | Abrir a aba | As três experiências abrem com dados fictícios e indicam a disciplina de cada uma |
 | 13b | Com perfil e marcações | Usar uma experiência e voltar | Perfil, planos e marcações não mudam (a experiência não lê nem grava dados da pessoa) |
 | 13c | Planejador, Grade (na Linha do tempo, o seletor não age: o cartão abre os detalhes) | Ligar "ECI por trás" na paleta | As disciplinas com experiência ficam destacadas |
+| 13d · COE363 · PC-31 | Com ou sem perfil | Abrir COE363; tocar; trocar Vinil ⇄ Digital; baixar amostras por segundo e bits; fechar | A música só toca depois de Tocar e para ao fechar. Em Digital, o mostrador mostra kbps, tamanho, Δ e ruído; o zoom do sulco vira uma escada. O crédito da música (autor e licença) fica visível. Sem animação com `prefers-reduced-motion`. Perfil, planos e marcações não mudam |
 
 **Experiências planejadas.** COS231 com a detecção de choques de horário; um diagrama vivo da arquitetura
 (EEL873), em que passar o mouse numa parte explica o que ela faz e qual disciplina a ensina, e um modo animado
