@@ -661,8 +661,8 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   só funciona com som de verdade. A logo do Grêmio de ECI, em forma de disco, serve de vinil.
 - **Decisão:** a experiência COE363 usa um trecho de 20 s de "Still Awake", de Ghostrifter Official, sob CC BY-SA 3.0,
   com o crédito visível. O trecho fica num arquivo próprio (`js/eci-telecom-faixa.js`), carregado só ao abrir. O som
-  só toca depois de um gesto, com ganho limitado, e para ao fechar. A logo usa a versão de 640 px, com autorização do
-  Grêmio. A CSP não muda.
+  só toca depois de um gesto, com ganho limitado, e para ao fechar. A logo usa a versão de 640 px; a autoria da arte
+  e a autorização de uso estão a confirmar com o Grêmio (ver AUTORES.md). A CSP não muda.
 - **Consequências:** caso 13d. A música não é dado pessoal; a regra "só dados fictícios" continua valendo para perfis
   e documentos. Trocar a faixa exige uma licença compatível e o crédito.
 
