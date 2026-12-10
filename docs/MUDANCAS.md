@@ -31,7 +31,7 @@ Da primeira grade, em 2017, até hoje. Datas tiradas do histórico do Git (tags 
 Não houve v3.0.0 publicada: a refatoração v3 saiu junto na v3.1.0. Os detalhes de cada versão estão abaixo; os de
 antes do fork, em [Antes do fork](#antes-do-fork--2017-a-2021).
 
-## v3.1.2 — Créditos e licença
+## v3.1.2 — Créditos, licença e as pessoas por trás da Grade (publicada em 2026-12-10)
 
 ### O que mudou para quem usa
 
