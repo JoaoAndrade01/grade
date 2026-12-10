@@ -4,6 +4,7 @@
  *   #/grade  #/linha-do-tempo  #/optativas  #/cronograma  #/pedidos  #/eci  #/conquistas
  *   #/cronograma/<período>   2027-1 = período 2027/1
  *   #/disciplina/<código>    Detalhes sobre a aba atual (na carga, sobre a Grade)
+ *   #/eci/<código>           experiência de "A ECI por trás da Grade" em tela cheia, sobre o modo e a aba atuais (PC-32)
  *   #/classico               Clássico nesta visita, sem gravar o modo (como ?modo=classico)
  *
  * O hash vence a aba salva; sem hash, vale a aba salva e o endereço só ganha hash na primeira troca de aba. Trocar de
@@ -24,7 +25,8 @@
   let empilhar = false;   // a próxima escrita do hash cria entrada no histórico
   let ultimo = null;      // último hash escrito ou tratado (evita tratar o próprio eco)
   let disciplina = null;  // código aberto pela rota #/disciplina/…, enquanto os Detalhes dele estiverem abertos
-  let pendente = null;    // { code, msg }: efeitos que esperam o desenho
+  let experiencia = null; // código aberto pela rota #/eci/…, enquanto a experiência estiver aberta
+  let pendente = null;    // { code, eci, msg }: efeitos que esperam o desenho
 
   const nomeAba = (v) => G.NOMES_VISTA[v] || (G.vistas.obtem(v) || {}).rotulo || v;
   const onde = () => S.modoClassico ? "no Clássico" : ONDE[S.vistaAtual] || "na Grade";
@@ -38,6 +40,7 @@
   function leComArgumento(rota, arg) {
     if (rota === "cronograma" && arg != null) return { tipo: "aba", vista: "cronograma", periodo: arg };
     if (rota === "disciplina" && arg) return { tipo: "disciplina", code: arg.toUpperCase() };
+    if (rota === "eci" && arg) return { tipo: "experiencia", code: arg.toUpperCase() };
     return { tipo: "invalida" };
   }
   function le(hash) {
@@ -57,7 +60,10 @@
   const cronoNaRota = (v) => v === "cronograma" && PERIODO_NOME.test(S.cronoPeriodo || "")
     && G.periodosPlanejaveis().some((p) => p.nome === S.cronoPeriodo);
   /** Hash que descreve a tela atual. */
+  const experienciaAberta = () => experiencia && ((pendente && pendente.eci === experiencia) || document.getElementById("dlg-eci").open);
   function canonica() {
+    if (experienciaAberta()) return "#/eci/" + experiencia;
+    experiencia = null;
     if (disciplinaAberta()) return "#/disciplina/" + disciplina;
     disciplina = null;
     if (S.modoClassico) return "#/classico";
@@ -95,6 +101,14 @@
     disciplina = r.code; pendente = { code: r.code };
     return "";
   }
+  /** Experiência pedida pela rota: abre em tela cheia depois do desenho, sem trocar o modo nem a aba. */
+  function aplicaExperiencia(r) {
+    if (!CODIGO.test(r.code) || !window.ECI.tem(r.code)) {
+      return CODIGO.test(r.code) ? `${r.code} não tem experiência em A ECI por trás da Grade; endereço ignorado.` : "Experiência não encontrada; endereço ignorado.";
+    }
+    experiencia = r.code; pendente = Object.assign(pendente || {}, { eci: r.code });
+    return "";
+  }
   /** Período do Cronograma pedido pela rota (2027-1). */
   function aplicaPeriodo(periodo) {
     const m = PERIODO.exec(periodo), nome = m ? `${m[1]}/${m[2]}` : null;
@@ -125,6 +139,7 @@
     if (r.tipo === "invalida") return null;
     if (r.tipo === "classico") return aplicaClassico();
     if (r.tipo === "disciplina") return aplicaDisciplina(r);
+    if (r.tipo === "experiencia") return aplicaExperiencia(r);
     return aplicaAba(r);
   }
   function trata(hash, inicial) {
@@ -143,6 +158,7 @@
   function aposRender() {
     const p = pendente; pendente = null;
     if (p && p.code) { G.abreDetalhes({ code: p.code }); G.focaPainel(); }
+    if (p && p.eci && !document.getElementById("dlg-eci").open) window.ECI.abre(p.eci, G.contextoECI(), null);
     if (p && p.msg) G.anuncia(p.msg);
     sincroniza();
   }
@@ -162,6 +178,8 @@
     // Fechar ou trocar os Detalhes abertos pela rota devolve o hash da aba.
     new MutationObserver(() => { if (disciplina) sincroniza(); })
       .observe(document.querySelector("#detalhes"), { attributes: true, attributeFilter: ["hidden", "data-alvo"] });
+    // Fechar a experiência aberta pela rota devolve o hash do modo e da aba.
+    document.getElementById("dlg-eci").addEventListener("close", () => { if (experiencia) sincroniza(); });
   });
 
   G.rotas = { navega, aposRender };
