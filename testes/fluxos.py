@@ -1637,6 +1637,39 @@ def t_rf08_oferta(b):
     foto(pg, "rf08-cronograma-nota-horarios")
     ctx.close()
 
+@caso("PC-34: As pessoas por trás da Grade — rodapé e Referências abrem a história de quem fez a Grade, sem carregar nada de fora")
+def t_pessoas(b):
+    nomes = ["Carlos Marciano", "Paulo Cabral Sanz", "Bruno Dantas de Paiva", "Karine e Yuri", "João Andrade"]
+    issue = "https://github.com/JoaoAndrade01/grade/issues/new?template=credito.yml"
+    for rotulo, vp, toque in (("desktop", D, False), ("celular", C, True)):
+        ctx, pg = abre(b, vp=vp, nome=f"pessoas-{rotulo}", toque=toque, modo="classico")
+        for modo in ("classico", "completo"):
+            if modo == "completo": alterna_modo(pg)
+            botao = pg.locator("#btn-pessoas"); botao.scroll_into_view_if_needed(); expect(botao).to_be_visible()
+            assert botao.inner_text().strip() == "As pessoas por trás da Grade", botao.inner_text()
+            botao.click()
+            painel = pg.locator("#detalhes"); expect(painel).to_contain_text("As pessoas por trás da Grade")
+            assert painel.get_attribute("data-alvo") == "pessoas"
+            cartoes = pg.locator("#detalhes .pessoa")
+            assert [c.split("\n")[0].strip() for c in cartoes.locator("h4").all_inner_texts()] == nomes, cartoes.locator("h4").all_inner_texts()
+            for i in range(cartoes.count()):                                              # todo cartão tem história ou o convite para contá-la
+                assert cartoes.nth(i).locator(".pessoa-historia, .pessoa-a-contar").count() == 1, i
+            expect(painel).to_contain_text("Grêmio ECI")                                   # quem está reunindo as histórias
+            convite = pg.locator("#detalhes a.pessoas-convite"); expect(convite).to_be_visible()
+            assert convite.get_attribute("href") == issue and convite.get_attribute("target") == "_blank"
+            if rotulo == "desktop" and modo == "classico": foto(pg, "pessoas-classico")
+            if rotulo == "celular" and modo == "completo": foto(pg, "pessoas-celular")
+            pg.keyboard.press("Escape")
+        ctx.close()
+    ctx, pg = abre(b, nome="pessoas-referencias")                                          # também a partir de Referências
+    abre_config(pg); pg.locator('[data-abrir-atalho="referencias"]').click()
+    expect(pg.locator("#detalhes")).to_contain_text("De onde vêm os dados")
+    pg.locator("#detalhes #btn-pessoas-ref").click()
+    expect(pg.locator("#detalhes")).to_contain_text("As pessoas por trás da Grade")
+    assert pg.locator("#detalhes .pessoa").count() == 5
+    assert not [e for e in eventos if "[pessoas-" in e and "EXTERNA" in e]
+    ctx.close()
+
 @caso("RF-08: versão, data de conferência do currículo e link de relato no rodapé e na falha de importação")
 def t_rf08_rodape(b):
     for rotulo, vp, toque in (("desktop", D, False), ("celular", C, True)):
@@ -2607,7 +2640,7 @@ CASOS = [
     t_cr04_reingresso, t_cr04_ordem_dos_arquivos, t_cr04_escolha_sem_datas, t_pc05_datas_ausentes, t_cr04_troca_recalcula_planos, t_cr04_ace_duas_ocorrencias, t_cr04_controles, t_pc05_perfil_antigo_duvida, t_cr04_papel, t_cr04_fronteira,
     t_cr02_pedidos, t_cr02_duas_dispensas, t_cr02_dispensa_unica, t_cr02_alvo_fora_do_catalogo,
     t_d02_dois_numeros, t_pedidos_sem_total_e_sem_check, t_d02_ausente_e_vazia, t_d02_outros_grupos, t_d02_importacao,
-    t_rf08_faixa, t_sobre, t_detalhamento_info, t_rf08_notas_credito, t_timeline_pedido_pendente, t_rf08_periodo_atual, t_rf08_deduzido_regras, t_rf08_oferta, t_rf08_rodape, t_versao_antiga, t_rf08_ace,
+    t_rf08_faixa, t_sobre, t_detalhamento_info, t_rf08_notas_credito, t_timeline_pedido_pendente, t_rf08_periodo_atual, t_rf08_deduzido_regras, t_rf08_oferta, t_rf08_rodape, t_pessoas, t_versao_antiga, t_rf08_ace,
     t_abas_legendas, t_pc02_manual_credito, t_pc03_manual_requisito,
     t_d01_carga, t_d01_conteudo,
     t_regressao, t_a11y,
