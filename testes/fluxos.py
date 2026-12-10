@@ -2411,7 +2411,7 @@ def t_sync(b):
     assert pg.locator("#paleta").inner_text().strip().startswith("Detalhes") and "Quero fazer" in pg.locator("#paleta").inner_text()   # tags personalizadas
     ctx.close()
 
-EXPS = ["COS110", "COS242", "EEL873"]
+EXPS = ["COE363", "COS110", "COS242", "EEL873"]
 def foco_devolvido(pg, code, ms=3000):
     """O <dialog> devolve o foco ao fechar: em alguns motores a leitura logo após o evento ainda vê o próprio <dialog>
     (6–10 ms depois o foco já está no cartão). Espera dirigida pela devolução e mantém o mesmo oráculo."""
@@ -2422,7 +2422,7 @@ def foco_devolvido(pg, code, ms=3000):
     atual = pg.evaluate("document.activeElement && document.activeElement.dataset && document.activeElement.dataset.code")
     assert atual == code, (code, atual, pg.evaluate("document.activeElement ? document.activeElement.outerHTML.slice(0, 80) : 'nada'"))
 
-@caso("Paleta ECI por trás: destaca as três disciplinas, atenua e inativa as outras; tela cheia com Voltar e Esc; foco volta ao cartão (teclado e toque)")
+@caso("Paleta ECI por trás: destaca as disciplinas com experiência, atenua e inativa as outras; tela cheia com Voltar e Esc; foco volta ao cartão (teclado e toque)")
 def t_seletor_eci(b):
     for vp, toque, nome in [(D, False, "desktop"), (C, True, "celular")]:
         ctx, pg = abre(b, vp=vp, extra={"modoClassico": False, "vista": "grade"}, nome=f"seletor-eci-{nome}", toque=toque, atalhos=False)
@@ -2453,7 +2453,7 @@ def t_experiencias(b):
         antes = snapshot(pg)
         toca = (lambda loc: loc.tap()) if toque else (lambda loc: loc.press("Enter"))
         pg.click('[data-vista="eci"]')
-        expect(pg.locator(".eci-lista li")).to_have_count(3)
+        expect(pg.locator(".eci-lista li")).to_have_count(len(EXPS))
         assert "ECI por trás" in pg.locator(".eci-passos").inner_text()
         # ---- COS110
         cos110 = pg.locator('[data-eci-abrir="COS110"]')
@@ -2552,7 +2552,40 @@ def t_fecha_durante_leitura(b):
     pg.click('[data-acao="ler"]'); pg.wait_for_selector("[data-linha]", timeout=30000)
     ctx.close()
 
-CASOS3 = [t_fecha_durante_leitura, t_previa_confirmacao, t_previa_download, t_formatos, t_aparencia_migracao, t_atalhos, t_modo, t_sync, t_seletor_eci, t_experiencias, t_exp_com_perfil]
+@caso("13d · COE363 · PC-31: sem perfil, a música carrega, toca, vira digital a 4 kHz e 3 bits, mostra kbps e o crédito; Esc para o som; nada gravado")
+def t_exp_telecom(b):
+    ctx, pg = abre(b, extra={"modoClassico": False}, nome="exp-telecom", atalhos=False)
+    antes = snapshot(pg)
+    pg.click('[data-vista="eci"]'); pg.click('[data-eci-abrir="COE363"]')
+    expect(pg.locator("#dlg-eci")).to_be_visible()
+    play = pg.locator("#tel-play")
+    credito = pg.locator(".tel-credito").inner_text(); assert "Ghostrifter" in credito and "CC BY-SA 3.0" in credito, credito
+    # O WebKit do Playwright no Windows não tem Web Audio (Safari tem): ali a experiência avisa e o resto continua.
+    com_audio = pg.evaluate("typeof (window.AudioContext || window.webkitAudioContext) === 'function'")
+    if com_audio:
+        expect(play).to_be_enabled(timeout=30000)                   # a música decodificou
+        assert pg.evaluate("window.ECI_SOM.tocando()") is False     # só toca depois do gesto
+        play.click()
+        expect(play).to_have_attribute("aria-pressed", "true"); expect(pg.locator("#tel-disco")).to_have_class(re.compile(r"\bgira\b"))
+        assert pg.evaluate("window.ECI_SOM.tocando()") is True
+    else:
+        avisos.append(f"[exp-telecom] {b.browser_type.name} sem Web Audio: só o aviso e os controles conferidos")
+        expect(pg.locator("#tel-erro")).to_contain_text("Não consegui abrir a música", timeout=30000); expect(play).to_be_disabled()
+    pg.locator('input[name="tel-modo"][value="digital"]').check()
+    bits = pg.evaluate("window.ECI_TELECOM.BITS.indexOf(3)"); fs = pg.evaluate("window.ECI_TELECOM.FS.indexOf(4000)")
+    pg.locator("#tel-bits").fill(str(bits)); pg.locator("#tel-fs").fill(str(fs))
+    expect(pg.locator("#tel-fs-val")).to_have_text("4 kHz"); expect(pg.locator("#tel-bits-val")).to_have_text("3")
+    mostra = pg.locator("#tel-mostrador"); expect(mostra).to_contain_text("4 kHz"); expect(mostra).to_contain_text("kbps")
+    assert pg.evaluate("window.ECI_SOM.tocando()") is com_audio     # trocar o formato não interrompe o som
+    foto(pg, "60-coe363-digital")
+    pg.keyboard.press("Escape"); expect(pg.locator("#dlg-eci")).to_be_hidden()
+    pg.wait_for_function("!window.ECI_SOM.tocando() && window.ECI_TELECOM._estado() === null", timeout=5000)   # o evento close é assíncrono
+    depois = snapshot(pg)
+    mudou = {k for k in set(antes) | set(depois) if antes.get(k) != depois.get(k)}
+    assert mudou <= {CHAVE + "vista"}, mudou                        # só a aba aberta (navegação); nada da experiência
+    ctx.close()
+
+CASOS3 = [t_fecha_durante_leitura, t_previa_confirmacao, t_previa_download, t_formatos, t_aparencia_migracao, t_atalhos, t_modo, t_sync, t_seletor_eci, t_experiencias, t_exp_com_perfil, t_exp_telecom]
 
 CASOS = [
     t_descartar_salvo, t_tema, t_tema_abas, t_sem_perfil, t_seletor_modo, t_importar_sugere_planejador, t_criar_perfil, t_perfil_conflito,
