@@ -57,7 +57,7 @@
           <input type="range" id="tel-bits" min="0" max="${BITS.length - 1}" step="1" value="0" aria-valuetext="">
         </div>
         <figure class="tel-zoom">
-          <figcaption>Zoom no sulco: ${num(JANELA * 1000)} ms de música</figcaption>
+          <figcaption>Zoom no sulco: ${num(JANELA * 1000)} ms de música, ampliados</figcaption>
           <canvas id="tel-sulco" width="560" height="180" role="img" aria-label=""></canvas>
         </figure>
         <p id="tel-mostrador" class="tel-mostrador" aria-live="polite"></p>
@@ -184,18 +184,23 @@ para cada instante t:
       a amostragem só guarda sons até ${khz(nyq)} (metade de ${khz(fs())}).</span>`;
   }
 
-  /** Trecho de 5 ms (mono) para o zoom: perto da posição atual, ou fixo antes de tocar. */
+  /** Trecho de 5 ms (mono) para o zoom: perto da posição atual, ou fixo antes de tocar. Silêncio cai no trecho fixo. */
   function trechoZoom() {
     if (!st.sinal) return null;
-    const { canais, taxa } = st.sinal, n = Math.round(JANELA * taxa);
     const seg = st.tocando ? window.ECI_SOM.posicao() : INICIO_ZOOM;
+    const t = janelaMono(seg);
+    return t.pico < 0.02 ? janelaMono(INICIO_ZOOM) : t;
+  }
+  function janelaMono(seg) {
+    const { canais, taxa } = st.sinal, n = Math.round(JANELA * taxa);
     const i0 = Math.max(0, Math.min(canais[0].length - n, Math.round(seg * taxa)));
     const out = new Float32Array(n);
+    let pico = 0;
     for (let i = 0; i < n; i++) {
       let s = 0; for (const c of canais) s += c[i0 + i];
-      out[i] = s / canais.length;
+      out[i] = s / canais.length; pico = Math.max(pico, Math.abs(out[i]));
     }
-    return { amostras: out, taxa };
+    return { amostras: out, taxa, pico };
   }
 
   function desenhaZoom(digital) {

@@ -37,6 +37,16 @@
     return Math.max(m, PISO_PICO);
   }
 
+  /**
+   * O zoom é uma lupa: 5 ms de música costumam ser baixos, então o trecho é ampliado até 90% da escala ANTES de
+   * quantizar. Assim os degraus de poucos bits aparecem sobre a onda, em vez de a escada ficar presa nos extremos.
+   */
+  function amplia(d) {
+    const k = 0.9 / pico(d.amostras), a = new Float32Array(d.amostras.length);
+    for (let i = 0; i < a.length; i++) a[i] = d.amostras[i] * k;
+    return { ...d, amostras: a };
+  }
+
   /** Valor quantizado no meio do degrau (midrise), recortado nos extremos. */
   function quantiza(v, bits) {
     const niveis = 2 ** bits, delta = 2 / niveis;
@@ -190,7 +200,7 @@
     if (!cv || !cv.getContext) return;
     ultimo.set(cv, [trecho, op]);
     vigia(cv);
-    const d = trecho && trecho.amostras && trecho.amostras.length > 1 ? trecho : sintetico();
+    const d = amplia(trecho && trecho.amostras && trecho.amostras.length > 1 ? trecho : sintetico());
     const { c, w, h } = prepara(cv), cor = cores(cv), a = d.amostras;
     const g = geometria(w, h, a.length, a);
     grade(c, w, h, g, a.length, d.taxa, cor);
