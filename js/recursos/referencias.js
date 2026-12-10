@@ -43,6 +43,7 @@
       </ul>
       <h4>Links</h4>
       <ul class="lista refs">${LINKS.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener noreferrer">${esc(l.nome)} ${icone("externo", 13)}<span class="sr"> (abre em outra aba)</span></a><small>${esc(l.txt)}</small></li>`).join("")}</ul>
+      <p><button type="button" id="btn-pessoas-ref" class="link-botao">As pessoas por trás da Grade</button></p>
       <p class="dica">Os links abrem em outra aba só quando você clica. Abrir esta lista não carrega nada de fora deste site.</p>`;
     G.mostraPainel();
     box.dataset.alvo = "referencias";

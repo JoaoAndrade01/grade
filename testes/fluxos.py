@@ -1651,7 +1651,7 @@ def t_pessoas(b):
             painel = pg.locator("#detalhes"); expect(painel).to_contain_text("As pessoas por trás da Grade")
             assert painel.get_attribute("data-alvo") == "pessoas"
             cartoes = pg.locator("#detalhes .pessoa")
-            assert [c.split("\n")[0].strip() for c in cartoes.locator("h4").all_inner_texts()] == nomes, cartoes.locator("h4").all_inner_texts()
+            assert cartoes.locator(".pessoa-nome").all_inner_texts() == nomes, cartoes.locator(".pessoa-nome").all_inner_texts()
             for i in range(cartoes.count()):                                              # todo cartão tem história ou o convite para contá-la
                 assert cartoes.nth(i).locator(".pessoa-historia, .pessoa-a-contar").count() == 1, i
             expect(painel).to_contain_text("Grêmio ECI")                                   # quem está reunindo as histórias

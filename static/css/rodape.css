@@ -4,6 +4,12 @@
 /* ---------- Rodapé ---------- */
 .rodape { padding: 10px 24px 18px; color: var(--muted); font-size: 12px; }
 .rodape-legal { margin: 4px 0; }
+/* PC-34: botão com cara de link (abre "As pessoas por trás da Grade" no painel). */
+.link-botao { background: none; border: 0; padding: 0; font: inherit; color: var(--cursando); text-decoration: underline; cursor: pointer; min-height: 24px; }
+.link-botao:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.pessoas .pessoa { flex-direction: column; align-items: flex-start; gap: 2px; }
+.pessoa h4 { margin: 6px 0 0; font-size: 14px; }
+.pessoa p { margin: 0; }
 .tag-req { color: var(--req-txt); font-weight: 600; }
 .tag-dep { color: var(--dep-txt); font-weight: 600; }
 
