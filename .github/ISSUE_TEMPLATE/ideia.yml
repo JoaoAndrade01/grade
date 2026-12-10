@@ -1,0 +1,37 @@
+name: Sugerir uma ideia
+description: Proponha uma melhoria, uma aba nova, uma experiência de "A ECI por trás da Grade" ou um ajuste de texto.
+title: "Ideia: "
+labels: ["ideia"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pela ideia! Para um erro na Grade, use "Relatar um erro". Não coloque e-mail, matrícula, histórico
+        nem outro dado pessoal; prints, só com dados fictícios.
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Qual é a ideia?
+      description: O que você queria que a Grade fizesse.
+    validations:
+      required: true
+  - type: textarea
+    id: porque
+    attributes:
+      label: Por que ajudaria?
+      description: Que problema resolve para quem planeja o curso. Um exemplo de uso ajuda.
+    validations:
+      required: true
+  - type: input
+    id: disciplina
+    attributes:
+      label: Disciplina relacionada (opcional)
+      placeholder: "Ex.: COE363 · Telecomunicações"
+  - type: dropdown
+    id: ajuda
+    attributes:
+      label: Quer ajudar a fazer?
+      options:
+        - Só estou sugerindo
+        - Posso ajudar a testar ou revisar
+        - Quero implementar (vou ler o CONTRIBUTING.md)

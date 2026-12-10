@@ -10,6 +10,7 @@
 .pessoas .pessoa { flex-direction: column; align-items: flex-start; gap: 2px; }
 #detalhes .pessoa h4 { margin: 6px 0 0; font-size: 14px; text-transform: none; letter-spacing: normal; }
 .pessoa p { margin: 0; }
+.pessoa-historia { font-style: italic; margin-top: 4px !important; }
 .tag-req { color: var(--req-txt); font-weight: 600; }
 .tag-dep { color: var(--dep-txt); font-weight: 600; }
 

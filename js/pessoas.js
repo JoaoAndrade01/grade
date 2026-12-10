@@ -25,7 +25,7 @@
   { nome: "Bruno Dantas de Paiva", conta: "DantasB", quando: "2020–2021",
     fez: "Cuidou da Grade do Grêmio entre 2020 e 2021: correções, cores novas e os requisitos de compsoc.",
     historia: "" },
-  { nome: "Karine e Yuri", conta: "", quando: "dados",
+  { nome: "Karine e Yuri", conta: "", quando: "dados · Notion",
     fez: "Montaram no Notion as páginas \"Grades de ECI\", com os horários e o guia comentado pelos alunos. É a base dos " +
       "horários de referência e do guia da Grade.",
     historia: "" },

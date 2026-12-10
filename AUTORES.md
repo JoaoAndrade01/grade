@@ -33,6 +33,14 @@ pessoa no commit. Aqui no AUTORES.md, só nome e conta pública, sem e-mail.
 
 Quem contribuir pela primeira vez acrescenta a própria linha no mesmo Pull Request.
 
+## As pessoas por trás da Grade
+
+O site tem um painel com a história de quem fez a Grade (link "As pessoas por trás da Grade", no rodapé e em
+Referências). Os textos ficam em [`js/pessoas.js`](js/pessoas.js): "fez" diz o que a pessoa fez, conferível no Git ou
+na fonte; "historia" é contada pela própria pessoa. As histórias de 2017 a 2021 ainda estão a contar e o Grêmio ECI está
+reunindo. Para mandar a sua, use a Issue "Pedir ou corrigir um crédito" (campo "Sua história") ou um Pull Request
+editando `js/pessoas.js` e este arquivo juntos.
+
 ## Linha do tempo dos repositórios
 
 | Data | Repositório | O que aconteceu |

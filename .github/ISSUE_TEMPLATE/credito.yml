@@ -29,6 +29,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: historia
+    attributes:
+      label: Sua história (opcional)
+      description: |
+        Para "As pessoas por trás da Grade": quando e por que você mexeu na Grade, o que lembra daquela época, onde
+        está hoje. Poucas linhas bastam. Só entra no site com o seu OK; o Grêmio ECI pode ajudar a reunir.
+  - type: textarea
     id: coautores
     attributes:
       label: Outros coautores que faltam (opcional)

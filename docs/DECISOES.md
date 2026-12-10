@@ -695,6 +695,18 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Consequências:** arquivo de código novo leva o cabeçalho, ou o CI falha. Novos contribuidores entram no
   `AUTORES.md`. Para estender o termo ao código de 2017 a 2021, falta o acordo dos autores originais.
 
+### PC-34 · As pessoas por trás da Grade
+
+- **Estado:** aceita (2026-12-10).
+- **Contexto:** o AUTORES.md lista quem fez a Grade, mas quem usa o site não vê essas pessoas nem a história delas.
+  As histórias de quem mexeu antes de 2026 ainda não foram contadas; o Grêmio ECI vai reuni-las.
+- **Decisão:** painel "As pessoas por trás da Grade", aberto pelo rodapé (`#btn-pessoas`, nos dois modos) e por
+  Referências (`#btn-pessoas-ref`). Cada pessoa mostra o que fez (conferível no Git ou na fonte) e a história contada
+  por ela; sem história, aparece "História a contar". Os dados ficam em `js/pessoas.js`, separados da tela
+  (`js/recursos/pessoas.js`), para o Grêmio editar sem mexer em código. O convite "Conte a sua história" leva ao modelo
+  de Issue de créditos, que ganhou o campo "Sua história". Só nome e conta pública; história só entra com o OK da pessoa.
+- **Consequências:** `js/pessoas.js` e `AUTORES.md` andam juntos. Os links só abrem por clique; nada externo é carregado.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada

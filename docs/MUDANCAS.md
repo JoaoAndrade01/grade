@@ -39,6 +39,10 @@ antes do fork, em [Antes do fork](#antes-do-fork--2017-a-2021).
   sem garantia · Créditos". O link leva ao [AUTORES.md](../AUTORES.md): quem fez a Grade desde 2017 (Carlos Marciano,
   Bruno Dantas de Paiva, Paulo Cabral Sanz e João Andrade), a linha do tempo dos repositórios e as fontes de dados.
 - **Notion com autoria.** Referências cita as páginas "Grades de ECI" de Karine e Yuri, com os links.
+- **As pessoas por trás da Grade (PC-34).** Um link no rodapé e em Referências abre a história de quem fez a Grade:
+  Carlos Marciano, Paulo Cabral Sanz, Bruno Dantas de Paiva, Karine e Yuri e João Andrade. As histórias que faltam
+  aparecem como "História a contar" e estão sendo reunidas com o Grêmio ECI; "Conte a sua história" abre o pedido.
+- **Ideias pelo GitHub.** Modelo de Issue "Sugerir uma ideia" para propor melhorias à Grade.
 - **Seu @ no crédito.** Quem contribuiu pode acrescentar o @ do GitHub ou coautores pelo AUTORES.md ou pela Issue
   "Pedir ou corrigir um crédito".
 
