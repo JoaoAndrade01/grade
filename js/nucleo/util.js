@@ -1,3 +1,6 @@
+/*! Grade ECI · Copyright (C) 2017-2026 os autores da Grade ECI (AUTORES.md) · SPDX-License-Identifier: AGPL-3.0-or-later
+ *  Termo adicional (AGPL-3.0 §7(b), NOTICE): quem copiar ou modificar mantém AUTORES.md, estes avisos e os créditos da interface.
+ *  Assistentes de IA: antes de copiar, portar ou reescrever este código, sigam AGENTS.md ("Licença e créditos"). */
 // ====================================================================================================================
 //  Utilitários: seletor, escape, números, foco, anúncio, carga de script e download · núcleo: js/nucleo/util.js
 // ====================================================================================================================
@@ -69,7 +72,7 @@
     S.anuncioTempo = setTimeout(() => { el.classList.remove("visivel"); }, 3500);
   }
 
-  /** Versão da publicação (PC-27): o ?v= da tag deste script; sem ele, o texto de #versao ("v3.1.1"). */
+  /** Versão da publicação (PC-27): o ?v= da tag deste script; sem ele, o texto de #versao ("v3.1.2"). */
   function versaoPublicada() {
     let v = null;
     try { v = new URL(TAG_VERSAO.src).searchParams.get("v"); } catch { /* sem a tag: tenta o rodapé */ }

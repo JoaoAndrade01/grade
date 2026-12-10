@@ -1,0 +1,35 @@
+name: Pedir ou corrigir um crédito
+description: Acrescente o seu @ do GitHub, um coautor que faltou ou uma fonte de dados no AUTORES.md.
+title: "Crédito: "
+labels: ["créditos"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a manter os créditos certos. Se preferir, abra direto um Pull Request editando o
+        [AUTORES.md](https://github.com/JoaoAndrade01/grade/blob/master/AUTORES.md). Não coloque e-mail, matrícula nem
+        outro dado pessoal: só nome e conta pública.
+  - type: input
+    id: nome
+    attributes:
+      label: Nome como deve aparecer
+      placeholder: "Ex.: Maria Souza"
+    validations:
+      required: true
+  - type: input
+    id: github
+    attributes:
+      label: Conta do GitHub (opcional)
+      placeholder: "Ex.: @mariasouza"
+  - type: textarea
+    id: contribuicao
+    attributes:
+      label: O que a pessoa fez e quando
+      description: Commits, versões, dados (por exemplo, o Notion), revisão, ideias, testes. Um link ajuda a conferir.
+    validations:
+      required: true
+  - type: textarea
+    id: coautores
+    attributes:
+      label: Outros coautores que faltam (opcional)
+      description: Um por linha, com nome e, se houver, @ do GitHub.

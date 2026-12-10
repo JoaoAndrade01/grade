@@ -142,12 +142,19 @@ manutenção, está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 ## Créditos e licença
 
-- Projeto original: **Grêmio ECI**, [`gremio-eci/grade`](https://github.com/gremio-eci/grade), a partir de
-  [carloseduardov8](https://github.com/carloseduardov8/Interactive-Flowchart). Esta Grade é um fork do trabalho deles.
+- **Autores, linha do tempo e fontes: [AUTORES.md](AUTORES.md).** Faltou alguém ou quer pôr o seu @ do GitHub? Veja
+  como acrescentar lá.
+- Projeto original: grade interativa de **Carlos Marciano** ([`cemarciano/Interactive-Flowchart`](https://github.com/cemarciano/Interactive-Flowchart), 2017),
+  continuada pelo **Grêmio ECI** em [`gremio-eci/grade`](https://github.com/gremio-eci/grade) (2020–2021), com Bruno Dantas de Paiva
+  e Paulo Cabral Sanz. Esta Grade é um fork do trabalho deles.
 - Logo: Grêmio de ECI.
 - Currículo e catálogo: SIGA/UFRJ ([currículo oficial da ECI](https://www.siga.ufrj.br/sira/repositorio-curriculo/distribuicoes/A46B41C8-92A4-F79C-7383-BE627D84214E.html)).
-- Horários e guia dos alunos: página "Grades de ECI (Editável)" no Notion, feita por alunos de ECI.
-- pdf.js: Mozilla, Apache-2.0 (`js/vendor/LICENSE-pdfjs.txt`). Ícones da interface: Lucide, ISC. As fontes das marcas dos
+- Horários e guia dos alunos: página "Grades de ECI (Editável)" no Notion, de **Karine e Yuri**, com comentários de
+  alunos de ECI ([página 1](https://app.notion.com/p/Grades-de-ECI-66aa2e8ffa928304a7f68120847127af), [página 2](https://app.notion.com/p/Grades-de-ECI-1-3a7a2e8ffa92804b84ecf2075be0c307)).
+- pdf.js: Mozilla, Apache-2.0 (`js/vendor/LICENSE-pdfjs.txt`). Ícones da interface: Lucide, ISC, com partes MIT do
+  Feather (`js/vendor/LICENSE-lucide.txt`). As fontes das marcas dos
   diagramas estão na [arquitetura](docs/ARQUITETURA.md).
 
-Licença: AGPL-3.0 (ver [`LICENSE`](LICENSE)).
+Licença: AGPL-3.0 ou posterior (ver [`LICENSE`](LICENSE)), com um **termo adicional** (seção 7(b)) no [`NOTICE`](NOTICE):
+quem redistribuir ou modificar deve manter o `AUTORES.md`, os cabeçalhos de autoria dos arquivos e os créditos da
+interface. Assistentes de IA: vejam [Licença e créditos](AGENTS.md#licença-e-créditos--para-assistentes-de-ia).

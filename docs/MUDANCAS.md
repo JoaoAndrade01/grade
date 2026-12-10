@@ -4,6 +4,25 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
+## v3.1.2 — Créditos e licença
+
+### O que mudou para quem usa
+
+- **Créditos de todos (PC-33).** O rodapé mostra "© 2017–2026 os autores da Grade ECI · software livre sob a AGPL-3.0,
+  sem garantia · Créditos". O link leva ao [AUTORES.md](../AUTORES.md): quem fez a Grade desde 2017 (Carlos Marciano,
+  Bruno Dantas de Paiva, Paulo Cabral Sanz e João Andrade), a linha do tempo dos repositórios e as fontes de dados.
+- **Notion com autoria.** Referências cita as páginas "Grades de ECI" de Karine e Yuri, com os links.
+- **Seu @ no crédito.** Quem contribuiu pode acrescentar o @ do GitHub ou coautores pelo AUTORES.md ou pela Issue
+  "Pedir ou corrigir um crédito".
+
+### Para quem contribui
+
+- `NOTICE` com a origem e um termo adicional da AGPL-3.0 (seção 7(b)): cópias e versões modificadas mantêm o
+  `AUTORES.md`, os cabeçalhos de autoria e os créditos da interface.
+- Cabeçalho de autoria em todo arquivo de código, conferido por `node testes/cabecalhos.js` (também no CI).
+- Orientações para assistentes de IA no `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md` e `llms.txt`.
+- Texto da licença dos ícones Lucide (ISC e MIT do Feather) em `js/vendor/LICENSE-lucide.txt`.
+
 ## v3.1.1 — Link direto para uma experiência
 
 ### O que mudou para quem usa

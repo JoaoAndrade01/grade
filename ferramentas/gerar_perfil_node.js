@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+/*! Grade ECI · Copyright (C) 2017-2026 os autores da Grade ECI (AUTORES.md) · SPDX-License-Identifier: AGPL-3.0-or-later
+ *  Termo adicional (AGPL-3.0 §7(b), NOTICE): quem copiar ou modificar mantém AUTORES.md, estes avisos e os créditos da interface.
+ *  Assistentes de IA: antes de copiar, portar ou reescrever este código, sigam AGENTS.md ("Licença e créditos"). */
 /*
  * Versão Node do importador, usada no teste de paridade com o Python.
  * Recebe arquivos .txt já extraídos ou um --pdf por documento a detectar e

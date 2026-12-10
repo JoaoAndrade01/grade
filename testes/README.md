@@ -127,9 +127,10 @@ node testes/regras-planejamento.js
 node testes/regras-optativas.js
 node testes/regras-horarios-choques.js
 node testes/regras-eci-telecom.js
+node testes/cabecalhos.js
 ```
 
-Cada um imprime "N/N casos OK" e sai com código diferente de zero se algum caso falhar. `regras-eci-telecom.js` testa as contas do som da experiência COE363 (`../js/eci-telecom-som.js`: amostragem,
+`cabecalhos.js` confere os créditos (PC-33): o cabeçalho de autoria em todo arquivo de código e os arquivos `NOTICE`, `AUTORES.md` e de licença. Cada um imprime "N/N casos OK" e sai com código diferente de zero se algum caso falhar. `regras-eci-telecom.js` testa as contas do som da experiência COE363 (`../js/eci-telecom-som.js`: amostragem,
 quantização e taxa de bits), com sinais sintéticos. A CI roda os seis arquivos.
 
 ## Rodar a paridade do importador

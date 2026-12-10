@@ -39,6 +39,7 @@ jobs:
           node testes/regras-optativas.js
           node testes/regras-horarios-choques.js
           node testes/regras-eci-telecom.js
+          node testes/cabecalhos.js
 
   importador:
     name: Oráculos, RF-17 e paridade

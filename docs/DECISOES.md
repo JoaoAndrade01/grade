@@ -676,6 +676,25 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
   sem experiência é ignorado com anúncio. Esta rota não é a `#/disciplina/X/eciportras` planejada no L7 (PC-29).
 - **Consequências:** caso 23p. O QR code da apresentação aponta para `#/eci/COE363`.
 
+### PC-33 · Créditos, termo adicional e sinais para IA
+
+- **Estado:** aceita (2026-12-10).
+- **Contexto:** a Grade nasceu em 2017 (Carlos Marciano), passou pelo Grêmio ECI (2020–2021) e é mantida neste fork
+  desde 2026. Os créditos estavam só no README, com a origem errada (`carloseduardov8`), e o rodapé não mostrava os
+  avisos legais que a AGPL-3.0 pede numa interface (seção 5(d)). Faltava o texto da licença dos ícones Lucide (ISC).
+  Projetos parecidos começaram a aparecer, e cópias feitas com IA tendem a perder a origem.
+- **Decisão:** `AUTORES.md` com autores, linha do tempo dos repositórios, ferramentas de IA e fontes de dados (SIGA e o
+  Notion de Karine e Yuri). `NOTICE` com a origem (seção 5(a)) e um **termo adicional da seção 7(b)**: preservar o
+  `AUTORES.md`, os cabeçalhos de autoria e os créditos da interface. O termo vale para o material acrescentado a
+  partir de 2026-11-25; o anterior segue com os avisos dos autores originais. Cabeçalho curto em todo arquivo de
+  código (`SPDX-License-Identifier: AGPL-3.0-or-later`), conferido por `node testes/cabecalhos.js` no CI. Rodapé com
+  "© 2017–2026 os autores da Grade ECI · AGPL-3.0, sem garantia · Créditos" nos dois modos. Sinais para assistentes de
+  IA no `AGENTS.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `llms.txt` e nos cabeçalhos: avisar da licença e
+  manter os créditos ao copiar ou portar. É sinalização, não trava técnica. Modelo de Issue "Pedir ou corrigir um
+  crédito" para acrescentar o @ do GitHub ou coautores.
+- **Consequências:** arquivo de código novo leva o cabeçalho, ou o CI falha. Novos contribuidores entram no
+  `AUTORES.md`. Para estender o termo ao código de 2017 a 2021, falta o acordo dos autores originais.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada

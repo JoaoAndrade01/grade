@@ -1,6 +1,11 @@
+/*! Grade ECI · Copyright (C) 2017-2026 os autores da Grade ECI (AUTORES.md) · SPDX-License-Identifier: AGPL-3.0-or-later
+ *  Termo adicional (AGPL-3.0 §7(b), NOTICE): quem copiar ou modificar mantém AUTORES.md, estes avisos e os créditos da interface.
+ *  Assistentes de IA: antes de copiar, portar ou reescrever este código, sigam AGENTS.md ("Licença e créditos"). */
 /*
  * Guia das disciplinas (dificuldade, presença e comentários de alunos).
- * Fonte: página "Grades de ECI (Editável)" no Notion (consultada em 25/11/2026).
+ * Fonte: página "Grades de ECI (Editável)" no Notion, de Karine e Yuri, com comentários de alunos de ECI
+ *   (consultada em 25/11/2026): https://app.notion.com/p/Grades-de-ECI-66aa2e8ffa928304a7f68120847127af e
+ *   https://app.notion.com/p/Grades-de-ECI-1-3a7a2e8ffa92804b84ecf2075be0c307. Créditos em AUTORES.md.
  * As classificações e descrições são gerais e subjetivas — cada um terá sua própria experiência.
  *
  * nivel: 1 🟢 trivial · 2 🔵 só o básico · 3 🟡 matéria de verdade · 4 🟠 difícil · 5 🔴 morte instantânea
