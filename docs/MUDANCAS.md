@@ -18,6 +18,8 @@ navegador: o arquivo não os leva e não é um backup integral.
 
 ### O que mudou para quem usa
 
+- **Link direto para uma experiência (PC-32).** `#/eci/COE363` abre a experiência de Telecomunicações direto, mesmo
+  na primeira visita. Serve para QR code.
 - **A ECI por trás da Grade ganha COE363 · Telecomunicações, "Do sulco aos números" (PC-31).** A logo do Grêmio vira
   um disco num toca-discos. A chave Vinil ⇄ Digital e os controles de amostras por segundo e bits mudam o som e o zoom
   do sulco (onda lisa ou escada). O mostrador dá kbps, tamanho, degrau Δ e ruído. Música: trecho de 20 s de "Still

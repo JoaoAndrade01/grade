@@ -666,6 +666,16 @@ novo. Para propor uma mudança, abra uma Issue e acrescente um registro novo, se
 - **Consequências:** caso 13d. A música não é dado pessoal; a regra "só dados fictícios" continua valendo para perfis
   e documentos. Trocar a faixa exige uma licença compatível e o crédito.
 
+### PC-32 · Rota direta para uma experiência
+
+- **Estado:** aceita (2026-12-10). Amplia PC-21.
+- **Contexto:** a experiência COE363 é apresentada com um QR code. Quem lê o QR code chega na primeira visita, no
+  Clássico, onde a aba "A ECI por trás da Grade" fica escondida.
+- **Decisão:** `#/eci/<código>` abre a experiência em tela cheia sobre o modo e a aba atuais, sem trocar o modo nem
+  gravar nada. Enquanto ela está aberta, o hash é `#/eci/<código>`; ao fechar, volta ao hash do modo e da aba. Código
+  sem experiência é ignorado com anúncio. Esta rota não é a `#/disciplina/X/eciportras` planejada no L7 (PC-29).
+- **Consequências:** caso 23p. O QR code da apresentação aponta para `#/eci/COE363`.
+
 ## Publicação e processo
 
 ### PUB-01 · Retirada da página legada
