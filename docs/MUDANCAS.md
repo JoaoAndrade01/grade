@@ -18,6 +18,10 @@ navegador: o arquivo não os leva e não é um backup integral.
 
 ### O que mudou para quem usa
 
+- **A ECI por trás da Grade ganha COE363 · Telecomunicações, "Do sulco aos números" (PC-31).** A logo do Grêmio vira
+  um disco num toca-discos. A chave Vinil ⇄ Digital e os controles de amostras por segundo e bits mudam o som e o zoom
+  do sulco (onda lisa ou escada). O mostrador dá kbps, tamanho, degrau Δ e ruído. Música: trecho de 20 s de "Still
+  Awake", de Ghostrifter Official, sob CC BY-SA 3.0, com crédito visível (caso 13d).
 - **Quadro de planejamento na Linha do tempo (PC-26).** "Mover para…" em cada cartão que pode mudar de período, nos
   Detalhes, nas Optativas e nas pendências do Cronograma: leva entre "A alocar" e os períodos planejados, ou para um
   "Novo período…". "+ Período" no fim do quadro e "Escolher optativa…" no cartão de um grupo. Arrastar com mouse ou
