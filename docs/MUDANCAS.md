@@ -4,7 +4,14 @@
 mudanças estão em [DECISOES.md](DECISOES.md); os critérios, em [REQUISITOS.md](REQUISITOS.md). A versão atual aparece no
 rodapé da Grade.
 
-## Próxima versão — v3.1.0: dados certos e planejamento amarrado (branch `planejamento/v3.1`, ainda não publicada)
+## v3.1.1 — Link direto para uma experiência
+
+### O que mudou para quem usa
+
+- **Link direto para uma experiência (PC-32).** `#/eci/COE363` abre a experiência de Telecomunicações direto, mesmo
+  na primeira visita. Serve para QR code.
+
+## v3.1.0 — dados certos e planejamento amarrado (publicada em 2026-12-10)
 
 Inclui a refatoração v3 (abaixo). Perfis, marcações, tags, preferências e períodos salvos na v2.1.1 continuam valendo.
 Na volta à v2.1.1, os dados voltam como estavam, **com uma exceção**: a marcação vazia (`""`, "sem tag") é descartada
@@ -18,8 +25,6 @@ navegador: o arquivo não os leva e não é um backup integral.
 
 ### O que mudou para quem usa
 
-- **Link direto para uma experiência (PC-32).** `#/eci/COE363` abre a experiência de Telecomunicações direto, mesmo
-  na primeira visita. Serve para QR code.
 - **A ECI por trás da Grade ganha COE363 · Telecomunicações, "Do sulco aos números" (PC-31).** A logo do Grêmio vira
   um disco num toca-discos. A chave Vinil ⇄ Digital e os controles de amostras por segundo e bits mudam o som e o zoom
   do sulco (onda lisa ou escada). O mostrador dá kbps, tamanho, degrau Δ e ruído. Música: trecho de 20 s de "Still

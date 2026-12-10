@@ -69,7 +69,7 @@
     S.anuncioTempo = setTimeout(() => { el.classList.remove("visivel"); }, 3500);
   }
 
-  /** Versão da publicação (PC-27): o ?v= da tag deste script; sem ele, o texto de #versao ("v3.1.0"). */
+  /** Versão da publicação (PC-27): o ?v= da tag deste script; sem ele, o texto de #versao ("v3.1.1"). */
   function versaoPublicada() {
     let v = null;
     try { v = new URL(TAG_VERSAO.src).searchParams.get("v"); } catch { /* sem a tag: tenta o rodapé */ }
